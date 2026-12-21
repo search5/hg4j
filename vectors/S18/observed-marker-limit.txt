@@ -1,0 +1,7 @@
+## M-succ300 marker 하나에 successor 300 개 (저장소에 없는 node)
+   transaction abort!
+rollback completed
+** unknown exception encountered, please report by visiting
+## M-succ255 marker 하나에 successor 255 개 (저장소에 없는 node)
+   1 new obsolescence markers
+obsoleted 1 changesets

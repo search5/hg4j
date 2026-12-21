@@ -1,0 +1,81 @@
+# r4(p9): 공개 0 에 marker 0->3, 2->3 (r 의 marker). evolve 12.0.0 필요
+### 범위: 기본
+## P-ev successors(0)  | $ hg log -r successors(0) -T {rev} 
+   3 
+   rc=0
+## P-ev predecessors(3)  | $ hg log -r predecessors(3) -T {rev} 
+   0 
+   rc=0
+## P-ev allsuccessors(0)  | $ hg log -r allsuccessors(0) -T {rev} 
+   3 
+   rc=0
+## P-ev allpredecessors(3)  | $ hg log -r allpredecessors(3) -T {rev} 
+   0 
+   rc=0
+## P-ev predecessors(34)  | $ hg log -r predecessors(34) -T {rev} 
+   rc=0
+## P-ev predecessors(39)  | $ hg log -r predecessors(39) -T {rev} 
+   rc=0
+## P-ev allpredecessors(39)  | $ hg log -r allpredecessors(39) -T {rev} 
+   rc=0
+## P-ev successors(37)  | $ hg log -r successors(37) -T {rev} 
+   abort: hidden revision '37' was rewritten as: 16881c481bf8
+   (use --hidden to access hidden revisions)
+   rc=255
+## P-ev allsuccessors(37)  | $ hg log -r allsuccessors(37) -T {rev} 
+   abort: hidden revision '37' was rewritten as: 16881c481bf8
+   (use --hidden to access hidden revisions)
+   rc=255
+## P-ev successors(33)  | $ hg log -r successors(33) -T {rev} 
+   abort: hidden revision '33' was rewritten as: 36703adb1755
+   (use --hidden to access hidden revisions)
+   rc=255
+## P-ev predecessors(36)  | $ hg log -r predecessors(36) -T {rev} 
+   rc=0
+## P-ev successors(35)  | $ hg log -r successors(35) -T {rev} 
+   abort: hidden revision '35' was rewritten as: 6deb9252f606
+   (use --hidden to access hidden revisions)
+   rc=255
+## P-obsfate0 공개 0 의 obsfate  | $ hg log -r 0 -T {rev}:[{obsfate}]\n
+   0:[]
+   rc=0
+### 범위: --hidden
+## P-ev successors(0) --hidden | $ hg log --hidden -r successors(0) -T {rev} 
+   3 
+   rc=0
+## P-ev predecessors(3) --hidden | $ hg log --hidden -r predecessors(3) -T {rev} 
+   0 2 
+   rc=0
+## P-ev allsuccessors(0) --hidden | $ hg log --hidden -r allsuccessors(0) -T {rev} 
+   3 
+   rc=0
+## P-ev allpredecessors(3) --hidden | $ hg log --hidden -r allpredecessors(3) -T {rev} 
+   0 2 
+   rc=0
+## P-ev predecessors(34) --hidden | $ hg log --hidden -r predecessors(34) -T {rev} 
+   33 
+   rc=0
+## P-ev predecessors(39) --hidden | $ hg log --hidden -r predecessors(39) -T {rev} 
+   38 
+   rc=0
+## P-ev allpredecessors(39) --hidden | $ hg log --hidden -r allpredecessors(39) -T {rev} 
+   37 38 
+   rc=0
+## P-ev successors(37) --hidden | $ hg log --hidden -r successors(37) -T {rev} 
+   38 
+   rc=0
+## P-ev allsuccessors(37) --hidden | $ hg log --hidden -r allsuccessors(37) -T {rev} 
+   38 39 
+   rc=0
+## P-ev successors(33) --hidden | $ hg log --hidden -r successors(33) -T {rev} 
+   34 
+   rc=0
+## P-ev predecessors(36) --hidden | $ hg log --hidden -r predecessors(36) -T {rev} 
+   35 
+   rc=0
+## P-ev successors(35) --hidden | $ hg log --hidden -r successors(35) -T {rev} 
+   36 
+   rc=0
+## P-obsfate0 공개 0 의 obsfate --hidden | $ hg log --hidden -r 0 -T {rev}:[{obsfate}]\n
+   0:[]
+   rc=0

@@ -1,0 +1,57 @@
+# r9: 33(X, 북마크 pin2 로 보임, obsolete) -> 34(Y, 숨김) -> 35(Z, 보임)
+### 범위: 기본
+## N-hidden hidden()  | $ hg log -r hidden() -T {rev} 
+   rc=0
+## N-obsfate obsfate 33  | $ hg log -r 33 -T {rev}: [{obsfate}]\n
+   33: [rewritten as 35:c79c8701b65e by m <m@x>]
+   rc=0
+## N-succ successors(33)  | $ hg log -r successors(33) -T {rev} 
+   33 35 
+   rc=0
+## N-log34 log -r 34  | $ hg log -r 34 -T {rev}\n
+   abort: hidden revision '34' was rewritten as: c79c8701b65e
+   (use --hidden to access hidden revisions)
+   rc=255
+### 범위: --hidden
+## N-hidden hidden() --hidden | $ hg log --hidden -r hidden() -T {rev} 
+   2 7 8 11 17 19 25 26 28 29 30 31 34 
+   rc=0
+## N-obsfate obsfate 33 --hidden | $ hg log --hidden -r 33 -T {rev}: [{obsfate}]\n
+   33: [rewritten as 34:ced0937b3cca by m <m@x>]
+   rc=0
+## N-succ successors(33) --hidden | $ hg log --hidden -r successors(33) -T {rev} 
+   33 34 35 
+   rc=0
+## N-log34 log -r 34 --hidden | $ hg log --hidden -r 34 -T {rev}\n
+   34
+   rc=0
+## N-ev-pred predecessors(35) (evolve)  | $ hg log -r predecessors(35) -T {rev} 
+   rc=0
+## N-ev-allpred allpredecessors(35) (evolve)  | $ hg log -r allpredecessors(35) -T {rev} 
+   33 
+   rc=0
+## N-ev-allsucc allsuccessors(33) (evolve)  | $ hg log -r allsuccessors(33) -T {rev} 
+   35 
+   rc=0
+## N-ev-succ successors(33) (evolve)  | $ hg log -r successors(33) -T {rev} 
+   rc=0
+## N-ev-tmpl 템플릿 (evolve)  | $ hg log -r 33+35 -T {rev}: pre=[{predecessors}] suc=[{successors}] fate=[{obsfate}]\n
+   33: pre=[] suc=[35:c79c8701b65e] fate=[rewritten as 35:c79c8701b65e by m <m@x>]
+   35: pre=[33:34889c4f9407] suc=[] fate=[]
+   rc=0
+## N-ev-pred predecessors(35) (evolve) --hidden | $ hg log --hidden -r predecessors(35) -T {rev} 
+   34 
+   rc=0
+## N-ev-allpred allpredecessors(35) (evolve) --hidden | $ hg log --hidden -r allpredecessors(35) -T {rev} 
+   33 34 
+   rc=0
+## N-ev-allsucc allsuccessors(33) (evolve) --hidden | $ hg log --hidden -r allsuccessors(33) -T {rev} 
+   34 35 
+   rc=0
+## N-ev-succ successors(33) (evolve) --hidden | $ hg log --hidden -r successors(33) -T {rev} 
+   34 
+   rc=0
+## N-ev-tmpl 템플릿 (evolve) --hidden | $ hg log --hidden -r 33+35 -T {rev}: pre=[{predecessors}] suc=[{successors}] fate=[{obsfate}]\n
+   33: pre=[] suc=[34:ced0937b3cca] fate=[rewritten as 34:ced0937b3cca by m <m@x>]
+   35: pre=[34:ced0937b3cca] suc=[] fate=[]
+   rc=0

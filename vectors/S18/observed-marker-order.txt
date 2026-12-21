@@ -1,0 +1,68 @@
+# r8: 33 -> 35 (날짜 9000, 먼저 더함), 33 -> 34 (날짜 8000, 나중에 더함), 34 -> (36, 35) (날짜 9500)
+## O-debugobsolete debugobsolete (obsstore 나열 순서) --hidden | $ hg --hidden debugobsolete
+   28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33 10e61f881bf78f1c02dc8c650a34f920a0687b5c 0 (Thu Jan 01 00:33:20 1970 +0000) {'user': 'm <m@x>'}
+   ef907e81fcc6c2081ce156695278b9a78bbad986 1ff2fe5359e1086cc2ab5c5a842ac1176dadcab9 0 (Thu Jan 01 00:33:21 1970 +0000) {'user': 'm <m@x>'}
+   1ff2fe5359e1086cc2ab5c5a842ac1176dadcab9 fb94894d5780e425fc8678c65f43b02d9c531627 0 (Thu Jan 01 00:33:22 1970 +0000) {'user': 'm <m@x>'}
+   8301c0930a3549005b229e26cc38c5a6e2380563 0 (Thu Jan 01 00:33:23 1970 +0000) {'user': 'm <m@x>'}
+   edee3b990288c8659175e712cd03a23cb497aaef 7e5bbf4d7e583ea876e0880eaee6c5a07294d5b5 6855adcfb36dd9e72d91023996d316db3a01e9f6 0 (Thu Jan 01 00:33:24 1970 +0000) {'user': 'm <m@x>'}
+   666b26e939303f0bfe32a8498eaa48274a560c39 8f44461db1bf6e44e6490d267638f709bab48bda 0 (Thu Jan 01 00:33:25 1970 +0000) {'user': 'm <m@x>'}
+   666b26e939303f0bfe32a8498eaa48274a560c39 7db8f2a583a5aa0ea586f00ef7cca1e6333da37d 0 (Thu Jan 01 00:33:26 1970 +0000) {'user': 'm <m@x>'}
+   edc2ebbf8b5210796f616b1338d3d83a7f2f00f7 61c2b95c3bd16a1c3dc8bc0e2ac63e07a719701c 0 (Thu Jan 01 00:33:27 1970 +0000) {'user': 'm <m@x>'}
+   77aa2be16269932d3b9a892c43a306a9ecf6145d 20224ad996d79985d9e2f97eb41b7a7c56714666 0 (Thu Jan 01 00:33:28 1970 +0000) {'user': 'm <m@x>'}
+   403b83b1f10dd1479103ed3e6b1eb464fdbf08d6 1111111111111111111111111111111111111111 0 (Thu Jan 01 00:33:29 1970 +0000) {'user': 'm <m@x>'}
+   957cdfe6faa054638b1e71e7ea0c800cc0c28b6f 7ef26bb27e6d877a606b8eeecb43280ac2d61415 0 (Thu Jan 01 00:33:30 1970 +0000) {'user': 'm <m@x>'}
+   cde8e58ba19fd8a3b535f11ac9bb8992fa2c9f0e 16a9364ea2b42d7ac2f426ae2bf241e208264db1 0 {7f25b244e12d4d55648f8ec6c821a7ec3b9baed3} (Thu Jan 01 00:33:40 1970 +0000) {'user': 'm <m@x>'}
+   16a9364ea2b42d7ac2f426ae2bf241e208264db1 94cb10121ba3a84addeddd214f0a26b573423598 1 (Thu Jan 01 00:33:41 1970 +0000) {'user': 'm <m@x>'}
+   5d4fcd586b850e4906eef62b545a25a3cb0731af fa88bdc19622066881fbbe0038c6117212b1b34e 0 (Thu Jan 01 00:33:50 1970 +0000) {'user': 'm <m@x>'}
+   fa88bdc19622066881fbbe0038c6117212b1b34e 5d4fcd586b850e4906eef62b545a25a3cb0731af 0 (Thu Jan 01 00:33:51 1970 +0000) {'user': 'm <m@x>'}
+   3bcd4e8ca648864389c9c8f4686842697534cd57 14546121299d3730bdd0ee225bd7f2328118d415 0 (Thu Jan 01 00:34:00 1970 +0000) {'user': 'm <m@x>'}
+   9c9208bbb5518adfda3f15728379cfc93b866e76 14546121299d3730bdd0ee225bd7f2328118d415 0 (Thu Jan 01 00:34:01 1970 +0000) {'user': 'm <m@x>'}
+   2222222222222222222222222222222222222222 14546121299d3730bdd0ee225bd7f2328118d415 0 (Thu Jan 01 00:34:10 1970 +0000) {'user': 'm <m@x>'}
+   221174de69d26936a4bd992f104002bf87607216 ede1aefbaf5640f1662f17398a052aa4713efd76 0 (Thu Jan 01 02:30:00 1970 +0000) {'user': 'late <l@x>'}
+   221174de69d26936a4bd992f104002bf87607216 e428819ab2faebb77c0fc513f95e6fb3a4b227eb 0 (Thu Jan 01 02:13:20 1970 +0000) {'user': 'early <e@x>'}
+   e428819ab2faebb77c0fc513f95e6fb3a4b227eb 10fe41c1cb3111efa6ce182ca3060c184387e944 ede1aefbaf5640f1662f17398a052aa4713efd76 0 (Thu Jan 01 02:38:20 1970 +0000) {'user': 'multi <m@x>'}
+   rc=0
+## O-obsfate obsfate 템플릿 --hidden | $ hg log --hidden -r 33+34 -T {rev}: {obsfate}\n
+   33: rewritten as 35:ede1aefbaf56 by late <l@x> rewritten as 34:e428819ab2fa by early <e@x>
+   34: split as 36:10fe41c1cb31, 35:ede1aefbaf56 by multi <m@x>
+   rc=0
+## O-succsandmarkers succsandmarkers --hidden | $ hg log --hidden -r 33+34 -T {rev}: {join(succsandmarkers % "{successors}", " | ")}\n
+   33: 35:ede1aefbaf56 | 34:e428819ab2fa
+   34: 36:10fe41c1cb31 35:ede1aefbaf56
+   rc=0
+## O-successors-revset successors(33) 순서 --hidden | $ hg log --hidden -r successors(33) -T {rev} 
+   33 34 35 36 
+   rc=0
+## O-successors-revset-34 successors(34) --hidden | $ hg log --hidden -r successors(34) -T {rev} 
+   34 35 36 
+   rc=0
+## O-msg 숨김 오류 글 --hidden | $ hg log -r 33 -T {rev}\n
+   abort: hidden revision '33' was split as: 10fe41c1cb31, ede1aefbaf56
+   (use --hidden to access hidden revisions)
+   rc=255
+## O-ev-pred predecessors(35) (evolve) --hidden | $ hg log --hidden -r predecessors(35) -T {rev} 
+   33 34 
+   rc=0
+## O-ev-pred-all allpredecessors(35) (evolve) --hidden | $ hg log --hidden -r allpredecessors(35) -T {rev} 
+   33 34 
+   rc=0
+## O-ev-succ successors(33) (evolve) --hidden | $ hg log --hidden -r successors(33) -T {rev} 
+   34 35 
+   rc=0
+## O-ev-tmpl 33 의 successors 템플릿 (evolve) --hidden | $ hg log --hidden -r 33+34 -T {rev}: suc=[{successors}] pre=[{predecessors}]\n
+   33: suc=[35:ede1aefbaf56; 34:e428819ab2fa] pre=[]
+   34: suc=[36:10fe41c1cb31 35:ede1aefbaf56] pre=[33:221174de69d2]
+   rc=0
+## O-ev-obslog obslog --all -r 35 (evolve) --hidden | $ hg obslog --hidden --all -r 35
+   o  10fe41c1cb31 (36) o4
+   |    split from e428819ab2fa by multi <m@x> (Thu Jan 01 02:38:20 1970 +0000)
+   |
+   | o  ede1aefbaf56 (35) o3
+   |/|    rewritten from 221174de69d2 by late <l@x> (Thu Jan 01 02:30:00 1970 +0000)
+   | |    split from e428819ab2fa by multi <m@x> (Thu Jan 01 02:38:20 1970 +0000)
+   | |
+   x |  e428819ab2fa (34) o2
+   |/     rewritten from 221174de69d2 by early <e@x> (Thu Jan 01 02:13:20 1970 +0000)
+   |
+   x  221174de69d2 (33) o1
+   rc=0

@@ -1,0 +1,130 @@
+{
+"cycle-1000": [
+{
+"rssMB": 38,
+"run": "cold",
+"seconds": 0.14,
+"status": 255,
+"text": "abort: hidden revision '1' is pruned"
+},
+{
+"rssMB": 38,
+"run": "warm",
+"seconds": 0.13,
+"status": 255,
+"text": "abort: hidden revision '1' is pruned"
+}
+],
+"cycle-10000": [
+{
+"rssMB": 48,
+"run": "cold",
+"seconds": 0.18,
+"status": 255,
+"text": "abort: hidden revision '1' is pruned"
+},
+{
+"rssMB": 48,
+"run": "warm",
+"seconds": 0.19,
+"status": 255,
+"text": "abort: hidden revision '1' is pruned"
+}
+],
+"real-1000": [
+{
+"rssMB": 59,
+"run": "cold",
+"seconds": 0.16,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+},
+{
+"rssMB": 59,
+"run": "warm",
+"seconds": 0.16,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+}
+],
+"real-10000": [
+{
+"rssMB": 2321,
+"run": "cold",
+"seconds": 4.11,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+},
+{
+"rssMB": 2322,
+"run": "warm",
+"seconds": 4.1,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+}
+],
+"real-reversed-order-1000": [
+{
+"rssMB": 59,
+"run": "cold",
+"seconds": 0.16,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+},
+{
+"rssMB": 59,
+"run": "warm",
+"seconds": 0.16,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+}
+],
+"real-reversed-order-10000": [
+{
+"rssMB": 2321,
+"run": "cold",
+"seconds": 4.2,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+},
+{
+"rssMB": 2321,
+"run": "warm",
+"seconds": 4.14,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+}
+],
+"unknown-middle-1000": [
+{
+"rssMB": 58,
+"run": "cold",
+"seconds": 0.16,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+},
+{
+"rssMB": 58,
+"run": "warm",
+"seconds": 0.16,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+}
+],
+"unknown-middle-10000": [
+{
+"rssMB": 2321,
+"run": "cold",
+"seconds": 4.11,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+},
+{
+"rssMB": 2321,
+"run": "warm",
+"seconds": 4.18,
+"status": 255,
+"text": "abort: hidden revision '1' was rewritten as: <last>"
+}
+]
+}

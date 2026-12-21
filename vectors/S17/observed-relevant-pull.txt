@@ -1,0 +1,93 @@
+# D-n 번호 대응 (spec 5.1 이 인용하는 D-1~D-28): D-n = 아래 M<n> (n=1..23), D-24~D-28 = observed-relevant-push.txt 의 P1~P5. M4 는 marker 를 만들지 못한(전제 불발: M3 장면 끝에 보이는 `mark fail` 줄이 M4 의 것) 장면이라 규칙의 근거가 아니다(src markers 가 비어 있음). M22 와 M23 은 이 파일의 끝.
+# 5.1 의 인용 -> 장면: "precursor 가 A 에 있고 successor 가 A 밖"(뽑지 않음) = D-2, D-6, D-10, D-21. A 와 닿지 않음 = D-5. successor 가 A 에 있으면 precursor 가 저장소에 없어도 뽑음 = D-16(M16, 이름 '<2222>->y'). precursor 가 public 이어도 뽑음 = D-18. 받는 쪽이 이미 가진 조상의 prune = D-23(M23).
+## M1 x->y pull y | pull ['y'] rc 0
+  src markers: ['x->y']
+  dst markers: ['x->y']
+  dst revs: ['R', 'y']
+## M2 x->y, x has child c; pull c | pull ['c'] rc 0
+  src markers: ['x->y']
+  dst markers: []
+  dst revs: ['R', 'x', 'c']
+## M3 chain x->y->z pull z | pull ['z'] rc 0
+  src markers: ['x->y', 'y->z']
+  dst markers: ['x->y', 'y->z']
+  dst revs: ['R', 'z']
+  mark fail u0 ['y'] abort: changeset references must be full hexadecimal node identifiers
+## M4 unknown u->y; pull y | pull ['y'] rc 0
+  src markers: []
+  dst markers: []
+  dst revs: ['R', 'y']
+## M5 unrelated p->q; pull w | pull ['w'] rc 0
+  src markers: ['p->q']
+  dst markers: []
+  dst revs: ['R', 'w']
+## M6 x->n(unknown), c child of x; pull c | pull ['c'] rc 0
+  src markers: ['x-><1111>']
+  dst markers: []
+  dst revs: ['R', 'x', 'c']
+## M7 prune x, child c; pull c | pull ['c'] rc 0
+  src markers: ['x->()']
+  dst markers: ['x->()']
+  dst revs: ['R', 'x', 'c']
+## M8 x->y, y->z, pull y... y obsolete w/ child cy | pull ['cy'] rc 0
+  src markers: ['x->y', 'y->z']
+  dst markers: ['x->y']
+  dst revs: ['R', 'y', 'cy']
+## M9 x->(a,b) split; pull a | pull ['a'] rc 0
+  src markers: ['x->a,b']
+  dst markers: ['x->a,b']
+  dst revs: ['R', 'a']
+## M10 a->x, x->y; pull a-descendant ca: a has child ca; marker a->x, x->y, y absent from dst | pull ['ca'] rc 0
+  src markers: ['a->x', 'x->y']
+  dst markers: []
+  dst revs: ['R', 'a', 'ca']
+## M11 marker successor in set only: s->t where t child of pulled? pull t with s ancestor-less | pull ['t'] rc 0
+  src markers: ['s->t']
+  dst markers: ['s->t']
+  dst revs: ['R', 't']
+## M12 two markers same precursor x->y x->z pull y | pull ['y'] rc 0
+  src markers: ['x->y', 'x->z']
+  dst markers: ['x->y']
+  dst revs: ['R', 'y']
+## M13 y->x (successor is ancestor of pulled c); x has child c | pull ['c'] rc 0
+  src markers: ['y->x']
+  dst markers: ['y->x']
+  dst revs: ['R', 'x', 'c']
+## M14 x->(a,b), b->c; pull a | pull ['a'] rc 0
+  src markers: ['b->c', 'x->a,b']
+  dst markers: ['x->a,b']
+  dst revs: ['R', 'a']
+## M15 prune of pulled node z | pull ['z'] rc 0
+  src markers: ['z->()']
+  dst markers: ['z->()']
+  dst revs: ['R', 'z']
+## M16 u(absent)->y | pull ['y'] rc 0
+  src markers: ['<2222>->y']
+  dst markers: ['<2222>->y']
+  dst revs: ['R', 'y']
+## M17 public publish=True x->y x has child c; pull c | pull ['c'] rc 0
+  src markers: ['x->y']
+  dst markers: []
+  dst revs: ['R', 'x', 'c']
+## M18 public: m->y pull y | pull ['y'] rc 0
+  src markers: ['m->y']
+  dst markers: ['m->y']
+  dst revs: ['R', 'y']
+## M19 x->y y->z, only z visible head; y has child cy: pull cy,z (both) | pull ['cy', 'z'] rc 0
+  src markers: ['x->y', 'y->z']
+  dst markers: ['x->y', 'y->z']
+  dst revs: ['R', 'y', 'z', 'cy']
+## M20 forward: x->y, y->(a); a pulled; and z->x (older predecessor) | pull ['a'] rc 0
+  src markers: ['x->y', 'y->a', 'z->x']
+  dst markers: ['x->y', 'y->a', 'z->x']
+  dst revs: ['R', 'a']
+## M21 pull all (no -r) via heads: markers with precursor in set and successors absent | pull [] rc 0
+  src markers: ['x-><3333>']
+  dst markers: []
+  dst revs: ['R', 'x', 'c']
+## M22 extra 장면 모음 (m22.py)
+  M22a prune w(조상), c,d 는 보이는 자손: 받는 쪽이 w 를 당긴 뒤 d 를 당김 | 'after pull w: [w->()]', 'after pull d (w already present): [w->()]'
+  M22b 관련 marker 가 있는 pull 의 파트(--debug): changegroup, obsmarkers, phase-heads 24 bytes payload. 관련 marker 가 없는 clone: changegroup, listkeys(빈), phase-heads 24 bytes
+  M22c `hg debugpushkey . obsolete dump0 x`(쓰레기 pushkey): hg 비정상 종료(rc 1)
+  M22d unbundle 한 기록: flags 0xfffd -> 받음(`1 new obsolescence markers`, `obsoleted 1 changesets`); flags 0x8000 -> 받음 같은 출력; 판 0 기록(판 바이트 00 + 기록 하나) -> 받음 같은 출력
+## M23 받는 쪽이 이미 가진 조상의 prune: 받는 쪽이 c 까지 가진 뒤 src 에서 c 를 prune 하고 e 를 pull -> 받는 쪽에 'c->()' 가 옴, 출력에 '2 new orphan changesets'

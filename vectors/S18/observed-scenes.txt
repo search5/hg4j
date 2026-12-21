@@ -1,0 +1,61 @@
+# 정답 장면 색인 (S18 의 근거 관찰). 명령과 결과는 같은 폴더의 observed-*.txt 에, 저장소를 만들고 명령을 돌리는 스크립트는 tools/ 에 있다.
+# 환경: hg 7.2 표준판(/usr/bin/hg), Linux, 모든 hg 는 ulimit -v 4000000 아래에서 한 번에 하나씩 실행, 작업은 scratchpad 의 새 폴더에서만 했다(원본 hg 폴더에 쓰기 없음). 설정 tools/hgrc(`experimental.evolution=all`), 날짜는 `-d "N 0"` 로 고정해 node 가 항상 같다(observed-nodes.txt).
+# 확장이 필요한 관찰(predecessors 계열 revset, obslog, {predecessors} 템플릿)은 hg-evolve 12.0.0 을 tools/hgrc.evo 로 불러 명령 출력만 관찰했다(소스는 열지 않음). 코어 hg 로 되는 것은 코어를 정답으로 삼았다.
+# 장면 이름은 각 파일의 `## <이름>` 줄이다. 이 명세는 "파일 약칭:이름" 으로 인용한다(약칭은 아래 표). 장면 수는 `## ` 줄의 수다.
+
+| 약칭 | 파일 | 장면 수 | 내용 | 스크립트 |
+|---|---|---|---|---|
+| res | observed-resolve.txt | 56 | 번호, 40자, 12자, 7자 접두어, 이름(tag, bookmark), 접두어 모호성, 숨김 종류별(가지치기, 분할, 갈라짐, 연쇄, 순환, 합치기, secret 후속, 없는 후속)을 기본과 `--hidden` 으로 | p1-resolve.sh |
+| rd | observed-read-commands.txt | 86 | log, tip, heads, branches, bookmarks, tags, id, cat, diff, status, manifest, files, annotate, grep, export, parents 를 기본과 `--hidden` 으로 | p2-read.sh |
+| tip | observed-tip-hidden.txt | 41 | 마지막 개정이 숨김일 때 tip, `-1`, max(all()), heads, `update --hidden` 이 작업 사본 부모를 붙드는 것 | p3-tip.sh |
+| rs | observed-revset-template.txt | 122 | revset 여러 개와 `{obsfate}`, `{succsandmarkers}`, `{instabilities}` 템플릿을 기본과 `--hidden` 으로(코어) | p4-revset.sh |
+| ev | observed-evolve-queries.txt | 83 | hg-evolve 12.0.0: predecessors, successors, allpredecessors, allsuccessors, obslog, `{predecessors}`, 순환, 합치기, 분할 | p5-evolve.sh, p5b-evolve-cycle.sh |
+| cr | observed-core-revset.txt | 13 | 코어에 있는 것(successors 는 자기 포함 전이적)과 없는 것(predecessors 등) | p14-core-missing.sh |
+| bt | observed-branch-tags.txt | 26 | 숨김 head 하나뿐인 branch 와 숨김 head 의 `.hgtags` 가 정의한 tag | p6-branch.sh |
+| ab | observed-archived-branch.txt | 14 | archived 로 가려진 head 하나뿐인 branch | p13-archived-branch.sh |
+| ar | observed-archived.txt | 26 | archived 단계(phaseroots 에 32)로 가려진 개정과 북마크가 붙든 archived 개정 | p12-archived.sh |
+| in | observed-internal.txt | 26 | internal 단계(phaseroots 에 96)로 가려진 개정과 북마크가 붙든 internal 개정(archived 와 같은 동작) | p17-internal.sh |
+| ev0 | observed-evolution-off.txt | 16 | experimental.evolution 설정이 없는 hgrc 로 r 읽기(경고 한 줄, 숨김은 그대로 적용) | p18-evolution-off.sh |
+| ob | observed-obsolete-between.txt | 18 | 보이는 obsolete 가 중간에 낀 head, 가려진 obsolete 자식만 가진 부모 | p19-obsolete-between.sh |
+| pm | observed-public-marker.txt | 26 | r4 의 공개 changeset 에 건 marker 와 evolve 대체 조회(기본과 --hidden) | p20-public-marker.sh |
+| ff | observed-fate-final.txt | 21 | `{obsfate}` 와 오류 글의 차이, prune 과 rewrite 가 한 node 에, 자기를 가리키는 marker 의 거절 | p21-fate-final.sh |
+| af | observed-archive-file.txt | 6 | archive 의 `.hg_archival.txt`(가려진 개정의 tag 줄) | p22-archive-file.sh |
+| ml | observed-marker-limit.txt | 2 | marker 하나의 successor 수(255 개는 되고 300 개는 hg 가 거절) | p23-marker-limit.sh |
+| pn | observed-pinned-secret.txt | 20 | 북마크가 붙들어 보이는 obsolete 개정(35, 37)이 secret 을 지나는 연쇄를 가진 경우(기본과 --hidden, evolve 조회) | p24-pinned-secret.sh |
+| sh | observed-secret-hidden.txt | 34 | secret 이면서 숨김, 숨김의 후속이 secret, 연쇄의 끝이 secret, 공개 changeset 에 건 marker, 후손이 secret 인 obsolete 조상 | p9-secret.sh, p11-orphan-secret.sh |
+| mo | observed-marker-order.txt | 11 | marker 의 나열 순서(더한 순서 대 날짜), 한 marker 안의 successor 순서 | p15-order.sh |
+| vh | observed-visible-to-hidden.txt | 18 | 보이는 obsolete X -> 숨김 Y -> 보이는 Z 에서 기본 범위와 `--hidden` 의 차이 | p16-visible-to-hidden.sh |
+| wire | observed-wire.txt | 13 | ssh1 wire 의 heads, lookup, known, branchmap, listkeys 와 `serve --stdio --hidden` 거절 | wire.py |
+| wr | observed-writes.txt | 25 | 숨김 대상에 bookmark, tag, phase, update, commit, graft, debugobsolete, bundle, archive | p8-write.sh |
+| xf | observed-transfer.txt | 5 | bundle --all 과 clone 에서 숨김이 넘어가는지 | p10-xfer.sh |
+
+장면 수 합계는 708 이다.
+
+## 핵심 관찰 요약(명세가 인용하는 O 번호)
+- O-1 숨김 개정을 번호, 40자, 12자, 7자 접두어로 가리키면 `abort: hidden revision '<준 글>' <사유>` 와 힌트 줄이고, `--hidden` 이면 모두 정상으로 읽힌다(res R-num ~ R-sec).
+- O-2 접두어 후보에 숨김이 센다. 보이는 하나와 숨김 하나가 맞으면(`f`: 6 과 29, `ed`: 14 와 8) 기본, `--hidden` 모두 `ambiguous revision identifier`(res R-ambig-f, R-ambig-ed). 숫자로 읽히는 접두어(`2`)는 번호가 먼저다(res R-ambig-2).
+- O-3 `-1` 은 원시 마지막 개정이다. 마지막 개정이 숨김이면 기본 범위의 `-1` 은 hidden 오류이고 `tip` 은 보이는 마지막이다. `--hidden` 의 `tip`, `-1`, `max(all())`, `log -l 1` 은 숨김 포함 마지막이다(tip T-neg1, T-tip, T-max).
+- O-4 숨김 개정을 가리키는 전역 tag 는 기본에서 목록과 이름 풀이에서 빠지고(`unknown revision`) `--hidden` 에서 나온다. 숨김 head 의 `.hgtags` 가 정의한 tag 도 `--hidden` 에서만 보인다(rd L-tags, bt B-tags, B-tag-name).
+- O-5 bookmark 가 붙든 개정은 숨김이 되지 않는다(res R-bm, rd L-bookmarks).
+- O-6 `heads`(위상 head 가 아닌 것)는 obsolete head 를 `--hidden` 에서도 뺀다. `--topo --hidden` 은 숨김 head 를 모두 낸다. archived 로 가려진(obsolete 가 아닌) head 는 `--hidden` 의 `heads` 에 나온다(rd L-heads, tip T-heads, ar A-heads).
+- O-7 `branches`: head 가 모두 obsolete 인 branch 는 `--hidden` 에서도 없고 이름 풀이도 `unknown revision` 이다. archived 로 가려진 head 만 가진 branch 는 `--hidden` 에서 나온다(bt B-branches, ab Q-branches).
+- O-8 log, cat, diff, status, manifest, files, annotate, grep, export, parents, id 는 `--hidden` 이면 숨김 개정을 정상으로 읽는다(rd).
+- O-9 범위 `1:2` 의 끝점이 숨김이면 기본에서 오류이고 `0:10` 은 사이의 숨김을 건너뛴다(rd L-log-rev-range*).
+- O-10 `update --hidden <숨김>` 은 작업 사본 부모를 붙들어 그 개정이 숨김에서 빠진다(tip T-update-h, T-hidden-after).
+- O-11 코어 revset 은 `successors(x)`(자기 포함, 전이적), `obsolete()`, `extinct()`, `orphan()`, `contentdivergent()`, `unstable()`, `hidden()` 이다. `predecessors`, `allsuccessors`, `allpredecessors` 는 hg-evolve 의 것이다(cr, rs, ev).
+- O-12 `{obsfate}` 는 현재 범위에서 **가장 가까운** 대체를 쓰고 연쇄 끝의 최종 대체(오류 글이 쓰는 B-67f 의 집합)와 같지 않다: 기본 범위에서 보이는 obsolete 4 는 `rewritten as 5`(최종은 6), `--hidden` 에서 25 는 `rewritten as 26`(오류 글과 최종 대체는 27), 1->2 와 2->가지치기 에서 1 의 `{obsfate}`(--hidden)는 `rewritten as 2` 이지만 오류 글은 `is pruned`(fate 분류까지 다름)(fate-final F-obsfate1, F-log1, F-r-obsfate4, F-r-obsfate-vis; vh N-obsfate). marker 의 나열은 obsstore 에 더한 순서이고 날짜 순서가 아니다(mo O-obsfate, O-debugobsolete).
+- O-13 evolve 의 `predecessors(x)`, `successors(x)` 는 바로 이웃(자기 제외)이고 결과는 범위(보임)로 걸러진다. `allpredecessors`, `allsuccessors` 는 숨김을 지나가는 전이이며 자기는 순환 위일 때만 든다(ev V-ev, V-evc, vh N-ev-*).
+- O-14 공개 changeset 에 건 marker 는 무시된다(`obsolete()` 아님, obsfate 빈 줄: sh S-public0, S-obsfate0, public-marker P-obsfate0). evolve 의 대체 조회는 그 marker 를 따른다: 기본 범위 `successors(0)`=3, `predecessors(3)`=0(숨김 2 는 빠짐), `--hidden` 의 `predecessors(3)`=0 2, `allpredecessors(3)`=0 2(public-marker P-ev).
+- O-15 secret 이면서 obsolete 이면 숨김이다. 후손이 비-obsolete secret 이면 obsolete 조상은 숨김이 아니다(sh S-hidden, Z-hidden, Z-obsolete).
+- O-16 wire 의 `lookup` 은 숨김과 secret 모두 `filtered revision '<키>' (not in 'served' subset)`(번호도), `known` 은 둘 다 0. hg 는 `serve --stdio` 에 `--hidden` 을 주면 `potentially unsafe serve --stdio invocation` 으로 거절한다(wire).
+- O-17 쓰기: bookmark, tag, phase, update 의 숨김 대상은 `--hidden` 이어야 하고, 숨김 부모 위의 commit 은 orphan 을 만든다(wr).
+- O-18 전송: `clone --hidden` 도 숨김을 가져오지 않는다. `bundle --all --hidden` 은 숨김을 담지만 marker 를 담지 않아 받는 쪽에서 모두 보인다(xf).
+- O-19 순환 marker 위의 숨김은 hg 가 `is pruned` 로 쓴다(res R-cycle). 합치기(30, 31 -> 32)는 각각 `rewritten as`(res R-merge).
+- O-20 archived(phaseroots 32)와 internal(phaseroots 96)로 가려진 잎은 기본에서 `hidden revision '<준 글>'`(사유 없음)이고, 북마크가 붙든 archived 개정은 기본에서도 보인다(ar A-log21, A-log23).
+- O-21 evolution 설정이 없어도 hg 는 이미 있는 marker 를 읽어 가려짐을 적용한다(`log`, `log -r 2` 의 오류 글, `--hidden`). stderr 에 `"obsolete" feature not enabled but 18 markers found!` 경고가 나오고. 설정이 있을 때와 결과가 같다(ev0 E-*).
+- O-22 head 는 위상 후손으로 정한다. 보이는 obsolete 2 가 1 과 3 사이에 끼면 1 은 head 가 아니다(`heads` 가 `4 3`; 기본, `--hidden`, `--topo` 모두). 가려진 obsolete 자식만 가진 부모는 head 이다(`heads` 가 `3`, `heads --topo --hidden` 이 `4 2`)(ob H3-*, H1a-*, H1b-*).
+- O-23 한 node 에 prune marker 와 rewrite marker 가 함께 있으면 빈 목록은 버려진다: 3->∅ 와 3->4 에서 오류 글 `was rewritten as: <4>`, `{obsfate}` `rewritten as 4`, `successors(3)`=`3 4`(ff F-log3, F-obsfate3, F-succs).
+- O-24 hg 는 자기 자신을 가리키는 marker(`X->X`, `X->(X, Y)`)를 `abort: bad obsmarker input: in-marker cycle with <node>` 로 만들기를 거절한다. 두 marker 로 닫는 순환은 만들어진다(ff F-self1, F-self2; ev V-evc).
+- O-25 `archive --hidden` 은 가려진 개정 2 의 `.hg_archival.txt` 에 `tag: oldc1` 을 쓴다(기본은 오류). 보이는 개정 3, 32 는 기본과 `--hidden` 이 같다(af A-arch*).
+- O-26 marker 하나의 successor 는 255 개까지 만들어지고 300 개는 hg 가 `unknown exception` 으로 거절한다(obsstore 형식의 한 바이트 칸; ml M-succ300, M-succ255).
+- O-27 북마크가 붙든 obsolete 35(→36 secret)와 37(→38 secret, 가려짐 →39)은 hg 기본에서 보이고, 기본의 `allsuccessors(37)`=39, `--hidden` 의 `allsuccessors(37)`=38 39, `{obsfate}` 는 기본에서 37 이 `rewritten as 39`, `--hidden` 에서 `rewritten as 38`(pn K-*). 이 연쇄가 이 라이브러리 `VISIBLE` 에서 D-18 의 대상이 되는 장면이다.

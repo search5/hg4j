@@ -1,0 +1,43 @@
+# 코어 hg 7.2 에서 predecessors 계열 revset 은 없음; 있는 것은 successors()(자기 자신 포함, 전이적), obsolete(), extinct(), orphan(), contentdivergent(), phasedivergent(), unstable()
+## V-core predecessors(3) --hidden | $ hg log --hidden -r predecessors(3) -T {rev} 
+   hg: parse error: unknown identifier: predecessors
+   (did you mean successors?)
+   rc=255
+## V-core precursors(3) --hidden | $ hg log --hidden -r precursors(3) -T {rev} 
+   hg: parse error: unknown identifier: precursors
+   rc=255
+## V-core allsuccessors(2) --hidden | $ hg log --hidden -r allsuccessors(2) -T {rev} 
+   hg: parse error: unknown identifier: allsuccessors
+   (did you mean one of ancestors, successors?)
+   rc=255
+## V-core allpredecessors(3) --hidden | $ hg log --hidden -r allpredecessors(3) -T {rev} 
+   hg: parse error: unknown identifier: allpredecessors
+   rc=255
+## V-core successors(3) --hidden | $ hg log --hidden -r successors(3) -T {rev} 
+   3 
+   rc=0
+## V-core successors(2+3) --hidden | $ hg log --hidden -r successors(2+3) -T {rev} 
+   2 3 
+   rc=0
+## V-core phasedivergent() --hidden | $ hg log --hidden -r phasedivergent() -T {rev} 
+   rc=0
+## V-core isunstable() --hidden | $ hg log --hidden -r isunstable() -T {rev} 
+   hg: parse error: unknown identifier: isunstable
+   (did you mean unstable?)
+   rc=255
+## V-core obsolete() & hidden() --hidden | $ hg log --hidden -r obsolete() & hidden() -T {rev} 
+   2 7 8 11 17 19 25 26 28 29 30 31 
+   rc=0
+## V-core extinct() - hidden() --hidden | $ hg log --hidden -r extinct() - hidden() -T {rev} 
+   20 
+   rc=0
+## V-core-obsfate obsfate 템플릿 (코어) | $ hg log --hidden -r 8+11+7+19 -T {rev}: {obsfate}\n
+   8: split as 9:7e5bbf4d7e58, 10:6855adcfb36d by m <m@x>
+   11: rewritten as 12:8f44461db1bf by m <m@x> rewritten as 13:7db8f2a583a5 by m <m@x>
+   7: pruned by m <m@x>
+   19: pruned
+   rc=0
+## V-core-debug debugobsolete -r 8 --hidden | $ hg --hidden debugobsolete -r 8
+   rc=0
+## V-core-debug debugobsolete -r 14 (보이는 obsolete) | $ hg debugobsolete -r 14
+   rc=0

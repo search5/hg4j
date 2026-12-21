@@ -1,0 +1,62 @@
+# e3: 0(public) 1(p) 2(m, 1 의 자식, obsolete 이지만 자식 3 때문에 보임) 3(c, 2 의 자식) 4(mp, 0 의 자식), marker 2->4
+### e3 범위: 기본
+## H3-log log  | $ hg log -T {rev} 
+   4 3 2 1 0 
+   rc=0
+## H3-heads heads  | $ hg heads -T {rev} 
+   4 3 
+   rc=0
+## H3-heads-topo heads --topo  | $ hg heads --topo -T {rev} 
+   4 3 
+   rc=0
+## H3-branches branches  | $ hg branches
+   default                        4:5f8481dea9f1
+   rc=0
+### e3 범위: --hidden
+## H3-log log --hidden | $ hg log --hidden -T {rev} 
+   4 3 2 1 0 
+   rc=0
+## H3-heads heads --hidden | $ hg heads --hidden -T {rev} 
+   4 3 
+   rc=0
+## H3-heads-topo heads --topo --hidden | $ hg heads --topo --hidden -T {rev} 
+   4 3 
+   rc=0
+## H3-branches branches --hidden | $ hg branches --hidden
+   default                        4:5f8481dea9f1
+   rc=0
+# e1: 0(public) 1 2(1 의 자식, 가지치기) 3(1 의 자식); 이어서 3 의 자식 4 를 만들어 가지치기
+### e1 범위: 기본
+## H1a-heads heads  | $ hg heads -T {rev} 
+   3 
+   rc=0
+## H1a-branches branches  | $ hg branches
+   default                        3:04d4f3575985
+   rc=0
+### e1 범위: --hidden
+## H1a-heads heads --hidden | $ hg heads --hidden -T {rev} 
+   3 
+   rc=0
+## H1a-branches branches --hidden | $ hg branches --hidden
+   default                        3:04d4f3575985
+   rc=0
+### e1(4 도 가지치기) 범위: 기본
+## H1b-heads heads  | $ hg heads -T {rev} 
+   3 
+   rc=0
+## H1b-heads-topo heads --topo  | $ hg heads --topo -T {rev} 
+   4 
+   rc=0
+## H1b-branches branches  | $ hg branches
+   default                        3:04d4f3575985 (inactive)
+   rc=0
+### e1(4 도 가지치기) 범위: --hidden
+## H1b-heads heads --hidden | $ hg heads --hidden -T {rev} 
+   3 
+   rc=0
+## H1b-heads-topo heads --topo --hidden | $ hg heads --topo --hidden -T {rev} 
+   4 2 
+   rc=0
+## H1b-branches branches --hidden | $ hg branches --hidden
+   default                        3:04d4f3575985 (inactive)
+   rc=0

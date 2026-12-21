@@ -1,0 +1,82 @@
+# e2: 0(public) 와 그 자식 1~6; marker 1->2, 2->∅(가지치기), 3->∅, 3->4
+### 범위: 기본
+## F-log1 log -r 1  | $ hg log -r 1 -T {rev}\n
+   abort: hidden revision '1' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## F-log3 log -r 3  | $ hg log -r 3 -T {rev}\n
+   abort: hidden revision '3' was rewritten as: 1fcfae326881
+   (use --hidden to access hidden revisions)
+   rc=255
+## F-obsfate1 obsfate 1  | $ hg log -r 1 -T {rev}:[{obsfate}]\n
+   abort: hidden revision '1' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## F-obsfate2 obsfate 2  | $ hg log -r 2 -T {rev}:[{obsfate}]\n
+   abort: hidden revision '2' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## F-obsfate3 obsfate 3  | $ hg log -r 3 -T {rev}:[{obsfate}]\n
+   abort: hidden revision '3' was rewritten as: 1fcfae326881
+   (use --hidden to access hidden revisions)
+   rc=255
+## F-succs successors(3) 코어  | $ hg log -r successors(3) -T {rev} 
+   abort: hidden revision '3' was rewritten as: 1fcfae326881
+   (use --hidden to access hidden revisions)
+   rc=255
+### 범위: --hidden
+## F-log1 log -r 1 --hidden | $ hg log --hidden -r 1 -T {rev}\n
+   1
+   rc=0
+## F-log3 log -r 3 --hidden | $ hg log --hidden -r 3 -T {rev}\n
+   3
+   rc=0
+## F-obsfate1 obsfate 1 --hidden | $ hg log --hidden -r 1 -T {rev}:[{obsfate}]\n
+   1:[rewritten as 2:d7a6d115ef66 by m <m@x>]
+   rc=0
+## F-obsfate2 obsfate 2 --hidden | $ hg log --hidden -r 2 -T {rev}:[{obsfate}]\n
+   2:[pruned by m <m@x>]
+   rc=0
+## F-obsfate3 obsfate 3 --hidden | $ hg log --hidden -r 3 -T {rev}:[{obsfate}]\n
+   3:[rewritten as 4:1fcfae326881 by m <m@x>]
+   rc=0
+## F-succs successors(3) 코어 --hidden | $ hg log --hidden -r successors(3) -T {rev} 
+   3 4 
+   rc=0
+### 자기 자신을 가리키는 marker 를 만들기 (hg 가 거절하는지)
+## F-self1 debugobsolete 5 5 | $ hg --hidden debugobsolete 12261bac2cf5fe537458f103bf2cb69e2c385427 12261bac2cf5fe537458f103bf2cb69e2c385427
+   abort: bad obsmarker input: in-marker cycle with 12261bac2cf5fe537458f103bf2cb69e2c385427
+   rc=255
+## F-self2 debugobsolete 5 (5, 6) | $ hg --hidden debugobsolete 12261bac2cf5fe537458f103bf2cb69e2c385427 12261bac2cf5fe537458f103bf2cb69e2c385427 4427bdd25a0aeeeda3406ada6349f1c900910e03
+   abort: bad obsmarker input: in-marker cycle with 12261bac2cf5fe537458f103bf2cb69e2c385427
+   rc=255
+### 보이는 obsolete 가 중간에 낀 연쇄의 obsfate 대 오류 글 (r)
+## F-r-obsfate4 obsfate 4 5 14 25 26  | $ hg log -r 4+5+14+25+26 -T {rev}:[{obsfate}]\n
+   abort: hidden revision '25' was rewritten as: 94cb10121ba3
+   (use --hidden to access hidden revisions)
+   rc=255
+## F-r-obsfate4 obsfate 4 5 14 25 26 --hidden | $ hg log --hidden -r 4+5+14+25+26 -T {rev}:[{obsfate}]\n
+   4:[rewritten as 5:1ff2fe5359e1 by m <m@x>]
+   5:[rewritten as 6:fb94894d5780 by m <m@x>]
+   14:[rewritten as 16:61c2b95c3bd1 by m <m@x>]
+   25:[rewritten as 26:16a9364ea2b4 by m <m@x>]
+   26:[rewritten as 27:94cb10121ba3 by m <m@x>]
+   rc=0
+## F-r-obsfate-vis obsfate 4 5 14 (기본: 보이는 obsolete) | $ hg log -r 4+5+14 -T {rev}:[{obsfate}]\n
+   4:[rewritten as 5:1ff2fe5359e1 by m <m@x>]
+   5:[rewritten as 6:fb94894d5780 by m <m@x>]
+   14:[rewritten as 16:61c2b95c3bd1 by m <m@x>]
+   rc=0
+## F-r-log4 log -r 4 | $ hg log -r 4 -T {rev}\n
+   4
+   rc=0
+## F-r-log5 log -r 5 | $ hg log -r 5 -T {rev}\n
+   5
+   rc=0
+## F-r-log14 log -r 14 | $ hg log -r 14 -T {rev}\n
+   14
+   rc=0
+## F-r-log25 log -r 25 | $ hg log -r 25 -T {rev}\n
+   abort: hidden revision '25' was rewritten as: 94cb10121ba3
+   (use --hidden to access hidden revisions)
+   rc=255

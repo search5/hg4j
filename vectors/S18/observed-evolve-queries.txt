@@ -1,0 +1,283 @@
+# predecessors 와 obslog (hg-evolve 12.0.0 확장 필요; 코어 hg 7.2 에는 predecessors, precursors 가 없음: V-rs predecessors(3) 는 'unknown identifier')
+### 범위: 기본
+## V-ev predecessors(3)  | $ hg log -r predecessors(3) -T {rev} 
+   rc=0
+## V-ev predecessors(6)  | $ hg log -r predecessors(6) -T {rev} 
+   5 
+   rc=0
+## V-ev predecessors(27)  | $ hg log -r predecessors(27) -T {rev} 
+   rc=0
+## V-ev predecessors(32)  | $ hg log -r predecessors(32) -T {rev} 
+   rc=0
+## V-ev predecessors(10)  | $ hg log -r predecessors(10) -T {rev} 
+   rc=0
+## V-ev predecessors(9)  | $ hg log -r predecessors(9) -T {rev} 
+   rc=0
+## V-ev predecessors(29)  | $ hg log -r predecessors(29) -T {rev} 
+   abort: hidden revision '29' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev predecessors(2)  | $ hg log -r predecessors(2) -T {rev} 
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev predecessors(18)  | $ hg log -r predecessors(18) -T {rev} 
+   rc=0
+## V-ev predecessors(21)  | $ hg log -r predecessors(21) -T {rev} 
+   20 
+   rc=0
+## V-ev predecessors(16)  | $ hg log -r predecessors(16) -T {rev} 
+   14 
+   rc=0
+## V-ev successors(2)  | $ hg log -r successors(2) -T {rev} 
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev successors(25)  | $ hg log -r successors(25) -T {rev} 
+   abort: hidden revision '25' was rewritten as: 94cb10121ba3
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev allsuccessors(2)  | $ hg log -r allsuccessors(2) -T {rev} 
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev allsuccessors(25)  | $ hg log -r allsuccessors(25) -T {rev} 
+   abort: hidden revision '25' was rewritten as: 94cb10121ba3
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev allpredecessors(27)  | $ hg log -r allpredecessors(27) -T {rev} 
+   rc=0
+## V-ev precursors(3)  | $ hg log -r precursors(3) -T {rev} 
+   rc=0
+## V-ev allprecursors(27)  | $ hg log -r allprecursors(27) -T {rev} 
+   rc=0
+## V-ev successors(11)  | $ hg log -r successors(11) -T {rev} 
+   abort: hidden revision '11' has diverged
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev successors(19)  | $ hg log -r successors(19) -T {rev} 
+   abort: hidden revision '19' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev predecessors(3) - 3  | $ hg log -r predecessors(3) - 3 -T {rev} 
+   rc=0
+## V-ev obsolete()  | $ hg log -r obsolete() -T {rev} 
+   4 5 14 20 
+   rc=0
+## V-ev orphan()  | $ hg log -r orphan() -T {rev} 
+   6 15 
+   rc=0
+## V-ev unstable()  | $ hg log -r unstable() -T {rev} 
+   6 12 13 15 
+   rc=0
+## V-ev bumped()  | $ hg log -r bumped() -T {rev} 
+   hg: parse error: unknown identifier: bumped
+   rc=255
+## V-ev divergent()  | $ hg log -r divergent() -T {rev} 
+   hg: parse error: unknown identifier: divergent
+   (did you mean one of contentdivergent, phasedivergent?)
+   rc=255
+## V-ev contentdivergent()  | $ hg log -r contentdivergent() -T {rev} 
+   12 13 
+   rc=0
+## V-ev phasedivergent()  | $ hg log -r phasedivergent() -T {rev} 
+   rc=0
+## V-ev-tmpl 전체 precursors/successors 템플릿  | $ hg log -r 2+3+25+26+27+8+9+11+12 -T {rev}: pre=[{predecessors}] suc=[{successors}] fate=[{obsfate}]\n
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## V-ev-obslog obslog 3  | $ hg obslog -r 3
+   o  10e61f881bf7 (3) c2
+   |    rewritten from 28e2cf9c5ccd by m <m@x> (Thu Jan 01 00:33:20 1970 +0000)
+   |
+   x  28e2cf9c5ccd (2) c1
+   rc=0
+## V-ev-obslog-all obslog --all -r 27  | $ hg obslog --all -r 27
+   o  94cb10121ba3 (27) y3
+   |    rewritten from 16a9364ea2b4 by m <m@x> (Thu Jan 01 00:33:41 1970 +0000)
+   |
+   x  16a9364ea2b4 (26) y2
+   |    rewritten from cde8e58ba19f by m <m@x> (Thu Jan 01 00:33:40 1970 +0000)
+   |
+   x  cde8e58ba19f (25) y1
+   rc=0
+## V-ev-obslog-all2 obslog --all -r 3  | $ hg obslog --all -r 3
+   o  10e61f881bf7 (3) c2
+   |    rewritten from 28e2cf9c5ccd by m <m@x> (Thu Jan 01 00:33:20 1970 +0000)
+   |
+   x  28e2cf9c5ccd (2) c1
+   rc=0
+## V-ev-obslog-rev obslog --rev 2  | $ hg obslog --rev 2
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+### 범위: --hidden
+## V-ev predecessors(3) --hidden | $ hg log --hidden -r predecessors(3) -T {rev} 
+   2 
+   rc=0
+## V-ev predecessors(6) --hidden | $ hg log --hidden -r predecessors(6) -T {rev} 
+   5 
+   rc=0
+## V-ev predecessors(27) --hidden | $ hg log --hidden -r predecessors(27) -T {rev} 
+   26 
+   rc=0
+## V-ev predecessors(32) --hidden | $ hg log --hidden -r predecessors(32) -T {rev} 
+   30 31 
+   rc=0
+## V-ev predecessors(10) --hidden | $ hg log --hidden -r predecessors(10) -T {rev} 
+   8 
+   rc=0
+## V-ev predecessors(9) --hidden | $ hg log --hidden -r predecessors(9) -T {rev} 
+   8 
+   rc=0
+## V-ev predecessors(29) --hidden | $ hg log --hidden -r predecessors(29) -T {rev} 
+   28 
+   rc=0
+## V-ev predecessors(2) --hidden | $ hg log --hidden -r predecessors(2) -T {rev} 
+   rc=0
+## V-ev predecessors(18) --hidden | $ hg log --hidden -r predecessors(18) -T {rev} 
+   17 
+   rc=0
+## V-ev predecessors(21) --hidden | $ hg log --hidden -r predecessors(21) -T {rev} 
+   20 
+   rc=0
+## V-ev predecessors(16) --hidden | $ hg log --hidden -r predecessors(16) -T {rev} 
+   14 
+   rc=0
+## V-ev successors(2) --hidden | $ hg log --hidden -r successors(2) -T {rev} 
+   3 
+   rc=0
+## V-ev successors(25) --hidden | $ hg log --hidden -r successors(25) -T {rev} 
+   26 
+   rc=0
+## V-ev allsuccessors(2) --hidden | $ hg log --hidden -r allsuccessors(2) -T {rev} 
+   3 
+   rc=0
+## V-ev allsuccessors(25) --hidden | $ hg log --hidden -r allsuccessors(25) -T {rev} 
+   26 27 
+   rc=0
+## V-ev allpredecessors(27) --hidden | $ hg log --hidden -r allpredecessors(27) -T {rev} 
+   25 26 
+   rc=0
+## V-ev precursors(3) --hidden | $ hg log --hidden -r precursors(3) -T {rev} 
+   2 
+   rc=0
+## V-ev allprecursors(27) --hidden | $ hg log --hidden -r allprecursors(27) -T {rev} 
+   25 26 
+   rc=0
+## V-ev successors(11) --hidden | $ hg log --hidden -r successors(11) -T {rev} 
+   12 13 
+   rc=0
+## V-ev successors(19) --hidden | $ hg log --hidden -r successors(19) -T {rev} 
+   rc=0
+## V-ev predecessors(3) - 3 --hidden | $ hg log --hidden -r predecessors(3) - 3 -T {rev} 
+   2 
+   rc=0
+## V-ev obsolete() --hidden | $ hg log --hidden -r obsolete() -T {rev} 
+   2 4 5 7 8 11 14 17 19 20 25 26 28 29 30 31 
+   rc=0
+## V-ev orphan() --hidden | $ hg log --hidden -r orphan() -T {rev} 
+   6 15 
+   rc=0
+## V-ev unstable() --hidden | $ hg log --hidden -r unstable() -T {rev} 
+   6 12 13 15 
+   rc=0
+## V-ev bumped() --hidden | $ hg log --hidden -r bumped() -T {rev} 
+   hg: parse error: unknown identifier: bumped
+   rc=255
+## V-ev divergent() --hidden | $ hg log --hidden -r divergent() -T {rev} 
+   hg: parse error: unknown identifier: divergent
+   (did you mean one of contentdivergent, phasedivergent?)
+   rc=255
+## V-ev contentdivergent() --hidden | $ hg log --hidden -r contentdivergent() -T {rev} 
+   12 13 
+   rc=0
+## V-ev phasedivergent() --hidden | $ hg log --hidden -r phasedivergent() -T {rev} 
+   rc=0
+## V-ev-tmpl 전체 precursors/successors 템플릿 --hidden | $ hg log --hidden -r 2+3+25+26+27+8+9+11+12 -T {rev}: pre=[{predecessors}] suc=[{successors}] fate=[{obsfate}]\n
+   2: pre=[] suc=[3:10e61f881bf7] fate=[rewritten as 3:10e61f881bf7 by m <m@x>]
+   3: pre=[2:28e2cf9c5ccd] suc=[] fate=[]
+   25: pre=[] suc=[26:16a9364ea2b4] fate=[rewritten as 26:16a9364ea2b4 by m <m@x>]
+   26: pre=[25:cde8e58ba19f] suc=[27:94cb10121ba3] fate=[rewritten as 27:94cb10121ba3 by m <m@x>]
+   27: pre=[26:16a9364ea2b4] suc=[] fate=[]
+   8: pre=[] suc=[9:7e5bbf4d7e58 10:6855adcfb36d] fate=[split as 9:7e5bbf4d7e58, 10:6855adcfb36d by m <m@x>]
+   9: pre=[8:edee3b990288] suc=[] fate=[]
+   11: pre=[] suc=[12:8f44461db1bf; 13:7db8f2a583a5] fate=[rewritten as 12:8f44461db1bf by m <m@x> rewritten as 13:7db8f2a583a5 by m <m@x>]
+   12: pre=[11:666b26e93930] suc=[] fate=[]
+   rc=0
+## V-ev-obslog obslog 3 --hidden | $ hg obslog --hidden -r 3
+   o  10e61f881bf7 (3) c2
+   |    rewritten from 28e2cf9c5ccd by m <m@x> (Thu Jan 01 00:33:20 1970 +0000)
+   |
+   x  28e2cf9c5ccd (2) c1
+   rc=0
+## V-ev-obslog-all obslog --all -r 27 --hidden | $ hg obslog --hidden --all -r 27
+   o  94cb10121ba3 (27) y3
+   |    rewritten from 16a9364ea2b4 by m <m@x> (Thu Jan 01 00:33:41 1970 +0000)
+   |
+   x  16a9364ea2b4 (26) y2
+   |    rewritten from cde8e58ba19f by m <m@x> (Thu Jan 01 00:33:40 1970 +0000)
+   |
+   x  cde8e58ba19f (25) y1
+   rc=0
+## V-ev-obslog-all2 obslog --all -r 3 --hidden | $ hg obslog --hidden --all -r 3
+   o  10e61f881bf7 (3) c2
+   |    rewritten from 28e2cf9c5ccd by m <m@x> (Thu Jan 01 00:33:20 1970 +0000)
+   |
+   x  28e2cf9c5ccd (2) c1
+   rc=0
+## V-ev-obslog-rev obslog --rev 2 --hidden | $ hg obslog --hidden --rev 2
+   x  28e2cf9c5ccd (2) c1
+   rc=0
+
+# 순환(28<->29), 합치기(30,31->32), 분할(8->9,10) 에서 전이적 조회 (hg-evolve 12.0.0; --hidden)
+## V-evc allsuccessors(28) --hidden | $ hg log --hidden -r allsuccessors(28) -T {rev} 
+   28 29 
+   rc=0
+## V-evc allpredecessors(28) --hidden | $ hg log --hidden -r allpredecessors(28) -T {rev} 
+   28 29 
+   rc=0
+## V-evc allpredecessors(29) --hidden | $ hg log --hidden -r allpredecessors(29) -T {rev} 
+   28 29 
+   rc=0
+## V-evc successors(28) --hidden | $ hg log --hidden -r successors(28) -T {rev} 
+   29 
+   rc=0
+## V-evc predecessors(28) --hidden | $ hg log --hidden -r predecessors(28) -T {rev} 
+   29 
+   rc=0
+## V-evc allsuccessors(30) --hidden | $ hg log --hidden -r allsuccessors(30) -T {rev} 
+   32 
+   rc=0
+## V-evc allpredecessors(32) --hidden | $ hg log --hidden -r allpredecessors(32) -T {rev} 
+   30 31 
+   rc=0
+## V-evc allsuccessors(8) --hidden | $ hg log --hidden -r allsuccessors(8) -T {rev} 
+   9 10 
+   rc=0
+## V-evc allpredecessors(10) --hidden | $ hg log --hidden -r allpredecessors(10) -T {rev} 
+   8 
+   rc=0
+## V-evc allsuccessors(17) --hidden | $ hg log --hidden -r allsuccessors(17) -T {rev} 
+   18 
+   rc=0
+## V-evc allpredecessors(18) --hidden | $ hg log --hidden -r allpredecessors(18) -T {rev} 
+   17 
+   rc=0
+## V-evc allsuccessors(19) --hidden | $ hg log --hidden -r allsuccessors(19) -T {rev} 
+   rc=0
+## V-evc allsuccessors(2+25) --hidden | $ hg log --hidden -r allsuccessors(2+25) -T {rev} 
+   3 26 27 
+   rc=0
+## V-evc allsuccessors(4) --hidden | $ hg log --hidden -r allsuccessors(4) -T {rev} 
+   5 6 
+   rc=0
+## V-evc allpredecessors(6) --hidden | $ hg log --hidden -r allpredecessors(6) -T {rev} 
+   4 5 
+   rc=0
+## V-evc allpredecessors(21) --hidden | $ hg log --hidden -r allpredecessors(21) -T {rev} 
+   20 
+   rc=0
+## V-evc allsuccessors(14) --hidden | $ hg log --hidden -r allsuccessors(14) -T {rev} 
+   16 
+   rc=0

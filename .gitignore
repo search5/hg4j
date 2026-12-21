@@ -1,0 +1,8 @@
+build/
+.gradle/
+out/
+.kotlin/
+.gradle-cache/
+
+__pycache__/
+*.pyc

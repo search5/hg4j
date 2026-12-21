@@ -1,0 +1,47 @@
+site_name: hg4j 1.2 User Manual
+site_description: Embed Mercurial repositories in a Java or Kotlin server application with hg4j.
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: false
+  - pymdownx.superfences
+  - pymdownx.details
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Overview: index.md
+  - Getting started: getting-started.md
+  - Core concepts: concepts.md
+  - Reading a repository: reading.md
+  - Changing a repository:
+      - Commits, tags, bookmarks, phases: writing.md
+      - Merge, squash and graft: merging.md
+      - Pull, bundles and fork: exchange.md
+      - Maintenance and recovery: maintenance.md
+  - Serving repositories: serving.md
+  - Configuration: configuration.md
+  - Hooks and events: hooks.md
+  - Errors: errors.md
+  - Concurrency and resource use: operations.md
+  - Security model: security.md
+  - Differences from Mercurial: differences.md
+  - Kotlin usage: kotlin.md
+  - Troubleshooting and FAQ: troubleshooting.md
+  - Upgrading from 1.1.x: upgrading.md
+  - Reference: reference.md
+  - License: license.md

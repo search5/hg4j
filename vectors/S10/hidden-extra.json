@@ -1,0 +1,595 @@
+{
+"archived": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1'",
+"(use --hidden to access hidden revisions)"
+]
+},
+"hex12": {
+"status": 255,
+"text": [
+"abort: hidden revision '<1>'",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"marker": null,
+"phase": 32
+},
+"archived-pruned": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1'",
+"(use --hidden to access hidden revisions)"
+]
+},
+"hex12": {
+"status": 255,
+"text": [
+"abort: hidden revision '<1>'",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"marker": [],
+"phase": 32
+},
+"archived-with-marker": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1'",
+"(use --hidden to access hidden revisions)"
+]
+},
+"hex12": {
+"status": 255,
+"text": [
+"abort: hidden revision '<1>'",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"marker": [
+2
+],
+"phase": 32
+},
+"internal-shelve": {
+"answers": {
+"3": {
+"status": 255,
+"text": [
+"abort: hidden revision '3'",
+"(use --hidden to access hidden revisions)"
+]
+},
+"hex12": {
+"status": 255,
+"text": [
+"abort: hidden revision '<3>'",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"marker": false,
+"phase": 96,
+"phases": [
+"draft",
+"draft",
+"draft",
+"internal"
+]
+},
+"internal-shelve-with-marker": {
+"answers": {
+"3": {
+"status": 255,
+"text": [
+"abort: hidden revision '3'",
+"(use --hidden to access hidden revisions)"
+]
+},
+"hex12": {
+"status": 255,
+"text": [
+"abort: hidden revision '<3>'",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"marker": true,
+"phase": 96,
+"phases": [
+"draft",
+"draft",
+"draft",
+"internal"
+]
+},
+"public-end": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was rewritten as: <2>",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+2
+]
+]
+],
+"n": 5,
+"public": [
+2
+]
+},
+"public-in-split": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was split as: <4>, <3>",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+2,
+3
+]
+],
+[
+2,
+[
+4
+]
+]
+],
+"n": 5,
+"public": [
+2
+]
+},
+"public-successor-diverged": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' has diverged",
+"(use --hidden to access hidden revisions)"
+]
+},
+"2": {
+"status": 0,
+"text": [
+"visible public"
+]
+}
+},
+"markers": [
+[
+1,
+[
+2
+]
+],
+[
+2,
+[
+3
+]
+],
+[
+2,
+[
+4
+]
+]
+],
+"n": 5,
+"public": [
+2
+]
+},
+"public-successor-pruned": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' is pruned",
+"(use --hidden to access hidden revisions)"
+]
+},
+"2": {
+"status": 0,
+"text": [
+"visible public"
+]
+}
+},
+"markers": [
+[
+1,
+[
+2
+]
+],
+[
+2,
+[]
+]
+],
+"n": 5,
+"public": [
+2
+]
+},
+"public-successor-rewritten": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was rewritten as: <3>",
+"(use --hidden to access hidden revisions)"
+]
+},
+"2": {
+"status": 0,
+"text": [
+"visible public"
+]
+}
+},
+"markers": [
+[
+1,
+[
+2
+]
+],
+[
+2,
+[
+3
+]
+]
+],
+"n": 5,
+"public": [
+2
+]
+},
+"public-successor-split": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was split as: <3>, <4>",
+"(use --hidden to access hidden revisions)"
+]
+},
+"2": {
+"status": 0,
+"text": [
+"visible public"
+]
+}
+},
+"markers": [
+[
+1,
+[
+2
+]
+],
+[
+2,
+[
+3,
+4
+]
+]
+],
+"n": 5,
+"public": [
+2
+]
+},
+"unknown-all-split": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' is pruned",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+"ee00000000000000000000000000000000000001",
+"ee00000000000000000000000000000000000002"
+]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-in-split": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was split as: <2>, <3>",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+2,
+"ee00000000000000000000000000000000000001",
+3
+]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-in-split-continues": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was split as: <2>, <4> and 2 more",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+2,
+"ee00000000000000000000000000000000000001",
+3
+]
+],
+[
+"ee00000000000000000000000000000000000001",
+[
+4,
+5
+]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-mid": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was rewritten as: <2>",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+"ee00000000000000000000000000000000000001"
+]
+],
+[
+"ee00000000000000000000000000000000000001",
+[
+2
+]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-mid-diverged": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' has diverged",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+"ee00000000000000000000000000000000000001"
+]
+],
+[
+"ee00000000000000000000000000000000000001",
+[
+2
+]
+],
+[
+"ee00000000000000000000000000000000000001",
+[
+3
+]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-mid-pruned": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' is pruned",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+"ee00000000000000000000000000000000000001"
+]
+],
+[
+"ee00000000000000000000000000000000000001",
+[]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-mid-split": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was split as: <3>, <2>",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+"ee00000000000000000000000000000000000001"
+]
+],
+[
+"ee00000000000000000000000000000000000001",
+[
+3,
+2
+]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-mid2": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was rewritten as: <2>",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+"ee00000000000000000000000000000000000001"
+]
+],
+[
+"ee00000000000000000000000000000000000001",
+[
+"ee00000000000000000000000000000000000002"
+]
+],
+[
+"ee00000000000000000000000000000000000002",
+[
+2
+]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-side-vs-known": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' was rewritten as: <2>",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+"ee00000000000000000000000000000000000001"
+]
+],
+[
+1,
+[
+2
+]
+]
+],
+"n": 5,
+"public": []
+},
+"unknown-two-paths": {
+"answers": {
+"1": {
+"status": 255,
+"text": [
+"abort: hidden revision '1' has diverged",
+"(use --hidden to access hidden revisions)"
+]
+}
+},
+"markers": [
+[
+1,
+[
+"ee00000000000000000000000000000000000001"
+]
+],
+[
+1,
+[
+2
+]
+],
+[
+"ee00000000000000000000000000000000000001",
+[
+3
+]
+]
+],
+"n": 5,
+"public": []
+}
+}

@@ -1,0 +1,132 @@
+# r2: r 에 개정 33(t33, 노드 bd1b2eeec2f4b9b58686132730bb71217de04725)을 더하고 가지치기, 작업 디렉터리 부모는 1
+### 범위: 기본
+## T-tip tip  | $ hg tip -T {rev}:{node|short}\n
+   32:14546121299d
+   rc=0
+## T-log-tip log -r tip  | $ hg log -r tip -T {rev}:{node|short}\n
+   32:14546121299d
+   rc=0
+## T-id id -r tip -n  | $ hg id -r tip -n
+   32
+   rc=0
+## T-neg1 log -r -1  | $ hg log -r -1 -T {rev}:{node|short}\n
+   abort: hidden revision '-1' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## T-neg2 log -r -2  | $ hg log -r -2 -T {rev}:{node|short}\n
+   32:14546121299d
+   rc=0
+## T-num33 log -r 33  | $ hg log -r 33 -T {rev}:{node|short}\n
+   abort: hidden revision '33' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## T-num34 log -r 34  | $ hg log -r 34 -T {rev}:{node|short}\n
+   abort: unknown revision '34'
+   rc=255
+## T-max max(all())  | $ hg log -r max(all()) -T {rev}:{node|short}\n
+   32:14546121299d
+   rc=0
+## T-last last(all())  | $ hg log -r last(all()) -T {rev}:{node|short}\n
+   32:14546121299d
+   rc=0
+## T-tipset tip 이름 revset 'tip'  | $ hg log -r tip -T {rev}:{node|short}\n
+   32:14546121299d
+   rc=0
+## T-heads heads  | $ hg heads -T {rev} 
+   32 27 24 22 21 18 16 15 13 12 10 9 6 
+   rc=0
+## T-heads-topo heads --topo  | $ hg heads --topo -T {rev} 
+   32 27 24 22 21 20 18 16 15 13 12 10 9 6 
+   rc=0
+## T-headsreset heads(all())  | $ hg log -r heads(all()) -T {rev} 
+   6 9 10 12 13 15 16 18 20 21 22 24 27 32 
+   rc=0
+## T-wdir-p1 parents (wd)  | $ hg parents -T {rev} 
+   1 
+   rc=0
+## T-log-first log -l 1  | $ hg log -l 1 -T {rev} 
+   32 
+   rc=0
+## T-count tip 번호 + 1 개수 (log -T .)  | $ hg log -T .
+   .....................
+   rc=0
+### 범위: --hidden
+## T-tip tip --hidden | $ hg tip --hidden -T {rev}:{node|short}\n
+   33:bd1b2eeec2f4
+   rc=0
+## T-log-tip log -r tip --hidden | $ hg log --hidden -r tip -T {rev}:{node|short}\n
+   33:bd1b2eeec2f4
+   rc=0
+## T-id id -r tip -n --hidden | $ hg id --hidden -r tip -n
+   33
+   rc=0
+## T-neg1 log -r -1 --hidden | $ hg log --hidden -r -1 -T {rev}:{node|short}\n
+   33:bd1b2eeec2f4
+   rc=0
+## T-neg2 log -r -2 --hidden | $ hg log --hidden -r -2 -T {rev}:{node|short}\n
+   32:14546121299d
+   rc=0
+## T-num33 log -r 33 --hidden | $ hg log --hidden -r 33 -T {rev}:{node|short}\n
+   33:bd1b2eeec2f4
+   rc=0
+## T-num34 log -r 34 --hidden | $ hg log --hidden -r 34 -T {rev}:{node|short}\n
+   abort: unknown revision '34'
+   rc=255
+## T-max max(all()) --hidden | $ hg log --hidden -r max(all()) -T {rev}:{node|short}\n
+   33:bd1b2eeec2f4
+   rc=0
+## T-last last(all()) --hidden | $ hg log --hidden -r last(all()) -T {rev}:{node|short}\n
+   33:bd1b2eeec2f4
+   rc=0
+## T-tipset tip 이름 revset 'tip' --hidden | $ hg log --hidden -r tip -T {rev}:{node|short}\n
+   33:bd1b2eeec2f4
+   rc=0
+## T-heads heads --hidden | $ hg heads --hidden -T {rev} 
+   32 27 24 22 21 18 16 15 13 12 10 9 6 
+   rc=0
+## T-heads-topo heads --topo --hidden | $ hg heads --hidden --topo -T {rev} 
+   33 32 31 30 29 28 27 26 25 24 22 21 20 19 18 17 16 15 13 12 11 10 9 8 7 6 2 
+   rc=0
+## T-headsreset heads(all()) --hidden | $ hg log --hidden -r heads(all()) -T {rev} 
+   2 6 7 8 9 10 11 12 13 15 16 17 18 19 20 21 22 24 25 26 27 28 29 30 31 32 33 
+   rc=0
+## T-wdir-p1 parents (wd) --hidden | $ hg parents --hidden -T {rev} 
+   1 
+   rc=0
+## T-log-first log -l 1 --hidden | $ hg log --hidden -l 1 -T {rev} 
+   33 
+   rc=0
+## T-count tip 번호 + 1 개수 (log -T .) --hidden | $ hg log --hidden -T .
+   ..................................
+   rc=0
+### 작업 디렉터리 부모가 숨김인 경우(update --hidden 로 33 에 올라감)
+## T-update update -r 33 (기본) | $ hg update -r 33
+   abort: hidden revision '33' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## T-update-h update --hidden -r 33 | $ hg update --hidden -r 33
+   1 files updated, 0 files merged, 0 files removed, 0 files unresolved
+   updated to hidden changeset bd1b2eeec2f4
+   (hidden revision 'bd1b2eeec2f4' is pruned)
+   rc=0
+## T-parents-after wd 부모 | $ hg parents -T {rev} 
+   33 
+   rc=0
+## T-log-after log -r . (기본) | $ hg log -r . -T {rev} 
+   33 
+   rc=0
+## T-id-after id -n (기본) | $ hg id -n
+   33
+   rc=0
+## T-tip-after tip (기본, wd=33 으로 핀) | $ hg tip -T {rev}\n
+   33
+   rc=0
+## T-heads-after heads (기본, wd=33) | $ hg heads -T {rev} 
+   32 27 24 22 21 18 16 15 13 12 10 9 6 
+   rc=0
+## T-hidden-after revset hidden() (wd=33) | $ hg log --hidden -r hidden() -T {rev} 
+   2 7 8 11 17 19 25 26 28 29 30 31 
+   rc=0
+## T-log-all-after log (기본, wd=33) | $ hg log -T {rev} 
+   33 32 27 24 23 22 21 20 18 16 15 14 13 12 10 9 6 5 4 3 1 0 
+   rc=0

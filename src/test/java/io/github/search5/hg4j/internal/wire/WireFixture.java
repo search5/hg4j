@@ -1,0 +1,126 @@
+/*
+ * Copyright 2026 Andrew Lee
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.search5.hg4j.internal.wire;
+
+import io.github.search5.hg4j.internal.query.OpenRepo;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
+import vectors.RepoBundle;
+import vectors.SafeFiles;
+import vectors.Vectors;
+
+/** 구현 시험이 정답 저장소(S05 repos.tar.xz) 하나를 새 복사본으로 펴고 처리 객체를 만든다(시험 전용). */
+final class WireFixture implements AutoCloseable {
+    final Path work;
+    final Path repo;
+    final WireOptions options = new WireOptions();
+    /** 응용이 정한 한도(서버를 만들기 전에 정한다; null 이면 기본). */
+    io.github.search5.hg4j.HgLimits limits;
+    final List<String> warnings = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** 건너뛴 pull bundle 줄: {@code 줄번호:까닭}. */
+    final List<String> skippedLines = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private OpenRepo open;
+    private WireServer server;
+
+    private WireFixture(Path work, Path repo) {
+        this.work = work;
+        this.repo = repo;
+        options.warn = warnings::add;
+        options.skippedLine = (line, reason) -> skippedLines.add(line + ":" + reason);
+    }
+
+    static WireFixture of(String repoName, String extraHgrc) throws Exception {
+        RepoBundle repos = Vectors.bundle("S05", "repos.tar.xz");
+        Path work = SafeFiles.newTempDir("s05r-");
+        Path copy = repos.freshCopy(repoName);
+        Path repo = work.resolve("r");
+        Files.move(copy.resolve(repoName), repo);
+        Files.writeString(repo.resolve(".hg/hgrc"), "\n[web]\nallow-push = *\npush_ssl = false\n[storage]\n"
+                + "revlog.persistent-nodemap.slow-path = allow\n" + extraHgrc + "\n", StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        return new WireFixture(work, repo);
+    }
+
+    /** 이미 만들어진 저장소 위에 처리 객체를 만든다(시험 전용; {@code close} 가 {@code work} 를 지운다). */
+    static WireFixture over(Path work, Path repo, String extraHgrc) throws Exception {
+        Files.writeString(repo.resolve(".hg/hgrc"), "\n[web]\nallow-push = *\npush_ssl = false\n[storage]\n"
+                + "revlog.persistent-nodemap.slow-path = allow\n" + extraHgrc + "\n", StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        return new WireFixture(work, repo);
+    }
+
+    /** 저장소를 다시 열게 한다(시험이 저장소를 밖에서 바꾼 뒤; 폴더는 지우지 않는다). */
+    void reopen() throws IOException {
+        if (open != null) {
+            open.close();
+        }
+        open = null;
+        server = null;
+    }
+
+    WireServer server() throws IOException {
+        if (server == null) {
+            open = limits == null ? WireReplay.open(repo) : WireReplay.open(repo, limits);
+            server = new WireServer(open, options);
+        }
+        return server;
+    }
+
+    OpenRepo open() throws IOException {
+        server();
+        return open;
+    }
+
+    /** 명령을 부르고 본문까지 받는다. 인자는 {@code 이름, 값, 이름, 값...}. */
+    WireReplay.Got call(WireRequest.Transport transport, String cmd, String... nameValue) throws IOException {
+        return call(transport, cmd, List.of(), null, nameValue);
+    }
+
+    WireReplay.Got call(WireRequest.Transport transport, String cmd, List<String> peerCaps, byte[] body, String... nameValue)
+            throws IOException {
+        WireRequest r = WireRequest.of(cmd, transport).peerCaps(peerCaps);
+        for (int i = 0; i < nameValue.length; i += 2) {
+            r.arg(nameValue[i], nameValue[i + 1].getBytes(StandardCharsets.ISO_8859_1));
+        }
+        if (body != null) {
+            r.body(new ByteArrayInputStream(body));
+        }
+        try (WireResponse resp = server().execute(r)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            resp.writeTo(b);
+            return new WireReplay.Got(resp.kind().name().toLowerCase(java.util.Locale.ROOT), b.toByteArray());
+        }
+    }
+
+    WireReplay.Got http(String cmd, String... nameValue) throws IOException {
+        return call(WireRequest.Transport.HTTP, cmd, nameValue);
+    }
+
+    String text(WireReplay.Got g) {
+        return new String(g.data(), StandardCharsets.ISO_8859_1);
+    }
+
+    @Override
+    public void close() throws IOException {
+        SafeFiles.deleteTree(work);
+    }
+}

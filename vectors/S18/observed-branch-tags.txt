@@ -1,0 +1,84 @@
+# r3: 33=e13b836668e8efc260fc54fc45f76613e3209591 (branch hb 의 유일한 head, 가지치기), 34=55f4e182d273622ccffade71f2ae032caebf8b83 (.hgtags 에 태그 ht 를 더한 개정, 가지치기), 작업 디렉터리 부모 32
+### 범위: 기본
+## B-branches branches  | $ hg branches
+   default                       32:14546121299d
+   rc=0
+## B-branches-a branches -a  | $ hg branches -a
+   default                       32:14546121299d
+   rc=0
+## B-branches-c branches -c  | $ hg branches -c
+   default                       32:14546121299d
+   rc=0
+## B-branch-name log -r hb (branch 이름)  | $ hg log -r hb -T {rev}:{node|short}\n
+   abort: unknown revision 'hb'
+   rc=255
+## B-log-b log -b hb  | $ hg log -b hb -T {rev} 
+   abort: unknown revision 'hb'
+   rc=255
+## B-rs-branch revset branch(hb)  | $ hg log -r branch(hb) -T {rev} 
+   abort: unknown revision 'hb'
+   rc=255
+## B-tags tags  | $ hg tags
+   tip                               32:14546121299d
+   rc=0
+## B-tag-name log -r ht (숨김 head 의 태그)  | $ hg log -r ht -T {rev}:{node|short}\n
+   abort: unknown revision 'ht'
+   rc=255
+## B-heads heads  | $ hg heads -T {rev}:{branch} 
+   32:default 27:default 24:default 22:default 21:default 18:default 16:default 15:default 13:default 12:default 10:default 9:default 6:default 
+   rc=0
+## B-heads-b heads hb  | $ hg heads hb -T {rev}:{branch} 
+   abort: unknown revision 'hb'
+   rc=255
+## B-heads-topo heads --topo  | $ hg heads --topo -T {rev}:{branch} 
+   32:default 27:default 24:default 22:default 21:default 20:default 18:default 16:default 15:default 13:default 12:default 10:default 9:default 6:default 
+   rc=0
+## B-tip tip  | $ hg tip -T {rev}:{branch}\n
+   32:default
+   rc=0
+## B-log-branch-tmpl 33 의 branch  | $ hg log -r 33 -T {rev}:{branch}\n
+   abort: hidden revision '33' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+### 범위: --hidden
+## B-branches branches --hidden | $ hg branches --hidden
+   default                       32:14546121299d
+   rc=0
+## B-branches-a branches -a --hidden | $ hg branches --hidden -a
+   default                       32:14546121299d
+   rc=0
+## B-branches-c branches -c --hidden | $ hg branches --hidden -c
+   default                       32:14546121299d
+   rc=0
+## B-branch-name log -r hb (branch 이름) --hidden | $ hg log --hidden -r hb -T {rev}:{node|short}\n
+   abort: unknown revision 'hb'
+   rc=255
+## B-log-b log -b hb --hidden | $ hg log --hidden -b hb -T {rev} 
+   abort: unknown revision 'hb'
+   rc=255
+## B-rs-branch revset branch(hb) --hidden | $ hg log --hidden -r branch(hb) -T {rev} 
+   abort: unknown revision 'hb'
+   rc=255
+## B-tags tags --hidden | $ hg tags --hidden
+   tip                               34:55f4e182d273
+   oldc1                              2:28e2cf9c5ccd
+   ht                                 1:7f25b244e12d
+   rc=0
+## B-tag-name log -r ht (숨김 head 의 태그) --hidden | $ hg log --hidden -r ht -T {rev}:{node|short}\n
+   1:7f25b244e12d
+   rc=0
+## B-heads heads --hidden | $ hg heads --hidden -T {rev}:{branch} 
+   32:default 27:default 24:default 22:default 21:default 18:default 16:default 15:default 13:default 12:default 10:default 9:default 6:default 
+   rc=0
+## B-heads-b heads hb --hidden | $ hg heads --hidden hb -T {rev}:{branch} 
+   abort: unknown revision 'hb'
+   rc=255
+## B-heads-topo heads --topo --hidden | $ hg heads --hidden --topo -T {rev}:{branch} 
+   34:default 33:hb 32:default 31:default 30:default 29:default 28:default 27:default 26:default 25:default 24:default 22:default 21:default 20:default 19:default 18:default 17:default 16:default 15:default 13:default 12:default 11:default 10:default 9:default 8:default 7:default 6:default 2:default 
+   rc=0
+## B-tip tip --hidden | $ hg tip --hidden -T {rev}:{branch}\n
+   34:default
+   rc=0
+## B-log-branch-tmpl 33 의 branch --hidden | $ hg log --hidden -r 33 -T {rev}:{branch}\n
+   33:hb
+   rc=0

@@ -1,0 +1,102 @@
+# 숨김 changeset 에 대한 쓰기 명령 (hg 7.2). 매 장면은 새 사본에서
+## X-bookmark bookmark -r 2 (기본) | $ hg bookmark -r 2 newbm
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## X-bookmark-h bookmark --hidden -r 2 | $ hg bookmark --hidden -r 2 newbm
+   bookmarking hidden changeset 28e2cf9c5ccd
+   (hidden revision '28e2cf9c5ccd' was rewritten as: 10e61f881bf7)
+   rc=0
+## X-tag tag -r 2 (기본) | $ hg tag -r 2 -d 9 0 newtag
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## X-tag-h tag --hidden -r 2 | $ hg tag --hidden -r 2 -d 9 0 newtag
+   rc=0
+## X-phase phase -r 2 (기본) | $ hg phase -r 2
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## X-phase-h phase --hidden -r 2 | $ hg phase --hidden -r 2
+   2: draft
+   rc=0
+## X-phase-pub phase --public -r 2 (기본) | $ hg phase --public -r 2
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## X-phase-pub-h phase --hidden --public -r 2 | $ hg phase --hidden --public -r 2
+   1 new phase-divergent changesets
+   rc=0
+## X-phase-sec phase -r 18 (secret) | $ hg phase -r 18
+   18: secret
+   rc=0
+## X-update update -r 2 (기본) | $ hg update -r 2
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## X-update-h update --hidden -r 2 | $ hg update --hidden -r 2
+   1 files updated, 0 files merged, 1 files removed, 0 files unresolved
+   updated to hidden changeset 28e2cf9c5ccd
+   (hidden revision '28e2cf9c5ccd' was rewritten as: 10e61f881bf7)
+   rc=0
+## X-commit-on-hidden commit (부모가 숨김) | $ hg commit -d 5000 0 -m onhidden
+   1 new orphan changesets
+   created new head
+   rc=0
+## X-after log -r . -T | $ hg log -r . -T {rev}:{node|short} {phase} {instabilities}\n
+   33:d55502bdf54d draft orphan
+   rc=0
+## X-after-orphan orphan() | $ hg log -r orphan() -T {rev} 
+   6 15 33 
+   rc=0
+## X-amend-hidden-parent graft --hidden -r 2 | $ hg graft --hidden -r 2 -d 5001 0
+   grafting 2:28e2cf9c5ccd "c1" (oldc1)
+   rc=0
+## X-obsolete-hidden debugobsolete on hidden (이미 숨김인 2 를 가지치기 추가) | $ hg debugobsolete 28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33
+   1 new obsolescence markers
+   rc=0
+## X-obsolete-hidden-h debugobsolete --hidden 2 -> 3 | $ hg --hidden debugobsolete -d 6000 0 -u m <m@x> 28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33 10e61f881bf78f1c02dc8c650a34f920a0687b5c
+   1 new obsolescence markers
+   rc=0
+## X-debugobsolete-all debugobsolete (범위와 무관하게 18개 전부) | $ hg debugobsolete
+   28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33 10e61f881bf78f1c02dc8c650a34f920a0687b5c 0 (Thu Jan 01 00:33:20 1970 +0000) {'user': 'm <m@x>'}
+   ef907e81fcc6c2081ce156695278b9a78bbad986 1ff2fe5359e1086cc2ab5c5a842ac1176dadcab9 0 (Thu Jan 01 00:33:21 1970 +0000) {'user': 'm <m@x>'}
+   1ff2fe5359e1086cc2ab5c5a842ac1176dadcab9 fb94894d5780e425fc8678c65f43b02d9c531627 0 (Thu Jan 01 00:33:22 1970 +0000) {'user': 'm <m@x>'}
+   8301c0930a3549005b229e26cc38c5a6e2380563 0 (Thu Jan 01 00:33:23 1970 +0000) {'user': 'm <m@x>'}
+   edee3b990288c8659175e712cd03a23cb497aaef 7e5bbf4d7e583ea876e0880eaee6c5a07294d5b5 6855adcfb36dd9e72d91023996d316db3a01e9f6 0 (Thu Jan 01 00:33:24 1970 +0000) {'user': 'm <m@x>'}
+   666b26e939303f0bfe32a8498eaa48274a560c39 8f44461db1bf6e44e6490d267638f709bab48bda 0 (Thu Jan 01 00:33:25 1970 +0000) {'user': 'm <m@x>'}
+   666b26e939303f0bfe32a8498eaa48274a560c39 7db8f2a583a5aa0ea586f00ef7cca1e6333da37d 0 (Thu Jan 01 00:33:26 1970 +0000) {'user': 'm <m@x>'}
+   edc2ebbf8b5210796f616b1338d3d83a7f2f00f7 61c2b95c3bd16a1c3dc8bc0e2ac63e07a719701c 0 (Thu Jan 01 00:33:27 1970 +0000) {'user': 'm <m@x>'}
+   77aa2be16269932d3b9a892c43a306a9ecf6145d 20224ad996d79985d9e2f97eb41b7a7c56714666 0 (Thu Jan 01 00:33:28 1970 +0000) {'user': 'm <m@x>'}
+   403b83b1f10dd1479103ed3e6b1eb464fdbf08d6 1111111111111111111111111111111111111111 0 (Thu Jan 01 00:33:29 1970 +0000) {'user': 'm <m@x>'}
+   957cdfe6faa054638b1e71e7ea0c800cc0c28b6f 7ef26bb27e6d877a606b8eeecb43280ac2d61415 0 (Thu Jan 01 00:33:30 1970 +0000) {'user': 'm <m@x>'}
+   cde8e58ba19fd8a3b535f11ac9bb8992fa2c9f0e 16a9364ea2b42d7ac2f426ae2bf241e208264db1 0 {7f25b244e12d4d55648f8ec6c821a7ec3b9baed3} (Thu Jan 01 00:33:40 1970 +0000) {'user': 'm <m@x>'}
+   16a9364ea2b42d7ac2f426ae2bf241e208264db1 94cb10121ba3a84addeddd214f0a26b573423598 1 (Thu Jan 01 00:33:41 1970 +0000) {'user': 'm <m@x>'}
+   5d4fcd586b850e4906eef62b545a25a3cb0731af fa88bdc19622066881fbbe0038c6117212b1b34e 0 (Thu Jan 01 00:33:50 1970 +0000) {'user': 'm <m@x>'}
+   fa88bdc19622066881fbbe0038c6117212b1b34e 5d4fcd586b850e4906eef62b545a25a3cb0731af 0 (Thu Jan 01 00:33:51 1970 +0000) {'user': 'm <m@x>'}
+   3bcd4e8ca648864389c9c8f4686842697534cd57 14546121299d3730bdd0ee225bd7f2328118d415 0 (Thu Jan 01 00:34:00 1970 +0000) {'user': 'm <m@x>'}
+   9c9208bbb5518adfda3f15728379cfc93b866e76 14546121299d3730bdd0ee225bd7f2328118d415 0 (Thu Jan 01 00:34:01 1970 +0000) {'user': 'm <m@x>'}
+   2222222222222222222222222222222222222222 14546121299d3730bdd0ee225bd7f2328118d415 0 (Thu Jan 01 00:34:10 1970 +0000) {'user': 'm <m@x>'}
+   rc=0
+## X-debugobsolete-rev debugobsolete -r 3 | $ hg debugobsolete -r 3
+   28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33 10e61f881bf78f1c02dc8c650a34f920a0687b5c 0 (Thu Jan 01 00:33:20 1970 +0000) {'user': 'm <m@x>'}
+   rc=0
+## X-debugobsolete-rev-h debugobsolete --hidden -r 3 | $ hg --hidden debugobsolete -r 3
+   28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33 10e61f881bf78f1c02dc8c650a34f920a0687b5c 0 (Thu Jan 01 00:33:20 1970 +0000) {'user': 'm <m@x>'}
+   rc=0
+## X-debugobsolete-rev-2 debugobsolete -r 2 (기본) | $ hg debugobsolete -r 2
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## X-bundle bundle --base 1 -r 2 (기본) | $ hg bundle -q --base 1 -r 2 /tmp/hg4j-scratch/s18/base/o.hg
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## X-bundle-h bundle --hidden --base 1 -r 2 | $ hg bundle -q --hidden --base 1 -r 2 /tmp/hg4j-scratch/s18/base/o.hg
+   rc=0
+## X-archive archive -r 2 (기본) | $ hg archive -r 2 /tmp/hg4j-scratch/s18/base/o.tar
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## X-archive-h archive --hidden -r 2 | $ hg archive --hidden -r 2 /tmp/hg4j-scratch/s18/base/o.tar
+   rc=0

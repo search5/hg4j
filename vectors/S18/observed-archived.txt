@@ -1,0 +1,84 @@
+# r6: .hg/store/phaseroots 에 '32 <21 의 node>' 와 '32 <23 의 node>' 를 덧붙임. 21=7ef26bb27e6d(bm2), 23=8e5d93fb16af(tagged, 북마크 live)
+### 범위: 기본
+## A-hidden hidden()  | $ hg log -r hidden() -T {rev} 
+   rc=0
+## A-all log 전체  | $ hg log -T {rev} 
+   32 27 23 22 20 18 16 15 14 13 12 10 9 6 5 4 3 1 0 
+   rc=0
+## A-log21 log -r 21 (archived, 가려짐)  | $ hg log -r 21 -T {rev}:{phase}\n
+   abort: hidden revision '21'
+   (use --hidden to access hidden revisions)
+   rc=255
+## A-log23 log -r 23 (archived, 북마크로 안 가려짐)  | $ hg log -r 23 -T {rev}:{phase}\n
+   23:archived
+   rc=0
+## A-heads heads  | $ hg heads -T {rev} 
+   32 27 23 22 18 16 15 13 12 10 9 6 
+   rc=0
+## A-heads-topo heads --topo  | $ hg heads --topo -T {rev} 
+   32 27 23 22 20 18 16 15 13 12 10 9 6 
+   rc=0
+## A-branches branches  | $ hg branches
+   default                       32:14546121299d
+   rc=0
+## A-bookmarks bookmarks  | $ hg bookmarks
+      live                      23:8e5d93fb16af
+      pinned                    20:957cdfe6faa0
+   rc=0
+## A-tip tip  | $ hg tip -T {rev}\n
+   32
+   rc=0
+## A-obsolete obsolete()  | $ hg log -r obsolete() -T {rev} 
+   4 5 14 20 
+   rc=0
+## A-archived archived()  | $ hg log -r archived() -T {rev} 
+   hg: parse error: unknown identifier: archived
+   rc=255
+## A-secret secret()  | $ hg log -r secret() -T {rev} 
+   18 22 
+   rc=0
+## A-pfx 접두어 (21 의 12자)  | $ hg log -r 7ef26bb27e6d -T {rev}\n
+   abort: hidden revision '7ef26bb27e6d'
+   (use --hidden to access hidden revisions)
+   rc=255
+### 범위: --hidden
+## A-hidden hidden() --hidden | $ hg log --hidden -r hidden() -T {rev} 
+   2 7 8 11 17 19 21 24 25 26 28 29 30 31 
+   rc=0
+## A-all log 전체 --hidden | $ hg log --hidden -T {rev} 
+   32 31 30 29 28 27 26 25 24 23 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 1 0 
+   rc=0
+## A-log21 log -r 21 (archived, 가려짐) --hidden | $ hg log --hidden -r 21 -T {rev}:{phase}\n
+   21:archived
+   rc=0
+## A-log23 log -r 23 (archived, 북마크로 안 가려짐) --hidden | $ hg log --hidden -r 23 -T {rev}:{phase}\n
+   23:archived
+   rc=0
+## A-heads heads --hidden | $ hg heads --hidden -T {rev} 
+   32 27 24 22 21 18 16 15 13 12 10 9 6 
+   rc=0
+## A-heads-topo heads --topo --hidden | $ hg heads --hidden --topo -T {rev} 
+   32 31 30 29 28 27 26 25 24 22 21 20 19 18 17 16 15 13 12 11 10 9 8 7 6 2 
+   rc=0
+## A-branches branches --hidden | $ hg branches --hidden
+   default                       32:14546121299d
+   rc=0
+## A-bookmarks bookmarks --hidden | $ hg bookmarks --hidden
+      live                      23:8e5d93fb16af
+      pinned                    20:957cdfe6faa0
+   rc=0
+## A-tip tip --hidden | $ hg tip --hidden -T {rev}\n
+   32
+   rc=0
+## A-obsolete obsolete() --hidden | $ hg log --hidden -r obsolete() -T {rev} 
+   2 4 5 7 8 11 14 17 19 20 25 26 28 29 30 31 
+   rc=0
+## A-archived archived() --hidden | $ hg log --hidden -r archived() -T {rev} 
+   hg: parse error: unknown identifier: archived
+   rc=255
+## A-secret secret() --hidden | $ hg log --hidden -r secret() -T {rev} 
+   18 22 
+   rc=0
+## A-pfx 접두어 (21 의 12자) --hidden | $ hg log --hidden -r 7ef26bb27e6d -T {rev}\n
+   21
+   rc=0

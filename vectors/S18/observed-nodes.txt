@@ -1,0 +1,35 @@
+# 장면 저장소 r 의 개정 번호, node, 역할. 저장소는 vectors/tools/build.sh 로 같은 node 가 나오게 다시 만들 수 있다(날짜 고정). 숨김(hidden) 개정: 2 7 8 11 17 19 25 26 28 29 30 31. 보이는 obsolete: 4 5 14 20. secret: 18 22. 공개: 0.
+# rev node role
+0 61d8b31d615dcb3c5b2c5467694aeac4efc5d848 공개 base
+1 7f25b244e12d4d55648f8ec6c821a7ec3b9baed3 b1 (공통 부모)
+2 28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33 c1 숨김, -> 3
+3 10e61f881bf78f1c02dc8c650a34f920a0687b5c c2 보임
+4 ef907e81fcc6c2081ce156695278b9a78bbad986 x1 보임 obsolete(자손 6), -> 5
+5 1ff2fe5359e1086cc2ab5c5a842ac1176dadcab9 x2 보임 obsolete, -> 6
+6 fb94894d5780e425fc8678c65f43b02d9c531627 x3 보임, orphan
+7 8301c0930a3549005b229e26cc38c5a6e2380563 p1 숨김, 가지치기
+8 edee3b990288c8659175e712cd03a23cb497aaef s1 숨김, 분할 -> 9, 10
+9 7e5bbf4d7e583ea876e0880eaee6c5a07294d5b5 s2a
+10 6855adcfb36dd9e72d91023996d316db3a01e9f6 s2b
+11 666b26e939303f0bfe32a8498eaa48274a560c39 d1 숨김, 갈라짐 -> 12 와 -> 13 (marker 둘)
+12 8f44461db1bf6e44e6490d267638f709bab48bda d2a
+13 7db8f2a583a5aa0ea586f00ef7cca1e6333da37d d2b
+14 edc2ebbf8b5210796f616b1338d3d83a7f2f00f7 o1 보임 obsolete(자식 15 때문), -> 16
+15 2ad11cb9897d40fd0782af2a34f079785c3d8935 o1child, orphan
+16 61c2b95c3bd16a1c3dc8bc0e2ac63e07a719701c o2
+17 77aa2be16269932d3b9a892c43a306a9ecf6145d k1 숨김, -> 18(secret)
+18 20224ad996d79985d9e2f97eb41b7a7c56714666 k2 secret
+19 403b83b1f10dd1479103ed3e6b1eb464fdbf08d6 q1 숨김, successor 1111...(저장소에 없음)
+20 957cdfe6faa054638b1e71e7ea0c800cc0c28b6f bm1 보임 obsolete(북마크 pinned 가 붙듦), -> 21
+21 7ef26bb27e6d877a606b8eeecb43280ac2d61415 bm2
+22 22245f84640517ab8b0e5237eb7246bd20a1d278 sec1 secret (marker 없음)
+23 8e5d93fb16af3e5092b17609def56e4404ad0c36 tagged (북마크 live)
+24 1d8ba36bdb8a1115f4057ca0739c0ccc92105f84 .hgtags 커밋: oldc1 -> 2
+25 cde8e58ba19fd8a3b535f11ac9bb8992fa2c9f0e y1 숨김, -> 26 (parents 기록)
+26 16a9364ea2b42d7ac2f426ae2bf241e208264db1 y2 숨김, -> 27 (flags 1)
+27 94cb10121ba3a84addeddd214f0a26b573423598 y3
+28 5d4fcd586b850e4906eef62b545a25a3cb0731af z1 순환 28 -> 29
+29 fa88bdc19622066881fbbe0038c6117212b1b34e z2 순환 29 -> 28
+30 3bcd4e8ca648864389c9c8f4686842697534cd57 f1 숨김 -> 32
+31 9c9208bbb5518adfda3f15728379cfc93b866e76 f2 숨김 -> 32
+32 14546121299d3730bdd0ee225bd7f2328118d415 f3 (2222... 에서도 marker 가 옴)

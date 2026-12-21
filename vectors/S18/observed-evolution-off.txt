@@ -1,0 +1,67 @@
+# hgrc 에 experimental.evolution 이 없음(저장소 r 의 marker 는 evolution=all 로 만들었음)
+### 범위: 기본
+## E-log log  | $ hg log -T {rev} 
+   "obsolete" feature not enabled but 18 markers found!
+   32 27 24 23 22 21 20 18 16 15 14 13 12 10 9 6 5 4 3 1 0 
+   rc=0
+## E-log2 log -r 2  | $ hg log -r 2 -T {rev}\n
+   "obsolete" feature not enabled but 18 markers found!
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## E-obsolete obsolete()  | $ hg log -r obsolete() -T {rev} 
+   "obsolete" feature not enabled but 18 markers found!
+   4 5 14 20 
+   rc=0
+## E-hidden hidden()  | $ hg log -r hidden() -T {rev} 
+   "obsolete" feature not enabled but 18 markers found!
+   rc=0
+## E-obsfate2 obsfate 2  | $ hg log -r 2 -T {rev}:[{obsfate}]\n
+   "obsolete" feature not enabled but 18 markers found!
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## E-obsfate25 obsfate 25  | $ hg log -r 25 -T {rev}:[{obsfate}]\n
+   "obsolete" feature not enabled but 18 markers found!
+   abort: hidden revision '25' was rewritten as: 94cb10121ba3
+   (use --hidden to access hidden revisions)
+   rc=255
+## E-heads heads  | $ hg heads -T {rev} 
+   "obsolete" feature not enabled but 18 markers found!
+   32 27 24 22 21 18 16 15 13 12 10 9 6 
+   rc=0
+## E-tip tip  | $ hg tip -T {rev}\n
+   "obsolete" feature not enabled but 18 markers found!
+   32
+   rc=0
+### 범위: --hidden
+## E-log log --hidden | $ hg log --hidden -T {rev} 
+   32 31 30 29 28 27 26 25 24 23 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 1 0 
+   rc=0
+## E-log2 log -r 2 --hidden | $ hg log --hidden -r 2 -T {rev}\n
+   2
+   rc=0
+## E-obsolete obsolete() --hidden | $ hg log --hidden -r obsolete() -T {rev} 
+   "obsolete" feature not enabled but 18 markers found!
+   2 4 5 7 8 11 14 17 19 20 25 26 28 29 30 31 
+   rc=0
+## E-hidden hidden() --hidden | $ hg log --hidden -r hidden() -T {rev} 
+   "obsolete" feature not enabled but 18 markers found!
+   2 7 8 11 17 19 25 26 28 29 30 31 
+   rc=0
+## E-obsfate2 obsfate 2 --hidden | $ hg log --hidden -r 2 -T {rev}:[{obsfate}]\n
+   "obsolete" feature not enabled but 18 markers found!
+   2:[rewritten as 3:10e61f881bf7 by m <m@x>]
+   rc=0
+## E-obsfate25 obsfate 25 --hidden | $ hg log --hidden -r 25 -T {rev}:[{obsfate}]\n
+   "obsolete" feature not enabled but 18 markers found!
+   25:[rewritten as 26:16a9364ea2b4 by m <m@x>]
+   rc=0
+## E-heads heads --hidden | $ hg heads --hidden -T {rev} 
+   "obsolete" feature not enabled but 18 markers found!
+   32 27 24 22 21 18 16 15 13 12 10 9 6 
+   rc=0
+## E-tip tip --hidden | $ hg tip -T {rev}\n
+   "obsolete" feature not enabled but 18 markers found!
+   32
+   rc=0

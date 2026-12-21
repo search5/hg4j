@@ -1,0 +1,17 @@
+# 전송 명령과 --hidden (hg 7.2, 저장소 r 사본)
+## Y-bundle-all bundle --all (기본) | $ hg bundle -q --all /tmp/hg4j-scratch/s18/base/all.hg
+   rc=0
+   [c1 로 unbundle 한 뒤 --hidden 개수]
+   기본 log=21 hidden포함 log=21
+## Y-bundle-all-h bundle --all --hidden | $ hg bundle -q --all --hidden /tmp/hg4j-scratch/s18/base/allh.hg
+   rc=0
+   [--hidden 번들] 기본 log=33 hidden포함 log=33
+## Y-clone clone (기본) 로컬 경로 | $ hg clone -q /tmp/hg4j-scratch/s18/base/w /tmp/hg4j-scratch/s18/base/c3
+   rc=0
+   기본 log=19 hidden포함 log=19 obsstore=977
+## Y-clone-h clone --hidden | $ hg clone -q --hidden /tmp/hg4j-scratch/s18/base/w /tmp/hg4j-scratch/s18/base/c4
+   rc=0
+   기본 log=19 hidden포함 log=19
+## Y-clone-pull clone --pull (기본) | $ hg clone -q --pull /tmp/hg4j-scratch/s18/base/w /tmp/hg4j-scratch/s18/base/c5
+   rc=0
+   기본 log=19 hidden포함 log=19

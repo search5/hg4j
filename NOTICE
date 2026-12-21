@@ -1,0 +1,132 @@
+hg4j
+Copyright (c) 2026 Andrew Lee
+
+This product is licensed under the Apache License, Version 2.0 (see the
+LICENSE file).
+
+This NOTICE lists the third-party components that hg4j needs at run time
+(Gradle "runtimeClasspath" of version 1.2.0, checked with
+"gradlew dependencies --configuration runtimeClasspath"). hg4j is published as a
+library; the code of these components is NOT copied into the hg4j jar. They are
+pulled in as dependencies. The hg4j jar carries this NOTICE, the hg4j LICENSE
+and the license texts of these components under META-INF (see "License texts"
+below). An application that ships the components (for example a fat jar or a
+war) must also carry their license texts and notices.
+
+License information below was read from the POM files and tagged source
+repositories of exactly these versions (Maven Central, GitHub), and from the
+jar metadata (META-INF, MANIFEST) in the Gradle cache (checked 2026-12-07).
+
+-----------------------------------------------------------------------
+Run-time dependencies
+---------------------------------------------------------------------------
+
+Component                               Version    License (source of the statement)
+--------------------------------------  ---------  ---------------------------------------------------------------
+org.jspecify:jspecify                   1.0.0      Apache License 2.0 (POM; jar MANIFEST Bundle-License)
+org.bouncycastle:bcprov-jdk18on         1.87       Bouncy Castle Licence (POM). Its text is the MIT License text
+                                                   (jar META-INF/LICENSE.md; the project's licence page says to
+                                                   read it in the same way as the MIT license)
+org.bouncycastle:bcpg-jdk18on           1.87       Bouncy Castle Licence and Apache License 2.0 (the POM lists
+                                                   both). The project's licence page states that the openpgp jar
+                                                   includes a modified BZIP2 library licensed under Apache 2.0
+                                                   (package org.bouncycastle.apache.bzip2)
+org.bouncycastle:bcutil-jdk18on         1.87       Bouncy Castle Licence (POM; MIT text as above); transitive
+                                                   dependency of bcpg
+org.apache.sshd:sshd-core               2.20.1     Apache License 2.0 (jar META-INF/LICENSE)
+org.apache.sshd:sshd-common             2.20.1     Apache License 2.0 (jar META-INF/LICENSE)
+org.slf4j:slf4j-api                     1.7.36     MIT License (parent POM slf4j-parent 1.7.36; LICENSE.txt at tag
+                                                   v_1.7.36); transitive dependency of MINA SSHD
+org.slf4j:jcl-over-slf4j                1.7.36     Apache License 2.0 (its own POM; jcl-over-slf4j/LICENSE.txt at
+                                                   tag v_1.7.36; source file headers); transitive dependency of
+                                                   MINA SSHD
+com.github.luben:zstd-jni               1.6.0-1    BSD 2-Clause License (POM; jar MANIFEST; LICENSE at tag
+                                                   v1.6.0-1). The jar carries native builds of Zstandard
+                                                   (libzstd 1.6.0), which is licensed under the 3-clause BSD
+                                                   License or GPL version 2 (facebook/zstd LICENSE and COPYING at
+                                                   tag v1.6.0; zstd-jni README)
+org.tukaani:xz                          1.12       0BSD (POM; jar MANIFEST; COPYING at tag v1.12)
+
+Dependencies that are not part of the run-time distribution (not listed in the
+NOTICE obligations):
+
+- jakarta.servlet:jakarta.servlet-api 6.1.0 is "compileOnly". It is not on the
+  runtime classpath and is not bundled; the servlet container of the
+  application supplies it. (For reference, its POM states EPL 2.0 and
+  GPL2 with Classpath Exception.)
+- Test-only dependencies (JUnit, AssertJ, ByteBuddy, embedded Tomcat and Jetty
+  used by the tests, the Kotlin compiler and standard library used only by the
+  Kotlin usage check) are not part of the distribution, so they are not
+  subject to this NOTICE.
+
+---------------------------------------------------------------------------
+Notices required by the components above
+---------------------------------------------------------------------------
+
+Apache MINA SSHD (sshd-core, sshd-common), META-INF/NOTICE of version 2.20.1:
+
+    Apache MINA SSHD
+    Copyright 2008-2026 The Apache Software Foundation
+
+    This product includes software developed at
+    The Apache Software Foundation (http://www.apache.org/).
+
+The META-INF/NOTICE of sshd-common 2.20.1 states "Copyright 2018-2026"; both
+original files are in the license texts listed below.
+
+Bouncy Castle (bcprov, bcpg, bcutil): Copyright (c) 2000-2026 The Legion of
+the Bouncy Castle Inc. (https://www.bouncycastle.org), distributed under the
+terms in the META-INF/LICENSE.md of each jar. bcpg also contains the package
+org.bouncycastle.apache.bzip2: "Licensed to the Apache Software Foundation
+(ASF) under one or more contributor license agreements", Apache License 2.0.
+
+SLF4J (slf4j-api): Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland). All
+rights reserved. (MIT License)
+
+jcl-over-slf4j, source headers of the org.apache.commons.logging classes:
+Copyright 2001-2004 The Apache Software Foundation. (Apache License 2.0)
+
+zstd-jni: Copyright (c) 2015-present, Luben Karavelov. All rights reserved.
+(BSD 2-Clause License)
+
+Zstandard (native code inside zstd-jni): Copyright (c) Meta Platforms, Inc.
+and affiliates. All rights reserved. (BSD License)
+
+XZ for Java: Copyright (C) The XZ for Java authors and contributors. (0BSD)
+
+---------------------------------------------------------------------------
+License texts
+---------------------------------------------------------------------------
+
+The files below are unmodified copies of the originals. In the source tree they
+are in the "licenses" folder; in the hg4j jar they are under META-INF.
+
+jspecify            licenses/jspecify-LICENSE.txt
+bcprov-jdk18on      licenses/bouncycastle-LICENSE.md
+bcpg-jdk18on        licenses/bouncycastle-LICENSE.md
+                    licenses/bcpg-bzip2-Apache-2.0.txt (org.bouncycastle.apache.bzip2)
+bcutil-jdk18on      licenses/bouncycastle-LICENSE.md
+sshd-core           licenses/sshd-core-LICENSE.txt and licenses/sshd-core-NOTICE.txt
+sshd-common         licenses/sshd-common-LICENSE.txt and licenses/sshd-common-NOTICE.txt
+slf4j-api           licenses/slf4j-api-LICENSE.txt
+jcl-over-slf4j      licenses/jcl-over-slf4j-LICENSE.txt
+zstd-jni            licenses/zstd-jni-LICENSE.txt
+                    licenses/zstd-native-LICENSE.txt (Zstandard, BSD)
+                    licenses/zstd-native-COPYING.txt (Zstandard, GPL version 2 alternative)
+xz                  licenses/xz-COPYING.txt
+
+Sources of the copies:
+
+- jspecify: LICENSE at tag v1.0.0 of github.com/jspecify/jspecify
+- Bouncy Castle: META-INF/LICENSE.md of the 1.87 jars
+- bcpg bzip2: www.apache.org/licenses/LICENSE-2.0.txt
+- MINA SSHD: META-INF/LICENSE and META-INF/NOTICE of each 2.20.1 jar
+- slf4j: LICENSE.txt and jcl-over-slf4j/LICENSE.txt at tag v_1.7.36 of
+  github.com/qos-ch/slf4j
+- zstd-jni: LICENSE at tag v1.6.0-1 of github.com/luben/zstd-jni
+- Zstandard: LICENSE and COPYING at tag v1.6.0 of github.com/facebook/zstd
+- XZ for Java: COPYING at tag v1.12 of github.com/tukaani-project/xz-java
+
+The table of 512 intervals in internal/compress/Bzip2Randomisation is a constant of the bzip2 file format. It
+was read from the distributed library of bzip2/libbzip2 (Copyright (C) 1996-2019 Julian R Seward, BSD-style
+license "bzip2-1.0.6").

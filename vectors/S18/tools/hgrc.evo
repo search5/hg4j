@@ -1,0 +1,6 @@
+[experimental]
+evolution=all
+[ui]
+username = t <t@x>
+[extensions]
+evolve=/tmp/hg4j-scratch/s17evolve/pkg/hgext3rd/evolve

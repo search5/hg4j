@@ -1,0 +1,620 @@
+{
+ "requires": [
+  {
+   "name": "default",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "no-share-safe",
+   "main": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n",
+   "store": null,
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "zlib-minimal",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\nrevlogv1\nstore\n",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "optional",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nbookmarksinstore\nlfs\ninternal-phase-2\n",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "no-final-newline",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "crlf",
+   "main": "share-safe\n",
+   "store": "dotencode\r\nfncache\r\ngeneraldelta\r\nrevlog-compression-zstd\r\nrevlogv1\r\nsparserevlog\r\nstore\r\n",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "working-copy-requirements",
+   "main": "share-safe\ndirstate-v2\ndirstate-tracked-key-v1\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "store-requires-ignored-without-share-safe",
+   "main": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n",
+   "store": "zzz\n",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "unknown",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nzzz-feature\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "zzz-feature"
+   ]
+  },
+  {
+   "name": "unknown-two-sorted",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nzzz-b\nzzz-a\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "zzz-a",
+    "zzz-b"
+   ]
+  },
+  {
+   "name": "trailing-space",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore \n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "store "
+   ]
+  },
+  {
+   "name": "empty-line",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n\n",
+   "expect": "corrupt",
+   "source": "hg"
+  },
+  {
+   "name": "leading-space",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n lead\n",
+   "expect": "corrupt",
+   "source": "hg"
+  },
+  {
+   "name": "store-requires-missing",
+   "main": "share-safe\n",
+   "store": null,
+   "expect": "error",
+   "source": "hg"
+  },
+  {
+   "name": "requires-missing-empty-hg",
+   "main": null,
+   "store": null,
+   "expect": "unsupported",
+   "source": "user-decision"
+  },
+  {
+   "name": "requires-missing-with-changelog",
+   "main": null,
+   "store": null,
+   "changelog": "",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "reject-exp-revlogv2.2",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-revlogv2.2\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "exp-revlogv2.2"
+   ]
+  },
+  {
+   "name": "reject-exp-changelog-v2",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-changelog-v2\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "exp-changelog-v2"
+   ]
+  },
+  {
+   "name": "reject-exp-copies-sidedata-changeset",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-copies-sidedata-changeset\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "exp-copies-sidedata-changeset"
+   ]
+  },
+  {
+   "name": "support-delta-info-revlog",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\ndelta-info-revlog\n",
+   "expect": "ok",
+   "source": "user-decision"
+  },
+  {
+   "name": "reject-fileindex-v1",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nfileindex-v1\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "fileindex-v1"
+   ]
+  },
+  {
+   "name": "support-persistent-nodemap",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\npersistent-nodemap\n",
+   "expect": "ok",
+   "source": "user-decision"
+  },
+  {
+   "name": "reject-exp-compression-none",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-compression-none\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "exp-compression-none"
+   ]
+  },
+  {
+   "name": "support-largefiles",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nlargefiles\n",
+   "expect": "ok",
+   "source": "user-decision"
+  },
+  {
+   "name": "reject-narrowhg-experimental",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nnarrowhg-experimental\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "narrowhg-experimental"
+   ]
+  },
+  {
+   "name": "shared-without-sharedpath",
+   "main": "share-safe\nshared\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n",
+   "expect": "error",
+   "source": "hg"
+  },
+  {
+   "name": "relshared-without-sharedpath",
+   "main": "share-safe\nrelshared\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n",
+   "expect": "error",
+   "source": "hg"
+  },
+  {
+   "name": "missing-revlogv1",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nsparserevlog\nstore\n",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "old-layout-no-store",
+   "main": "generaldelta\nrevlogv1\n",
+   "store": null,
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "missing-fncache",
+   "main": "share-safe\n",
+   "store": "dotencode\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n",
+   "expect": "ok",
+   "source": "hg"
+  },
+  {
+   "name": "held-exp-archived-phase",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-archived-phase\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "exp-archived-phase"
+   ]
+  },
+  {
+   "name": "support-exp-compression-zstd",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-compression-zstd\n",
+   "expect": "ok",
+   "source": "user-decision"
+  },
+  {
+   "name": "held-exp-sparse",
+   "main": "share-safe\nexp-sparse\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "exp-sparse"
+   ]
+  },
+  {
+   "name": "removed-or-unknown-parentdelta",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nparentdelta\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "parentdelta"
+   ]
+  },
+  {
+   "name": "removed-or-unknown-manifestv2",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nmanifestv2\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "manifestv2"
+   ]
+  },
+  {
+   "name": "removed-or-unknown-exp-dirstate-v2",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-dirstate-v2\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "exp-dirstate-v2"
+   ]
+  },
+  {
+   "name": "removed-or-unknown-exp-persistent-nodemap",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-persistent-nodemap\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "exp-persistent-nodemap"
+   ]
+  },
+  {
+   "name": "removed-or-unknown-exp-sparserevlog",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-sparserevlog\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "exp-sparserevlog"
+   ]
+  },
+  {
+   "name": "removed-or-unknown-revlog-compression-zlib",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nrevlog-compression-zlib\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "revlog-compression-zlib"
+   ]
+  },
+  {
+   "name": "removed-or-unknown-internal-phase",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\ninternal-phase\n",
+   "expect": "unsupported",
+   "source": "hg",
+   "names": [
+    "internal-phase"
+   ]
+  },
+  {
+   "name": "held-treemanifest",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\ntreemanifest\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "treemanifest"
+   ]
+  },
+  {
+   "name": "held-exp-compression-zlib",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\nexp-compression-zlib\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "exp-compression-zlib"
+   ]
+  },
+  {
+   "name": "held-git",
+   "main": "share-safe\n",
+   "store": "dotencode\nfncache\ngeneraldelta\nrevlog-compression-zstd\nrevlogv1\nsparserevlog\nstore\ngit\n",
+   "expect": "unsupported",
+   "source": "held",
+   "names": [
+    "git"
+   ]
+  }
+ ],
+ "changeset_text": [
+  {
+   "name": "plain",
+   "manifest": "0000000000000000000000000000000000000000",
+   "user": "75",
+   "time": 0,
+   "tz": 0,
+   "extra": [],
+   "files": [
+    "61"
+   ],
+   "desc": "78",
+   "text": "303030303030303030303030303030303030303030303030303030303030303030303030303030300a750a3020300a610a0a78"
+  },
+  {
+   "name": "no-files-no-desc",
+   "manifest": "0000000000000000000000000000000000000000",
+   "user": "75",
+   "time": 12,
+   "tz": -32400,
+   "extra": [],
+   "files": [],
+   "desc": "",
+   "text": "303030303030303030303030303030303030303030303030303030303030303030303030303030300a750a3132202d33323430300a0a"
+  },
+  {
+   "name": "files-sorted-by-bytes",
+   "manifest": "0000000000000000000000000000000000000000",
+   "user": "75",
+   "time": 1,
+   "tz": 0,
+   "extra": [],
+   "files": [
+    "62",
+    "612f78",
+    "612d62",
+    "42",
+    "c3a9"
+   ],
+   "desc": "64",
+   "text": "303030303030303030303030303030303030303030303030303030303030303030303030303030300a750a3120300a420a612d620a612f780a620ac3a90a0a64"
+  },
+  {
+   "name": "desc-normalised",
+   "manifest": "0000000000000000000000000000000000000000",
+   "user": "202075200920",
+   "time": 0,
+   "tz": 0,
+   "extra": [],
+   "files": [
+    "66"
+   ],
+   "desc": "0a0a2020643120200a0a0a643209200a0a0a",
+   "text": "303030303030303030303030303030303030303030303030303030303030303030303030303030300a750a3020300a660a0a202064310a0a0a6432"
+  },
+  {
+   "name": "desc-line-breaks",
+   "manifest": "0000000000000000000000000000000000000000",
+   "user": "75",
+   "time": 0,
+   "tz": 0,
+   "extra": [],
+   "files": [
+    "66"
+   ],
+   "desc": "610d622020090c0a63c2a00d0a200a6420200d0a0d0a",
+   "text": "303030303030303030303030303030303030303030303030303030303030303030303030303030300a750a3020300a660a0a610a620a63c2a00a0a64"
+  },
+  {
+   "name": "default-branch-omitted",
+   "manifest": "0000000000000000000000000000000000000000",
+   "user": "75",
+   "time": -5,
+   "tz": 50,
+   "extra": [
+    [
+     "6272616e6368",
+     "64656661756c74"
+    ]
+   ],
+   "files": [
+    "66"
+   ],
+   "desc": "78",
+   "text": "303030303030303030303030303030303030303030303030303030303030303030303030303030300a750a2d352035300a660a0a78"
+  },
+  {
+   "name": "extra-escapes",
+   "manifest": "0000000000000000000000000000000000000000",
+   "user": "75",
+   "time": 12,
+   "tz": -1,
+   "extra": [
+    [
+     "7a7a",
+     "615c62"
+    ],
+    [
+     "6161",
+     "780a790d7a00773a76"
+    ],
+    [
+     "6b",
+     "65793a31"
+    ],
+    [
+     "6272616e6368",
+     "627220616e6368"
+    ],
+    [
+     "656d707479",
+     ""
+    ]
+   ],
+   "files": [
+    "66"
+   ],
+   "desc": "64",
+   "text": "303030303030303030303030303030303030303030303030303030303030303030303030303030300a750a3132202d312061613a785c6e795c727a5c30773a76006272616e63683a627220616e636800656d7074793a006b3a65793a31007a7a3a615c5c620a660a0a64"
+  }
+ ],
+ "manifest_text": [
+  {
+   "name": "flat",
+   "entries": [
+    [
+     "612f78",
+     "1111111111111111111111111111111111111111",
+     ""
+    ],
+    [
+     "612d62",
+     "2222222222222222222222222222222222222222",
+     "x"
+    ],
+    [
+     "6120622f78",
+     "3333333333333333333333333333333333333333",
+     ""
+    ],
+    [
+     "42",
+     "4444444444444444444444444444444444444444",
+     "l"
+    ],
+    [
+     "c3a9",
+     "5555555555555555555555555555555555555555",
+     ""
+    ]
+   ],
+   "text": "4200343434343434343434343434343434343434343434343434343434343434343434343434343434346c0a6120622f7800333333333333333333333333333333333333333333333333333333333333333333333333333333330a612d620032323232323232323232323232323232323232323232323232323232323232323232323232323232780a612f7800313131313131313131313131313131313131313131313131313131313131313131313131313131310ac3a900353535353535353535353535353535353535353535353535353535353535353535353535353535350a"
+  },
+  {
+   "name": "empty",
+   "entries": [],
+   "text": ""
+  }
+ ],
+ "file_text": [
+  {
+   "name": "plain",
+   "meta": [],
+   "content": "6162630a",
+   "text": "6162630a"
+  },
+  {
+   "name": "content-starts-with-marker",
+   "meta": [],
+   "content": "010a66616b650a",
+   "text": "010a010a010a66616b650a"
+  },
+  {
+   "name": "copy",
+   "meta": [
+    [
+     "636f7079",
+     "6120622e747874"
+    ],
+    [
+     "636f7079726576",
+     "31313131313131313131313131313131313131313131313131313131313131313131313131313131"
+    ]
+   ],
+   "content": "78",
+   "text": "010a636f70793a206120622e7478740a636f70797265763a20313131313131313131313131313131313131313131313131313131313131313131313131313131310a010a78"
+  },
+  {
+   "name": "empty",
+   "meta": [],
+   "content": "",
+   "text": ""
+  }
+ ],
+ "colon": [
+  [
+   "6272616e63683a78",
+   6
+  ],
+  [
+   "6b3a65793a31",
+   1
+  ],
+  [
+   "747261696c5c5c3a76",
+   7
+  ],
+  [
+   "6e6f636f6c6f6e",
+   -1
+  ],
+  [
+   "3a76",
+   0
+  ],
+  [
+   "",
+   -1
+  ]
+ ],
+ "extra_decode": [
+  [
+   "706c61696e",
+   "706c61696e"
+  ],
+  [
+   "615c5c62",
+   "615c62"
+  ],
+  [
+   "785c6e795c727a5c3077",
+   "780a790d7a0077"
+  ],
+  [
+   "5c5c6e",
+   "5c6e"
+  ],
+  [
+   "5c5c30",
+   "5c30"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "ed959c3aeab880",
+   "ed959c3aeab880"
+  ]
+ ]
+}

@@ -1,0 +1,41 @@
+## A-arch2 archive -r 2 
+   rc=255 abort: hidden revision '2' was rewritten as: 10e61f881bf7
+(use --hidden to access hidden revisions)
+## A-arch2 archive -r 2 --hidden
+   rc=0 
+   repo: 61d8b31d615dcb3c5b2c5467694aeac4efc5d848
+   node: 28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33
+   branch: default
+   tag: oldc1
+## A-arch3 archive -r 3 
+   rc=0 
+   repo: 61d8b31d615dcb3c5b2c5467694aeac4efc5d848
+   node: 10e61f881bf78f1c02dc8c650a34f920a0687b5c
+   branch: default
+   latesttag: null
+   latesttagdistance: 3
+   changessincelatesttag: 3
+## A-arch3 archive -r 3 --hidden
+   rc=0 
+   repo: 61d8b31d615dcb3c5b2c5467694aeac4efc5d848
+   node: 10e61f881bf78f1c02dc8c650a34f920a0687b5c
+   branch: default
+   latesttag: null
+   latesttagdistance: 3
+   changessincelatesttag: 3
+## A-arch32 archive -r 32 
+   rc=0 
+   repo: 61d8b31d615dcb3c5b2c5467694aeac4efc5d848
+   node: 14546121299d3730bdd0ee225bd7f2328118d415
+   branch: default
+   latesttag: null
+   latesttagdistance: 3
+   changessincelatesttag: 3
+## A-arch32 archive -r 32 --hidden
+   rc=0 
+   repo: 61d8b31d615dcb3c5b2c5467694aeac4efc5d848
+   node: 14546121299d3730bdd0ee225bd7f2328118d415
+   branch: default
+   latesttag: null
+   latesttagdistance: 3
+   changessincelatesttag: 3

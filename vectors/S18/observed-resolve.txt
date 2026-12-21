@@ -1,0 +1,187 @@
+# 가려진 changeset 해석 (hg 7.2, 저장소 r: tools/build.sh, 숨김 개정 2 7 8 11 17 19 25 26 28 29 30 31; 보이는 obsolete 4 5 14 20; secret 18 22)
+### 범위: 기본
+## R-num 숨김 번호 2  | $ hg log -r 2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-node 숨김 전체 노드  | $ hg log -r 28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-pfx 숨김 12자 접두어  | $ hg log -r 28e2cf9c5ccd -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '28e2cf9c5ccd' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-pfx7 숨김 7자 접두어  | $ hg log -r 28e2cf9 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '28e2cf9' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-tag 숨김을 가리키는 tag oldc1  | $ hg log -r oldc1 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: unknown revision 'oldc1'
+   rc=255
+## R-bm 숨김을 가리키는 북마크 pinned(보존됨)  | $ hg log -r pinned -T {rev}:{node|short} {phase} {desc|firstline}\n
+   20:957cdfe6faa0 draft bm1
+   rc=0
+## R-obsvis 보이는 obsolete 14  | $ hg log -r 14 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   14:edc2ebbf8b52 draft o1
+   rc=0
+## R-prune 가지치기 숨김 7  | $ hg log -r 7 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '7' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-split 분할 숨김 8  | $ hg log -r 8 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '8' was split as: 7e5bbf4d7e58, 6855adcfb36d
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-div 갈라짐 숨김 11  | $ hg log -r 11 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '11' has diverged
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-chain 연쇄 숨김 25  | $ hg log -r 25 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '25' was rewritten as: 94cb10121ba3
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-cycle 순환 숨김 28  | $ hg log -r 28 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '28' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-merge 합침 숨김 30  | $ hg log -r 30 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '30' was rewritten as: 14546121299d
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-secsucc secret 후속을 가진 숨김 17  | $ hg log -r 17 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '17' was rewritten as: 20224ad996d7
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-unksucc 후속이 저장소에 없는 숨김 19  | $ hg log -r 19 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '19' is pruned
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-tip tip  | $ hg log -r tip -T {rev}:{node|short} {phase} {desc|firstline}\n
+   32:14546121299d draft f3
+   rc=0
+## R-neg -1  | $ hg log -r -1 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   32:14546121299d draft f3
+   rc=0
+## R-neg2 -2  | $ hg log -r -2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '-2' was rewritten as: 14546121299d
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-null null  | $ hg log -r null -T {rev}:{node|short} {phase} {desc|firstline}\n
+   -1:000000000000 public 
+   rc=0
+## R-dot .  | $ hg log -r . -T {rev}:{node|short} {phase} {desc|firstline}\n
+   32:14546121299d draft f3
+   rc=0
+## R-ambig-f 접두어 f (6 보임, 29 숨김)  | $ hg log -r f -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: ambiguous revision identifier: f
+   rc=255
+## R-ambig-ed 접두어 ed (8 숨김, 14 보임 obsolete)  | $ hg log -r ed -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: ambiguous revision identifier: ed
+   rc=255
+## R-ambig-2 접두어 2 (2 숨김, 15 보임, 18 22 secret)  | $ hg log -r 2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-ambig-2x 접두어 x2  | $ hg log -r x2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: ambiguous revision identifier: x2
+   rc=255
+## R-ambig-61 접두어 61 (둘 다 보임)  | $ hg log -r 61 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: ambiguous revision identifier: 61
+   rc=255
+## R-unique-hidden-pfx2 숨김만의 접두어 (28e2)  | $ hg log -r 28e2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision '28e2' was rewritten as: 10e61f881bf7
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-unique-hidden-pfx3 숨김만의 접두어 (cde)  | $ hg log -r cde -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: hidden revision 'cde' was rewritten as: 94cb10121ba3
+   (use --hidden to access hidden revisions)
+   rc=255
+## R-sec secret 18 번호  | $ hg log -r 18 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   18:20224ad996d7 secret k2
+   rc=0
+### 범위: --hidden
+## R-num 숨김 번호 2 --hidden | $ hg log --hidden -r 2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   2:28e2cf9c5ccd draft c1
+   rc=0
+## R-node 숨김 전체 노드 --hidden | $ hg log --hidden -r 28e2cf9c5ccd5a232cc16d6cccfdcb2eae5f3d33 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   2:28e2cf9c5ccd draft c1
+   rc=0
+## R-pfx 숨김 12자 접두어 --hidden | $ hg log --hidden -r 28e2cf9c5ccd -T {rev}:{node|short} {phase} {desc|firstline}\n
+   2:28e2cf9c5ccd draft c1
+   rc=0
+## R-pfx7 숨김 7자 접두어 --hidden | $ hg log --hidden -r 28e2cf9 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   2:28e2cf9c5ccd draft c1
+   rc=0
+## R-tag 숨김을 가리키는 tag oldc1 --hidden | $ hg log --hidden -r oldc1 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   2:28e2cf9c5ccd draft c1
+   rc=0
+## R-bm 숨김을 가리키는 북마크 pinned(보존됨) --hidden | $ hg log --hidden -r pinned -T {rev}:{node|short} {phase} {desc|firstline}\n
+   20:957cdfe6faa0 draft bm1
+   rc=0
+## R-obsvis 보이는 obsolete 14 --hidden | $ hg log --hidden -r 14 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   14:edc2ebbf8b52 draft o1
+   rc=0
+## R-prune 가지치기 숨김 7 --hidden | $ hg log --hidden -r 7 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   7:8301c0930a35 draft p1
+   rc=0
+## R-split 분할 숨김 8 --hidden | $ hg log --hidden -r 8 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   8:edee3b990288 draft s1
+   rc=0
+## R-div 갈라짐 숨김 11 --hidden | $ hg log --hidden -r 11 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   11:666b26e93930 draft d1
+   rc=0
+## R-chain 연쇄 숨김 25 --hidden | $ hg log --hidden -r 25 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   25:cde8e58ba19f draft y1
+   rc=0
+## R-cycle 순환 숨김 28 --hidden | $ hg log --hidden -r 28 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   28:5d4fcd586b85 draft z1
+   rc=0
+## R-merge 합침 숨김 30 --hidden | $ hg log --hidden -r 30 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   30:3bcd4e8ca648 draft f1
+   rc=0
+## R-secsucc secret 후속을 가진 숨김 17 --hidden | $ hg log --hidden -r 17 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   17:77aa2be16269 draft k1
+   rc=0
+## R-unksucc 후속이 저장소에 없는 숨김 19 --hidden | $ hg log --hidden -r 19 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   19:403b83b1f10d draft q1
+   rc=0
+## R-tip tip --hidden | $ hg log --hidden -r tip -T {rev}:{node|short} {phase} {desc|firstline}\n
+   32:14546121299d draft f3
+   rc=0
+## R-neg -1 --hidden | $ hg log --hidden -r -1 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   32:14546121299d draft f3
+   rc=0
+## R-neg2 -2 --hidden | $ hg log --hidden -r -2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   31:9c9208bbb551 draft f2
+   rc=0
+## R-null null --hidden | $ hg log --hidden -r null -T {rev}:{node|short} {phase} {desc|firstline}\n
+   -1:000000000000 public 
+   rc=0
+## R-dot . --hidden | $ hg log --hidden -r . -T {rev}:{node|short} {phase} {desc|firstline}\n
+   32:14546121299d draft f3
+   rc=0
+## R-ambig-f 접두어 f (6 보임, 29 숨김) --hidden | $ hg log --hidden -r f -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: ambiguous revision identifier: f
+   rc=255
+## R-ambig-ed 접두어 ed (8 숨김, 14 보임 obsolete) --hidden | $ hg log --hidden -r ed -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: ambiguous revision identifier: ed
+   rc=255
+## R-ambig-2 접두어 2 (2 숨김, 15 보임, 18 22 secret) --hidden | $ hg log --hidden -r 2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   2:28e2cf9c5ccd draft c1
+   rc=0
+## R-ambig-2x 접두어 x2 --hidden | $ hg log --hidden -r x2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: ambiguous revision identifier: x2
+   rc=255
+## R-ambig-61 접두어 61 (둘 다 보임) --hidden | $ hg log --hidden -r 61 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   abort: ambiguous revision identifier: 61
+   rc=255
+## R-unique-hidden-pfx2 숨김만의 접두어 (28e2) --hidden | $ hg log --hidden -r 28e2 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   2:28e2cf9c5ccd draft c1
+   rc=0
+## R-unique-hidden-pfx3 숨김만의 접두어 (cde) --hidden | $ hg log --hidden -r cde -T {rev}:{node|short} {phase} {desc|firstline}\n
+   25:cde8e58ba19f draft y1
+   rc=0
+## R-sec secret 18 번호 --hidden | $ hg log --hidden -r 18 -T {rev}:{node|short} {phase} {desc|firstline}\n
+   18:20224ad996d7 secret k2
+   rc=0

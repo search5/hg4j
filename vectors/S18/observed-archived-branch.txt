@@ -1,0 +1,45 @@
+# r7: 33=e13b836668e8efc260fc54fc45f76613e3209591 (branch hb 의 유일한 head, archived 로 가려짐), 작업 디렉터리 부모 32
+### 범위: 기본
+## Q-branches branches  | $ hg branches
+   default                       32:14546121299d
+   rc=0
+## Q-branch-name log -r hb  | $ hg log -r hb -T {rev}:{node|short}\n
+   abort: unknown revision 'hb'
+   rc=255
+## Q-heads heads  | $ hg heads -T {rev}:{branch} 
+   32:default 27:default 24:default 22:default 21:default 18:default 16:default 15:default 13:default 12:default 10:default 9:default 6:default 
+   rc=0
+## Q-heads-b heads hb  | $ hg heads hb -T {rev}:{branch} 
+   abort: unknown revision 'hb'
+   rc=255
+## Q-tip tip  | $ hg tip -T {rev}:{branch}\n
+   32:default
+   rc=0
+## Q-rs-branch revset branch(hb)  | $ hg log -r branch(hb) -T {rev} 
+   abort: unknown revision 'hb'
+   rc=255
+## Q-hidden hidden()  | $ hg log -r hidden() -T {rev} 
+   rc=0
+### 범위: --hidden
+## Q-branches branches --hidden | $ hg branches --hidden
+   hb                            33:e13b836668e8
+   default                       32:14546121299d
+   rc=0
+## Q-branch-name log -r hb --hidden | $ hg log --hidden -r hb -T {rev}:{node|short}\n
+   33:e13b836668e8
+   rc=0
+## Q-heads heads --hidden | $ hg heads --hidden -T {rev}:{branch} 
+   33:hb 32:default 27:default 24:default 22:default 21:default 18:default 16:default 15:default 13:default 12:default 10:default 9:default 6:default 
+   rc=0
+## Q-heads-b heads hb --hidden | $ hg heads --hidden hb -T {rev}:{branch} 
+   33:hb 
+   rc=0
+## Q-tip tip --hidden | $ hg tip --hidden -T {rev}:{branch}\n
+   33:hb
+   rc=0
+## Q-rs-branch revset branch(hb) --hidden | $ hg log --hidden -r branch(hb) -T {rev} 
+   33 
+   rc=0
+## Q-hidden hidden() --hidden | $ hg log --hidden -r hidden() -T {rev} 
+   2 7 8 11 17 19 25 26 28 29 30 31 33 
+   rc=0

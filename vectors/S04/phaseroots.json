@@ -1,0 +1,941 @@
+{
+ "allpublic-publish-false": {
+  "allow_secret": false,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "phaseroots",
+    0
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 9,
+  "phaseroots": "",
+  "publish": false,
+  "received_phaseroots": "",
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": ""
+ },
+ "allpublic-publish-true": {
+  "allow_secret": false,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 8,
+  "phaseroots": null,
+  "publish": true,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": ""
+ },
+ "draft-publish-false": {
+  "allow_secret": false,
+  "bytecount": 753,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "phaseroots",
+    43
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 9,
+  "phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n",
+  "publish": false,
+  "received_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n",
+  "received_phases": [
+   "draft",
+   "draft"
+  ],
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n"
+ },
+ "draft-publish-true": {
+  "allow_secret": false,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 8,
+  "phaseroots": null,
+  "publish": true,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n"
+ },
+ "draft-secret-allowed-publish-false": {
+  "allow_secret": true,
+  "bytecount": 1106,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "data/c.i",
+    67
+   ],
+   [
+    "s",
+    "phaseroots",
+    86
+   ],
+   [
+    "s",
+    "00manifest.i",
+    346
+   ],
+   [
+    "s",
+    "00changelog.d",
+    156
+   ],
+   [
+    "s",
+    "00changelog.i",
+    192
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    24
+   ]
+  ],
+  "filecount": 10,
+  "phaseroots": "1 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n2 1c384573f7ee22b7238bbd41891a886d9b86403b\n",
+  "publish": false,
+  "received_phaseroots": "1 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n2 1c384573f7ee22b7238bbd41891a886d9b86403b\n",
+  "received_phases": [
+   "public",
+   "draft",
+   "secret"
+  ],
+  "source_phaseroots": "1 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n2 1c384573f7ee22b7238bbd41891a886d9b86403b\n"
+ },
+ "draft-secret-allowed-publish-true": {
+  "allow_secret": true,
+  "bytecount": 1020,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "data/c.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    346
+   ],
+   [
+    "s",
+    "00changelog.d",
+    156
+   ],
+   [
+    "s",
+    "00changelog.i",
+    192
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    24
+   ]
+  ],
+  "filecount": 9,
+  "phaseroots": null,
+  "publish": true,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public",
+   "public"
+  ],
+  "source_phaseroots": "1 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n2 1c384573f7ee22b7238bbd41891a886d9b86403b\n"
+ },
+ "mixed-publish-false": {
+  "allow_secret": false,
+  "bytecount": 753,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "phaseroots",
+    43
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 9,
+  "phaseroots": "1 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n",
+  "publish": false,
+  "received_phaseroots": "1 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n",
+  "received_phases": [
+   "public",
+   "draft"
+  ],
+  "source_phaseroots": "1 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n"
+ },
+ "mixed-publish-true": {
+  "allow_secret": false,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 8,
+  "phaseroots": null,
+  "publish": true,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": "1 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n"
+ },
+ "nofile-publish-false": {
+  "allow_secret": false,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 8,
+  "phaseroots": null,
+  "publish": false,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": null
+ },
+ "nofile-publish-true": {
+  "allow_secret": false,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 8,
+  "phaseroots": null,
+  "publish": true,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": null
+ },
+ "secret-allowed-publish-false": {
+  "allow_secret": true,
+  "bytecount": 796,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "phaseroots",
+    86
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 9,
+  "phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n",
+  "publish": false,
+  "received_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n",
+  "received_phases": [
+   "draft",
+   "secret"
+  ],
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n"
+ },
+ "secret-allowed-publish-true": {
+  "allow_secret": true,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 8,
+  "phaseroots": null,
+  "publish": true,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n"
+ },
+ "secret-publish-false": {
+  "allow_secret": false,
+  "publish": false,
+  "refused": "abort: stream data requested but server does not allow this feature",
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n"
+ },
+ "secret-publish-true": {
+  "allow_secret": false,
+  "publish": true,
+  "refused": "abort: stream data requested but server does not allow this feature",
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 9cf7b7a3e84af4c52afbc25a3bdb349628f775f2\n"
+ },
+ "stale-draft-publish-false": {
+  "allow_secret": false,
+  "bytecount": 796,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "phaseroots",
+    86
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 9,
+  "phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n1 1111111111111111111111111111111111111111\n",
+  "publish": false,
+  "received_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n1 1111111111111111111111111111111111111111\n",
+  "received_phases": [
+   "draft",
+   "draft"
+  ],
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n1 1111111111111111111111111111111111111111\n"
+ },
+ "stale-draft-publish-true": {
+  "allow_secret": false,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 8,
+  "phaseroots": null,
+  "publish": true,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n1 1111111111111111111111111111111111111111\n"
+ },
+ "stale-secret-publish-false": {
+  "allow_secret": false,
+  "bytecount": 796,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "phaseroots",
+    86
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 9,
+  "phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 1111111111111111111111111111111111111111\n",
+  "publish": false,
+  "received_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 1111111111111111111111111111111111111111\n",
+  "received_phases": [
+   "draft",
+   "draft"
+  ],
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 1111111111111111111111111111111111111111\n"
+ },
+ "stale-secret-publish-true": {
+  "allow_secret": false,
+  "bytecount": 710,
+  "entries": [
+   [
+    "s",
+    "data/a.i",
+    67
+   ],
+   [
+    "s",
+    "data/b.i",
+    67
+   ],
+   [
+    "s",
+    "00manifest.i",
+    227
+   ],
+   [
+    "s",
+    "00changelog.d",
+    104
+   ],
+   [
+    "s",
+    "00changelog.i",
+    128
+   ],
+   [
+    "c",
+    "branch2-served",
+    94
+   ],
+   [
+    "c",
+    "rbc-names-v2",
+    7
+   ],
+   [
+    "c",
+    "rbc-revs-v2",
+    16
+   ]
+  ],
+  "filecount": 8,
+  "phaseroots": null,
+  "publish": true,
+  "received_phaseroots": null,
+  "received_phases": [
+   "public",
+   "public"
+  ],
+  "source_phaseroots": "1 93e327acbbd148ff86cb6444e50a02d6d2cc1941\n2 1111111111111111111111111111111111111111\n"
+ }
+}

@@ -1,0 +1,1097 @@
+{
+"lines": {
+"L": 112,
+"T": 16,
+"cases": {
+"append-at-T-v01": {
+"delta": "000000100000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"append-at-T-v02": {
+"delta": "000000100000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"append-at-T-v03": {
+"delta": "000000100000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v01": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v02": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v03": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v01": {
+"delta": "000000000000001000000010636c65616e20310a636c65616e20320a000000100000001000000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v02": {
+"delta": "000000000000001000000010636c65616e20310a636c65616e20320a000000100000001000000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v03": {
+"delta": "000000000000001000000010636c65616e20310a636c65616e20320a000000100000001000000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-text-base-null-v02": {
+"cat1": "636c65616e20310a636c65616e20320a",
+"delta": "000000000000000000000010636c65616e20310a636c65616e20320a",
+"error": [],
+"revs": 2,
+"status": 0,
+"verify": 1,
+"verify-ignore": 1
+},
+"full-text-base-null-v03": {
+"cat1": "636c65616e20310a636c65616e20320a",
+"delta": "000000000000000000000010636c65616e20310a636c65616e20320a",
+"error": [],
+"revs": 2,
+"status": 0,
+"verify": 1,
+"verify-ignore": 1
+},
+"insert-front-v01": {
+"delta": "000000000000000000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"insert-front-v02": {
+"delta": "000000000000000000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"insert-front-v03": {
+"delta": "000000000000000000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v01": {
+"delta": "000000000000007000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v02": {
+"delta": "000000000000007000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v03": {
+"delta": "000000000000007000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v01": {
+"delta": "000000000000001000000000",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v02": {
+"delta": "000000000000001000000000",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v03": {
+"delta": "000000000000001000000000",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v01": {
+"delta": "000000000000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v02": {
+"delta": "000000000000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v03": {
+"delta": "000000000000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v01": {
+"delta": "000000000000000f00000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v02": {
+"delta": "000000000000000f00000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v03": {
+"delta": "000000000000000f00000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v01": {
+"delta": "000000000000001100000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v02": {
+"delta": "000000000000001100000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v03": {
+"delta": "000000000000001100000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v01": {
+"delta": "000000010000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v02": {
+"delta": "000000010000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v03": {
+"delta": "000000010000001000000010636c65616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v01": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v02": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v03": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v01": {
+"delta": "000000000000000400000003636c6500000004000000100000000d616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v02": {
+"delta": "000000000000000400000003636c6500000004000000100000000d616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v03": {
+"delta": "000000000000000400000003636c6500000004000000100000000d616e20310a636c65616e20320a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+}
+},
+"new": "636c65616e20310a636c65616e20320a",
+"nodes": {
+"c": [
+"c744c786bfa32c044897e7d395f5b3526f3277d5",
+"df4be9b64325a04720cba728e90cc044ae498625"
+],
+"f": [
+"1962a5c32c1186531bc6a3776fd316b14e45af0f",
+"f2b2d268a9a4f9511dba9ae9caa60cd68e474f1f"
+],
+"m": [
+"2e6fa9c77695cc40270b1b59898e3ab057f3b71b",
+"1588d9e60ab9151cea7d17730f415f3ee478fc4a"
+]
+},
+"old": "736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574206c696e6520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"tombstone": "010a63656e736f7265643a20780a010a"
+},
+"oneline": {
+"L": 34,
+"T": 31,
+"cases": {
+"append-at-T-v01": {
+"delta": "0000001f0000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"append-at-T-v02": {
+"delta": "0000001f0000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"append-at-T-v03": {
+"delta": "0000001f0000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v01": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v02": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v03": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v01": {
+"delta": "000000000000001f0000000770773d656e760a0000001f0000001f00000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v02": {
+"delta": "000000000000001f0000000770773d656e760a0000001f0000001f00000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v03": {
+"delta": "000000000000001f0000000770773d656e760a0000001f0000001f00000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-text-base-null-v02": {
+"cat1": "70773d656e760a",
+"delta": "00000000000000000000000770773d656e760a",
+"error": [],
+"revs": 2,
+"status": 0,
+"verify": 1,
+"verify-ignore": 1
+},
+"full-text-base-null-v03": {
+"cat1": "70773d656e760a",
+"delta": "00000000000000000000000770773d656e760a",
+"error": [],
+"revs": 2,
+"status": 0,
+"verify": 1,
+"verify-ignore": 1
+},
+"insert-front-v01": {
+"delta": "00000000000000000000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"insert-front-v02": {
+"delta": "00000000000000000000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"insert-front-v03": {
+"delta": "00000000000000000000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v01": {
+"delta": "00000000000000220000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v02": {
+"delta": "00000000000000220000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v03": {
+"delta": "00000000000000220000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v01": {
+"delta": "000000000000001f00000000",
+"error": [
+"rollback completed",
+"abort: file censored f:5eede913e484"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v02": {
+"delta": "000000000000001f00000000",
+"error": [
+"rollback completed",
+"abort: file censored f:5eede913e484"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v03": {
+"delta": "000000000000001f00000000",
+"error": [
+"rollback completed",
+"abort: file censored f:5eede913e484"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v01": {
+"delta": "000000000000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: file censored f:5eede913e484"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v02": {
+"delta": "000000000000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: file censored f:5eede913e484"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v03": {
+"delta": "000000000000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: file censored f:5eede913e484"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v01": {
+"delta": "000000000000001e0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v02": {
+"delta": "000000000000001e0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v03": {
+"delta": "000000000000001e0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v01": {
+"delta": "00000000000000200000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v02": {
+"delta": "00000000000000200000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v03": {
+"delta": "00000000000000200000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v01": {
+"delta": "000000010000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v02": {
+"delta": "000000010000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v03": {
+"delta": "000000010000001f0000000770773d656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v01": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v02": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v03": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v01": {
+"delta": "00000000000000040000000370773d000000040000001f00000004656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v02": {
+"delta": "00000000000000040000000370773d000000040000001f00000004656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v03": {
+"delta": "00000000000000040000000370773d000000040000001f00000004656e760a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+}
+},
+"new": "70773d656e760a",
+"nodes": {
+"c": [
+"523e53b96a5d019b8412c859c26df1f9ae1d5e85",
+"064b82b6b1e0e4db35882ce7e1f405b853c1ed5d"
+],
+"f": [
+"5eede913e484526450f2c0ea9d393531ddcb2fa6",
+"e0e74e61e4d15c3aa96e1be50e34b281ac20bdb8"
+],
+"m": [
+"8b88a597d9fec755cd608d45ee9e4effaa36c8e7",
+"fdc803625c4104c864d636ee09d61b2db751ed70"
+]
+},
+"old": "70773d3132333435363738393031323334353637383930313233343536373839300a",
+"tombstone": "010a63656e736f7265643a2072656d6f7665642062792061646d696e0a010a"
+},
+"similar": {
+"L": 112,
+"T": 16,
+"cases": {
+"append-at-T-v01": {
+"delta": "000000100000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"append-at-T-v02": {
+"delta": "000000100000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"append-at-T-v03": {
+"delta": "000000100000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v01": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v02": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"empty-delta-v03": {
+"delta": "",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v01": {
+"delta": "000000000000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a000000100000001000000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v02": {
+"delta": "000000000000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a000000100000001000000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-plus-empty-hunk-v03": {
+"delta": "000000000000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a000000100000001000000000",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"full-text-base-null-v02": {
+"cat1": "736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"delta": "000000000000000000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [],
+"revs": 2,
+"status": 0,
+"verify": 1,
+"verify-ignore": 1
+},
+"full-text-base-null-v03": {
+"cat1": "736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"delta": "000000000000000000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [],
+"revs": 2,
+"status": 0,
+"verify": 1,
+"verify-ignore": 1
+},
+"insert-front-v01": {
+"delta": "000000000000000000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"insert-front-v02": {
+"delta": "000000000000000000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"insert-front-v03": {
+"delta": "000000000000000000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v01": {
+"delta": "000000000000007000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v02": {
+"delta": "000000000000007000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-L-v03": {
+"delta": "000000000000007000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v01": {
+"delta": "000000000000001000000000",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v02": {
+"delta": "000000000000001000000000",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-empty-new-v03": {
+"delta": "000000000000001000000000",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v01": {
+"delta": "000000000000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v02": {
+"delta": "000000000000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-T-v03": {
+"delta": "000000000000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: file censored f:1962a5c32c11"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v01": {
+"delta": "000000000000000f00000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v02": {
+"delta": "000000000000000f00000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tminus1-v03": {
+"delta": "000000000000000f00000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v01": {
+"delta": "000000000000001100000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v02": {
+"delta": "000000000000001100000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-0-Tplus1-v03": {
+"delta": "000000000000001100000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v01": {
+"delta": "000000010000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v02": {
+"delta": "000000010000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-1-T-v03": {
+"delta": "000000010000001000000070736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v01": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v02": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"replace-middle-v03": {
+"delta": "0000000300000006000000027a7a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v01": {
+"delta": "00000000000000040000000373656300000004000000100000006d726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v02": {
+"delta": "00000000000000040000000373656300000004000000100000006d726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+},
+"two-hunks-cover-v03": {
+"delta": "00000000000000040000000373656300000004000000100000006d726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"error": [
+"rollback completed",
+"abort: received delta base is censored: f"
+],
+"revs": 1,
+"status": 255
+}
+},
+"new": "736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574204c494e4520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"nodes": {
+"c": [
+"c744c786bfa32c044897e7d395f5b3526f3277d5",
+"f0f2bf8ae7a00486b34369c8f67a61e7130ba59d"
+],
+"f": [
+"1962a5c32c1186531bc6a3776fd316b14e45af0f",
+"0218d1cf31f0c7302a0d43e7a4eb1c60e1198afc"
+],
+"m": [
+"2e6fa9c77695cc40270b1b59898e3ab057f3b71b",
+"3d768d5637fc41f40323f2319bf421d2ae923ea0"
+]
+},
+"old": "736563726574206c696e6520300a736563726574206c696e6520310a736563726574206c696e6520320a736563726574206c696e6520330a736563726574206c696e6520340a736563726574206c696e6520350a736563726574206c696e6520360a736563726574206c696e6520370a",
+"tombstone": "010a63656e736f7265643a20780a010a"
+}
+}

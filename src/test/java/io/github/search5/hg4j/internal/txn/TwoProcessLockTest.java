@@ -190,9 +190,31 @@ class TwoProcessLockTest {
         assertThat(events.get(1).message()).matches("got lock after [2-3] seconds");
         for (var e : events) {
             assertThat(e.kind()).isEqualTo(io.github.search5.hg4j.spi.HgEvent.Kind.WARNING);
-            assertThat(e.message() + e.attributes()).as("경로, 호스트, 프로세스 번호를 싣지 않음").doesNotContain(root.toString()).doesNotContain("jiho")
+            assertThat(e.message() + e.attributes()).as("경로, 호스트, 프로세스 번호를 싣지 않음").doesNotContain(root.toString())
                     .doesNotContainPattern("\\d{4,}");
+            for (String secret : environmentIdentifiers()) {
+                assertThat(e.message() + e.attributes()).as("실행 환경의 식별 값 '%s' 를 싣지 않음", secret).doesNotContain(secret);
+            }
         }
+    }
+
+    /**
+     * 경고에 실리면 안 되는 실행 환경의 값: 호스트 이름(소유자 문자열의 호스트 부분과 호스트 이름 조회 결과), 사용자 이름, 프로세스 번호.
+     * 우연히 일치할 수 있도록 세 글자보다 짧은 값은 뺀다.
+     */
+    private static java.util.Set<String> environmentIdentifiers() {
+        java.util.Set<String> values = new java.util.LinkedHashSet<>();
+        String owner = RepoLock.selfOwner();
+        values.add(owner.substring(0, owner.indexOf('/')));
+        try {
+            values.add(java.net.InetAddress.getLocalHost().getHostName());
+        } catch (java.net.UnknownHostException ignored) {
+            // 호스트 이름을 얻지 못하면 소유자 문자열의 호스트 부분만 쓴다
+        }
+        values.add(System.getProperty("user.name"));
+        values.add(Long.toString(ProcessHandle.current().pid()));
+        values.removeIf(v -> v == null || v.strip().length() < 3);
+        return values;
     }
 
     @Test

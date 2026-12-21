@@ -40,7 +40,8 @@ import vectors.SafeFiles;
  */
 @Tag("heavy")
 class S05HeavyTest {
-    private static final int MIB = 384;
+    /** 조각 수. 조각 하나는 약 1.1 MiB({@code pattern} 의 길이)라 파일은 약 424 MiB 다. */
+    private static final int CHUNKS = 384;
 
     private static long drain(WireResponse r) throws Exception {
         long[] n = {0};
@@ -64,23 +65,23 @@ class S05HeavyTest {
         return String.format("%08d line of a big revision\n", i).repeat(36158).getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    private static void writeBig(Path file, int mib) throws Exception {
+    private static void writeBig(Path file, int chunks) throws Exception {
         try (OutputStream o = new BufferedOutputStream(Files.newOutputStream(file), 1 << 16)) {
-            for (int i = 0; i < mib; i++) {
+            for (int i = 0; i < chunks; i++) {
                 o.write(pattern(i));
             }
         }
     }
 
     @Test
-    void a384MiBFileFlowsThroughEveryStreamingCommandWithBoundedHeap() throws Exception {
+    void aLargeFileFlowsThroughEveryStreamingCommandWithBoundedHeap() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
         Path dir = SafeFiles.newTempDir("s05-heavy");
         try {
             Path repo = dir.resolve("repo");
             assertThat(TestHg.run(dir, "init", repo.toString(), "--config", "format.use-persistent-nodemap=false").rc()).isZero();
             Path big = repo.resolve("big");
-            writeBig(big, MIB);
+            writeBig(big, CHUNKS);
             TestHg.Out ci = TestHg.run(repo, "-R", repo.toString(), "ci", "-qAm", "big", "-d", "0 0", big.toString());
             assertThat(ci.rc()).as(ci.out()).isZero();
             Files.writeString(repo.resolve(".hg/hgrc"), "[web]\nallow-push = *\n[extensions]\nclonebundles =\n");
@@ -89,10 +90,10 @@ class S05HeavyTest {
             String caps = "HG20,bundle2=HG20%0Achangegroup%3D01%2C02%2C03%0Alistkeys%0Aphases%3Dheads%0Astream%3Dv2";
             // bundle2 의 changegroup
             long cg = drain(server.execute(WireRequest.of("getbundle", WireRequest.Transport.HTTP).arg("bundlecaps", caps)));
-            assertThat(cg).isGreaterThan(MIB * 1024L * 1024L / 2);
+            assertThat(cg).isGreaterThan(CHUNKS * 1024L * 1024L / 2);
             // 옛 길(머리 없는 changegroup 01)과 changegroup 명령
             long old = drain(server.execute(WireRequest.of("getbundle", WireRequest.Transport.HTTP)));
-            assertThat(old).isGreaterThan(MIB * 1024L * 1024L / 2);
+            assertThat(old).isGreaterThan(CHUNKS * 1024L * 1024L / 2);
             WireResponse cgCmd = server.execute(WireRequest.of("changegroup", WireRequest.Transport.HTTP).arg("roots", "0".repeat(40)));
             assertThat(cgCmd.kind()).isEqualTo(WireResponse.Kind.STREAM);
             assertThat(drain(cgCmd)).isEqualTo(old);

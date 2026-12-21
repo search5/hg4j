@@ -117,7 +117,7 @@ class SameTxAndManifestDeltaHeavyTest {
     }
 
     @Test
-    void 사십_MiB_넘는_manifest_의_둘째_개정이_줄_경계_delta_로_저장된다() throws Exception {
+    void 삼십이_MiB_넘는_manifest_의_둘째_개정이_줄_경계_delta_로_저장된다() throws Exception {
         assumeTrue(TestHg.available());
         Path work = SafeFiles.newTempDir("mfbig");
         try {
@@ -149,7 +149,7 @@ class SameTxAndManifestDeltaHeavyTest {
     }
 
     @Test
-    void 같은_트랜잭션에서_더한_사십_MiB_manifest_가_바탕이어도_delta() throws Exception {
+    void 같은_트랜잭션에서_더한_삼십이_MiB_넘는_manifest_가_바탕이어도_delta() throws Exception {
         assumeTrue(TestHg.available());
         Path work = SafeFiles.newTempDir("mfsame");
         try {

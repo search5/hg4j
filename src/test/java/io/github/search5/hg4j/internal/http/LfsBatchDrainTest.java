@@ -60,6 +60,7 @@ class LfsBatchDrainTest {
             // 상한이 작을 때: 본문이 JSON 이 아니라 400 으로 거절하고, 거절 뒤 비우는 양은 상한과 1 MiB 중 작은 값까지(읽던 조각만큼 더)
             long[] r = reject(fx, 8 << 20);
             assertThat(r[1]).isLessThanOrEqualTo((1L << 20) + SLACK);
+            assertThat(r[1]).as("비우는 양은 min(상한, 1 MiB) 에서 시작해 미리 읽은 버퍼만큼만 더한다").isBetween(512L << 10, (512L << 10) + SLACK);
         }
     }
 }

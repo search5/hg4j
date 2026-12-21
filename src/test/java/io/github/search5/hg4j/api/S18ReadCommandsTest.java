@@ -356,14 +356,20 @@ class S18ReadCommandsTest {
             try (Hg b = S18Support.open(tmp, "r3", B)) {
                 b.warmBranchCache().call();
             }
+            // 캐시 파일의 가지 이름은 16진으로 적히므로 가려진 가지 hb 는 "b 6862 ", 보이는 가지 default 는 "b 64656661756c74 " 줄이다
+            int checked = 0;
             try (Stream<Path> files = Files.walk(tmp.resolve("r3/.hg/cache"))) {
                 for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
                     String name = f.getFileName().toString();
-                    if (name.startsWith("branch")) {
-                        assertThat(Files.readString(f, StandardCharsets.ISO_8859_1)).doesNotContain(" hb");
+                    if (name.equals(io.github.search5.hg4j.internal.query.BranchCache.FILE_NAME)) {
+                        String text = Files.readString(f, StandardCharsets.ISO_8859_1);
+                        assertThat(text).doesNotContain(" hb").doesNotContain("b 6862 ");
+                        assertThat(text).contains("b 64656661756c74 ");
+                        checked++;
                     }
                 }
             }
+            assertThat(checked).as("데워 둔 branch 캐시 파일").isEqualTo(1);
         } finally {
             S18Support.delete(tmp);
         }

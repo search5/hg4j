@@ -31,7 +31,7 @@ import vectors.Vectors;
 /** S10 읽기 규칙 중 정답에 없는 것: B-4(읽을 때 받는 모양), B-6(깨끗한 오류), B-74(깨진 obsstore), B-3. */
 class S10ReadRulesTest {
     private interface Body {
-        void run(Path repo, String node0) throws Exception;
+        void run(Path repo, String node3) throws Exception;
     }
 
     private static void withRepo(Body body) throws Exception {

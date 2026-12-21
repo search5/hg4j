@@ -17,6 +17,7 @@ package io.github.search5.hg4j.internal.wire;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.search5.hg4j.internal.query.RepoState;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
@@ -52,6 +53,41 @@ class BookmarkExclusionConsistencyTest {
             Served served = new Served(WireReplay.open(f.repo), name -> name.equals("u\u00ff"));
             assertThat(new Served(WireReplay.open(f.repo), name -> false).exchangedBookmarks()).hasSize(1);
             assertThat(served.exchangedBookmarks()).isEmpty();
+        }
+    }
+
+    /** 판정 수단이 제외한 bookmark 는 {@code lookup} 으로도 찾지 못하고, 제외하지 않으면 찾는다(ASCII 이름과 UTF-8 이 아닌 이름). */
+    @Test
+    void lookupAppliesTheSameExclusionAsTheListing() throws Exception {
+        try (WireFixture f = WireFixture.of("X-fork", "")) {
+            String node0 = java.util.HexFormat.of().formatHex(RepoState.of(WireReplay.open(f.repo)).revlog().node(0));
+            java.io.ByteArrayOutputStream lines = new java.io.ByteArrayOutputStream();
+            lines.writeBytes((node0 + " plain\n").getBytes(StandardCharsets.US_ASCII));
+            lines.writeBytes((node0 + " u").getBytes(StandardCharsets.US_ASCII));
+            lines.write(0xff);
+            lines.write('\n');
+            Files.write(f.repo.resolve(".hg/bookmarks"), lines.toByteArray());
+            byte[] raw = {'u', (byte) 0xff};
+
+            WireServer open = new WireServer(WireReplay.open(f.repo), new WireOptions());
+            assertThat(lookup(open, "plain".getBytes(StandardCharsets.US_ASCII))).isEqualTo("1 " + node0 + "\n");
+            assertThat(lookup(open, raw)).isEqualTo("1 " + node0 + "\n");
+
+            WireOptions excluding = new WireOptions();
+            excluding.push.bookmarkExcluded = name -> name.equals("plain") || name.equals("u\u00ff");
+            WireServer closed = new WireServer(WireReplay.open(f.repo), excluding);
+            assertThat(lookup(closed, "plain".getBytes(StandardCharsets.US_ASCII))).isEqualTo("0 unknown revision 'plain'\n");
+            assertThat(lookup(closed, raw)).isEqualTo("0 unknown revision 'u\u00ff'\n");
+        }
+    }
+
+    private static String lookup(WireServer server, byte[] key) throws Exception {
+        WireRequest r = WireRequest.of("lookup", WireRequest.Transport.SSH);
+        r.arg("key", key);
+        try (WireResponse resp = server.execute(r)) {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            resp.writeTo(b);
+            return b.toString(StandardCharsets.ISO_8859_1);
         }
     }
 }

@@ -598,7 +598,7 @@ abstract class ContainerRulesTest {
         }
     }
 
-    /** 실제 hg LFS 클라이언트의 객체 올리기가 거절되면 push 는 503 으로 실패한다. */
+    /** 실제 hg LFS 클라이언트의 객체 올리기가 거절되면 push 는 503 으로 실패하고 서버 저장소(객체 포함)는 바뀌지 않으며, 허가가 풀리면 같은 push 가 성공한다. */
     @Test
     void aRealLfsClientSeesThe503OfTheUploadGate() throws Exception {
         HgLimits limits = HgLimits.builder().maxConcurrentUploadRequests(1).requestGateWait(Duration.ofMillis(300)).build();
@@ -615,13 +615,16 @@ abstract class ContainerRulesTest {
                 Files.writeString(clone.resolve("o" + i + ".bin"), "object " + i + "\n");
             }
             clean(ContainerFx.hg(S06Scenes.HG, fx.dir, clone, with.apply(List.of("commit", "-A", "-m", "p", "-u", "u"))), "commit");
+            String before = S06Scenes.stateHash(fx.repo);
             Socket holder = stalledUpload(fx.port(), "PUT /.hg/lfs/objects/" + "a".repeat(64));
             try {
                 Thread.sleep(1000);
+                String held = S06Scenes.stateHash(fx.repo); // 붙잡힌 업로드가 만든 임시 파일까지 포함한 기준
                 S06Scenes.Run r = ContainerFx.hg(S06Scenes.HG, fx.dir, clone, with.apply(List.of("push", fx.url("alice"))));
                 System.out.println("[LfsGate] 거절된 push: " + r.code() + " " + r.out() + r.err());
                 assertThat(r.code()).isNotZero();
                 assertThat(r.out() + r.err()).contains("503"); // hg 의 작업자는 예외로 끝난다
+                assertThat(S06Scenes.stateHash(fx.repo)).as("거절된 push 뒤 서버 저장소와 객체 불변(붙잡힌 업로드 이후 기준)").isEqualTo(held);
             } finally {
                 holder.setSoLinger(true, 0);
                 holder.close();
@@ -629,6 +632,8 @@ abstract class ContainerRulesTest {
             Thread.sleep(1000);
             S06Scenes.Run again = ContainerFx.hg(S06Scenes.HG, fx.dir, clone, with.apply(List.of("push", fx.url("alice"))));
             System.out.println("[LfsGate] 다시: " + again.code() + " " + again.out() + again.err());
+            assertThat(again.code()).as("허가가 풀린 뒤의 push\n" + again.out() + again.err()).isZero();
+            assertThat(S06Scenes.stateHash(fx.repo)).as("성공한 push 는 서버 저장소를 바꾼다").isNotEqualTo(before);
         }
     }
 

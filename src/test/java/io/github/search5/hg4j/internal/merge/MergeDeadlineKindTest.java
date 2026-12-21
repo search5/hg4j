@@ -47,8 +47,6 @@ import vectors.SafeFiles;
 class MergeDeadlineKindTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
-    /** 세 글이 모두 10줄(100바이트)인 줄 병합 입력의 줄 수({@code text} 가 만드는 줄 수와 같다). */
-    private static final int LINES = 10;
 
     private static OpenOptions options(HgLimits limits) {
         return OpenOptions.defaults().environment(HgEnvironment.builder()

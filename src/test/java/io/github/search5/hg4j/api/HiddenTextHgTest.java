@@ -80,6 +80,11 @@ class HiddenTextHgTest {
         return hg(dir, "--hidden", "log", "-r", Integer.toString(rev), "-T", "{node}");
     }
 
+    /**
+     * 녹화의 열쇠로 쓰는 장면 설명이므로 글자를 바꾸면 녹화가 무효가 된다. 실제로 {@code build} 가 만드는 저장소는 개정 0~40 이고 bookmark 는
+     * {@code bk} 하나(개정 14)뿐이다. 설명의 "27 bookmark bk2" 는 이 저장소에 없고, 개정 28~40 은 {@code build} 끝의 폐기와 대체 표식
+     * (갈림, 부분집합, 폐기된 대체, 갈린 대체를 낀 연쇄)을 만든다.
+     */
     private static final String SCRIPT = String.join("\n",
             "0 base; 1..: 각각 0 의 자식(별도 head)",
             "1 prune; 2->3; 4->6,5(split, marker 순서); 7->8, 8 prune; 10->11->12; 13->14->15 with bookmark bk on 14",

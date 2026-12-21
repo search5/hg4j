@@ -40,6 +40,7 @@ import vectors.SafeFiles;
 /** 큰 입력(S04 12.3 의 big, 13절 E-66, E-70): 시험 힙 -Xmx256m 에서 입력 크기에 비례하는 메모리 없이 읽는다. */
 @Tag("heavy")
 class ExchangeReaderHeavyTest {
+    /** 1,157,056 바이트(약 1.1 MiB)의 조각 하나. 시험의 크기 단위이며 정확히 1 MiB 가 아니다. */
     private static byte[] pattern(int i) {
         return String.format("%08d line of a big revision\n", i).repeat(36158).getBytes(StandardCharsets.ISO_8859_1);
     }
@@ -92,8 +93,9 @@ class ExchangeReaderHeavyTest {
         return want;
     }
 
+    /** 개정 하나는 384 조각(약 424 MiB), 나머지 여덟은 64 조각(약 70.6 MiB)이다. */
     @Test
-    void gzipBundleOf384MiBRevisionAnd8x64MiBIsReadWithBoundedHeap() throws Exception {
+    void gzipBundleOfARevisionOf384PiecesAnd8RevisionsOf64PiecesIsReadWithBoundedHeap() throws Exception {
         Path dir = SafeFiles.newTempDir("s04-big");
         try {
             Path file = dir.resolve("big.hg");

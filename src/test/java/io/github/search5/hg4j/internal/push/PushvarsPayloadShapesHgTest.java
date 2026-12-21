@@ -134,6 +134,8 @@ class PushvarsPayloadShapesHgTest {
             cases.put("value-empty", List.of(PartParam.advisory("a", "")));
             cases.put("value-nul", List.of(PartParam.advisory("a", "x\0y")));
             cases.put("value-nonascii", List.of(PartParam.advisory("a", "한글")));
+            // UTF-8 로 해석되지 않는 값 바이트(예: x 0xe9 0xff y)는 이 비교에 넣지 않는다. 실제 hg 는 바이트를 그대로 훅 환경에 싣지만
+            // 이 라이브러리는 훅 환경 값을 Java 문자열로 다루므로 해석되지 않는 바이트가 U+FFFD 로 바뀌어 두 결과가 같지 않다(관찰한 차이).
             cases.put("value-long", List.of(PartParam.advisory("a", "z".repeat(100_000))));
             cases.put("mandatory-key", List.of(PartParam.mandatory("a", "1")));
             cases.put("many-250", many(250, i -> "v" + i));

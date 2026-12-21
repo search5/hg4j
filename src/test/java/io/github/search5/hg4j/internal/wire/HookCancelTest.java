@@ -354,7 +354,7 @@ class HookCancelTest {
     }
 
     @Test
-    void wire_의_listkeys_와_clone_bundle_요청도_취소를_훅에_전한다() throws Exception {
+    void wire_의_listkeys_요청도_취소를_훅에_전한다() throws Exception {
         hooks("prelistkeys = " + HANG + "\n");
         WireServer server = new WireServer(WireReplay.open(dir), new WireOptions());
         WireRequest q = WireRequest.of("listkeys", WireRequest.Transport.HTTP).arg("namespace", "bookmarks")

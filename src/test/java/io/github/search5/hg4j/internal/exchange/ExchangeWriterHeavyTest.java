@@ -34,32 +34,29 @@ import vectors.Hex;
 import vectors.SafeFiles;
 
 /**
- * 큰 파일 하나가 든 저장소에서 bundle 과 stream 을 쓴다(S04 12.3 의 big, E-66, E-68): {@code -Xmx256m} 에서 약 424 MiB(1,157,056 바이트 조각 384개)
+ * 큰 파일 하나가 든 저장소에서 bundle 과 stream 을 쓴다(S04 12.3 의 big, E-66, E-68): {@code -Xmx256m} 에서 384 조각(조각 하나는 1,157,056 바이트라 모두 약 424 MiB)
  * 개정을 힙에 올리지 않고 보내고, 실제 hg 가 받아 같은 changeset 이 된다.
  */
 @Tag("heavy")
 class ExchangeWriterHeavyTest {
+    /** 1,157,056 바이트(약 1.1 MiB)의 조각 하나. 시험의 크기 단위이며 정확히 1 MiB 가 아니다. */
     private static byte[] pattern(int i) {
         return String.format("%08d line of a big revision\n", i).repeat(36158).getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    private static Path bigRepo(Path dir, int mib, int mibSecond) throws Exception {
+    /** {@code pieces} 개의 조각(조각 하나는 1,157,056 바이트)으로 이은 파일 하나를 한 개정으로 커밋한 저장소를 만든다. */
+    private static Path bigRepo(Path dir, int pieces) throws Exception {
         Path repo = dir.resolve("repo");
         TestHg.Out init = TestHg.run(dir, "init", repo.toString(), "--config", "format.use-persistent-nodemap=false");
         assertThat(init.rc()).as(init.out()).isZero();
         Path big = repo.resolve("big");
         try (OutputStream o = new BufferedOutputStream(Files.newOutputStream(big), 1 << 16)) {
-            for (int i = 0; i < mib; i++) {
+            for (int i = 0; i < pieces; i++) {
                 o.write(pattern(i));
             }
         }
         TestHg.Out ci = TestHg.run(repo, "-R", repo.toString(), "ci", "-qAm", "big", "-d", "0 0", big.toString());
         assertThat(ci.rc()).as(ci.out()).isZero();
-        if (mibSecond > 0) {
-            // 둘째 개정: 가운데 한 줄만 바뀐다
-            byte[] b = Files.readAllBytes(repo.resolve("small"));
-            assertThat(b).isNotNull();
-        }
         return repo;
     }
 
@@ -78,11 +75,11 @@ class ExchangeWriterHeavyTest {
     }
 
     @Test
-    void bundleAndStreamOfA384MiBRevisionWithBoundedHeap() throws Exception {
+    void bundleAndStreamOfARevisionOf384PiecesWithBoundedHeap() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
         Path dir = SafeFiles.newTempDir("s04-bigw");
         try {
-            Path repo = bigRepo(dir, 384, 0);
+            Path repo = bigRepo(dir, 384);
             String node = node0(repo);
             RepoLayout layout = RepoLayout.open(repo);
             for (String spec : new String[] {"none-v2", "gzip-v2", "none-v3"}) {
@@ -120,7 +117,7 @@ class ExchangeWriterHeavyTest {
         Assumptions.assumeTrue(TestHg.available());
         Path dir = SafeFiles.newTempDir("s04-medw");
         try {
-            Path repo = bigRepo(dir, 6, 0);
+            Path repo = bigRepo(dir, 6);
             String node = node0(repo);
             RepoLayout layout = RepoLayout.open(repo);
             for (String spec : new String[] {"bzip2-v2", "zstd-v2", "bzip2-v1", "gzip-v1"}) {
@@ -138,7 +135,7 @@ class ExchangeWriterHeavyTest {
         Assumptions.assumeTrue(TestHg.available());
         Path dir = SafeFiles.newTempDir("s04-failw");
         try {
-            Path repo = bigRepo(dir, 3, 0);
+            Path repo = bigRepo(dir, 3);
             String node = node0(repo);
             RepoLayout layout = RepoLayout.open(repo);
             java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();

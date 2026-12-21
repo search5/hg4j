@@ -123,7 +123,17 @@ class DeltaCodecInMemoryApplyTest {
                 assertThat(ranges[k]).isLessThanOrEqualTo(ranges[k + 1]);
                 outside -= ranges[k + 1] - ranges[k];
             }
-            assertThat(outside).isLessThanOrEqualTo(base.length).isGreaterThanOrEqualTo(0);
+            // delta 의 각 조각 [시작, 끝) 이 지우는 바탕 바이트 수를 조각 머리(시작, 끝, 길이 각 4바이트)에서 직접 센다
+            int deleted = 0;
+            java.nio.ByteBuffer hunks = java.nio.ByteBuffer.wrap(delta);
+            while (hunks.hasRemaining()) {
+                int start = hunks.getInt();
+                int end = hunks.getInt();
+                int len = hunks.getInt();
+                deleted += end - start;
+                hunks.position(hunks.position() + len);
+            }
+            assertThat(outside).isGreaterThanOrEqualTo(0).isEqualTo(base.length - deleted);
             // 범위 밖의 글은 바탕에서 차례로 복사한 것이다: 범위를 건너뛴 결과의 이음매를 바탕과 맞춰 본다
             ByteArrayOutputStream kept = new ByteArrayOutputStream();
             int at = 0;

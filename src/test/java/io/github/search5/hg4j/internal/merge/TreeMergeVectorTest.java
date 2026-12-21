@@ -100,7 +100,7 @@ class TreeMergeVectorTest {
             if (!r.present()) {
                 continue;
             }
-            String fl = r.type == Res.Type.ENTRY ? r.flag : r.flag;
+            String fl = r.flag;
             got.put(e.getKey(), fl + "\0" + new String(tm.content(r, e.getKey()), java.nio.charset.StandardCharsets.ISO_8859_1));
         }
         TreeMap<String, String> want = new TreeMap<>();

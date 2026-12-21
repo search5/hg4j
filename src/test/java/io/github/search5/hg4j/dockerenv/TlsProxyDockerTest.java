@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 서로 다른 두 https host(컨테이너 둘, IP 가 다름)와 TLS 를 끝내는 실제 reverse proxy(nginx, 이미지 {@code nginx:alpine}).
+ * 서로 다른 https host(nginx 컨테이너 셋 a, b, old 와 그 뒤의 서버 컨테이너 하나, IP 가 모두 다름)와 TLS 를 끝내는 실제 reverse proxy(nginx, 이미지 {@code nginx:alpine}).
  * redirect 뒤 host 별 {@code [hostsecurity]} 규칙, proxy 뒤의 우리 서버, 낮은 프로토콜만 주는 서버, 시스템 신뢰 저장소의 성공 경로를
  * 실제 hg 와 견준다.
  */

@@ -114,7 +114,7 @@ class S09HttpVectorTest {
                         Object now = switch (e.getKey()) {
                             case "objects" -> objs;
                             case "largefiles" -> flat(repo.resolve(".hg/largefiles"));
-                            case "usercache" -> objects(work.resolve("usercache"), true);
+                            case "usercache" -> objects(work.resolve("usercache"));
                             case "log" -> S09Support.log(work, repo);
                             case "requires" -> S09Support.requires(repo);
                             default -> null;
@@ -181,12 +181,8 @@ class S09HttpVectorTest {
         return repo;
     }
 
+    /** 객체 폴더의 {oid: 내용의 SHA-256}. 다른 모양은 {@code stray:상대경로}. 폴더가 없으면(사용자 캐시처럼) 빈 맵이다. */
     private static Map<String, String> objects(Path top) throws IOException {
-        return objects(top, false);
-    }
-
-    /** 객체 폴더의 {oid: 내용의 SHA-256}. 다른 모양은 {@code stray:상대경로}. 폴더가 없으면(사용자 캐시처럼) 빈 맵이다. {@code cache} 는 사용자 캐시를 읽는 호출임을 나타내며 결과에는 쓰이지 않는다. */
-    private static Map<String, String> objects(Path top, boolean cache) throws IOException {
         Map<String, String> out = new TreeMap<>();
         if (!Files.isDirectory(top)) {
             return out;

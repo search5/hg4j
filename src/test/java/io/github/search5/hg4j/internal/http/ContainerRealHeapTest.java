@@ -197,10 +197,6 @@ class ContainerRealHeapTest {
                             // 제품 코드(HttpWire.service)가 커밋된 응답의 오류를 컨테이너로 내보내는 방식: IOException
                             throw new IOException("response aborted");
                         }
-                        if (path.endsWith("_io")) {
-                            // 제품 코드(HttpWire.service)가 커밋된 응답의 오류를 컨테이너로 내보내는 방식: IOException
-                            throw new IOException("response aborted");
-                        }
                         hogHeap(); // 본문을 쓰는 도중 힙 고갈(다른 요청이 힙을 다 쓴 것과 같음): 컨테이너로 OutOfMemoryError 가 나간다
                         return;
                     }

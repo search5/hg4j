@@ -68,6 +68,11 @@ class ServerFeaturesBehaviorTest {
             assertThat(s.bundle1()).isFalse();
             assertThat(s.bundle1Push()).isTrue();
             assertThat(s.bundle1Pull()).isFalse();
+            // generaldelta 저장소는 bundle1gd 계열이 bundle1 계열을 이어서 덮어쓴다(push 는 gd 쪽 false, pull 은 gd 쪽 true)
+            assertThat(s.acceptsLegacyBundle(true, false)).isTrue();
+            assertThat(s.acceptsLegacyBundle(false, false)).isFalse();
+            assertThat(s.acceptsLegacyBundle(true, true)).isFalse();
+            assertThat(s.acceptsLegacyBundle(false, true)).isTrue();
             assertThat(s.compressionEngines()).containsExactly("zlib", "none");
             assertThat(s.zlibLevel()).isEqualTo(5);
             assertThat(s.zstdLevel()).isEqualTo(9);

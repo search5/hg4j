@@ -217,8 +217,8 @@ class ConfigReadHardeningTest {
     // ---- (4) 자원 한도 (S16 9.2) ----
 
     @Test
-    void include_사슬은_hg_가_받는_깊이_200까지_받고_그_위는_스택을_쓰지_않고_설정_오류로_거절한다() throws IOException {
-        // 한도 200 아래인 150 단계는 받고, 한참 넘는 5000 단계는 거절한다(200 과 201 의 경계는 시험하지 않는다)
+    void include_사슬은_한도보다_훨씬_얕으면_받고_훨씬_깊으면_스택을_쓰지_않고_설정_오류로_거절한다() throws IOException {
+        // 한도 200 아래인 150 단계는 받고, 한참 넘는 5000 단계는 거절한다(정확한 경계는 ConfigLimitBoundaryTest 가 본다)
         int ok = 150;
         for (int i = 1; i <= ok; i++) {
             write("c/f" + i + ".rc", i == ok ? "[leaf]\nk=1\n" : "%include f" + (i + 1) + ".rc\n");
@@ -233,8 +233,8 @@ class ConfigReadHardeningTest {
     }
 
     @Test
-    void 같은_파일을_여러_번_포함해_읽는_양이_불어나는_것은_총_바이트_한도로_막는다() throws IOException {
-        // 파일 i 가 파일 i+1 을 둘씩 포함하면 읽는 횟수가 2^깊이 로 는다(순환이 아님). 파일이 작아 총 바이트보다 읽은 파일 수(10000) 한도가 먼저 걸린다
+    void 같은_파일을_여러_번_포함해_읽는_횟수가_불어나는_것은_읽은_파일_수_한도로_막는다() throws IOException {
+        // 파일 i 가 파일 i+1 을 둘씩 포함하면 읽는 횟수가 2^깊이 로 는다(순환이 아님). 파일이 작아 총 바이트(64 MiB)보다 읽은 파일 수(10000) 한도가 먼저 걸린다. 총 바이트 한도는 ConfigLimitBoundaryTest 가 본다
         int depth = 40;
         for (int i = 1; i <= depth; i++) {
             write("b/f" + i + ".rc", i == depth ? "[leaf]\nk=1\n" : "%include f" + (i + 1) + ".rc\n%include f" + (i + 1) + ".rc\n");

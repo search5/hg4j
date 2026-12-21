@@ -126,4 +126,29 @@ class CloneBundleUrlTemplateShapesHgTest {
             SafeFiles.deleteTree(dir);
         }
     }
+
+    /**
+     * 빈 {@code url-template} 값: 실제 hg 7.2 의 {@code hg admin::clone-bundles-refresh} 는 목록 줄을 다시 읽다가 예외로 끝나(종료 코드 0 아님)
+     * 목록 파일을 남기지 않는다. 이 라이브러리가 어떻게 끝나는지는 출력하고, 예기치 않은 형태의 오류(HgException 이 아닌 것)가 아닌지만 본다.
+     */
+    @Test
+    void anEmptyUrlTemplateIsObservedInRealHg() throws Exception {
+        Assumptions.assumeTrue(TestHg.available());
+        Path dir = SafeFiles.newTempDir("cburl-empty-");
+        try {
+            Path hr = make(dir, "h-empty", "", true);
+            assertThat(TestHg.run(hr, "admin::clone-bundles-refresh").rc()).as("hg 는 빈 값에서 끝내 실패한다").isNotZero();
+            assertThat(manifest(hr)).as("hg 는 목록을 남기지 않는다").isEqualTo("-");
+            Path or = make(dir, "o-empty", "", false);
+            var env = HgEnvironment.builder().cloneBundlePublisher(CloneBundlePublisher.of(b -> { }, b -> { })).build();
+            try (Hg g = Hg.open(or, OpenOptions.defaults().environment(env))) {
+                g.cloneBundles().call();
+                System.err.println("empty ours ok manifest=" + manifest(or));
+            } catch (io.github.search5.hg4j.errors.HgException e) {
+                System.err.println("empty ours rejected " + e.kind());
+            }
+        } finally {
+            SafeFiles.deleteTree(dir);
+        }
+    }
 }

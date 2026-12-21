@@ -137,7 +137,7 @@ class MergeHeavyTest {
     }
 
     /**
-     * M-5a: 보장 크기(128 MiB) 안의 세 글(각 100 MiB)을 양쪽이 바꿔 줄 병합해야 하면 -Xmx256m 에서 힙이 실제로 모자라고, 이때 {@code OutOfMemoryError} 가 응용에 나가지 않고 {@code RESOURCE} 로 거절되며 저장소는 그대로이고 같은 JVM 에서 작은
+     * M-5a: 보장 크기(128 MiB) 안의 세 글(각 100 MiB)을 양쪽이 바꿔 줄 병합해야 하면 -Xmx256m(build.gradle.kts 의 heavyTest) 에서 힙이 실제로 모자라고(줄 병합은 세 글을 바이트 배열로 올리므로 100 MiB 글 셋만 300 MiB 라 256 MiB 힙을 넘는다), 이때 {@code OutOfMemoryError} 가 응용에 나가지 않고 {@code RESOURCE} 로 거절되며 저장소는 그대로이고 같은 JVM 에서 작은
      * 병합이 이어서 된다(V20).
      */
     @Test

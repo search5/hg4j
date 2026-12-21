@@ -129,4 +129,30 @@ class LookupHiddenNameShadowHgTest {
             SafeFiles.deleteTree(work);
         }
     }
+
+    /** secret 을 가리키는 bookmark 는 같은 이름의 branch 를 가린다(hg 7.2 의 {@code serve --stdio} {@code lookup} 관찰). */
+    @Test
+    void aBookmarkPointingAtASecretChangesetShadowsTheBranchOfTheSameName() throws Exception {
+        assumeTrue(TestHg.available());
+        Path work = SafeFiles.newTempDir("bmshadow-");
+        try {
+            Path repo = work.resolve("r");
+            Files.createDirectories(repo);
+            run(repo, "init");
+            commit(repo, "a");
+            run(repo, "branch", "bm1");
+            commit(repo, "b");
+            run(repo, "update", "-r", "0");
+            commit(repo, "s");
+            run(repo, "phase", "-f", "-s", "-r", ".");
+            String secret = node(repo, "2");
+            String visible = node(repo, "1");
+            Files.writeString(repo.resolve(".hg/bookmarks"), secret + " bm1\n");
+            WireServer server = new WireServer(WireReplay.open(repo), new WireOptions());
+            assertThat(lookup(server, "bm1")).isEqualTo("0 unknown revision 'bm1'\n");
+            assertThat(visible).isNotEmpty();
+        } finally {
+            SafeFiles.deleteTree(work);
+        }
+    }
 }

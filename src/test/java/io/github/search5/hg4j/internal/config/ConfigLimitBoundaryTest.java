@@ -79,6 +79,31 @@ class ConfigLimitBoundaryTest {
         assertThat(ConfigFileReader.MAX_INCLUDE_DEPTH).isEqualTo(200);
     }
 
+    /**
+     * {@code ConfigFileReader.read} 는 지금 읽는 파일의 포함 사슬(자기 자신 제외)이 {@code MAX_INCLUDE_DEPTH} 개 이상이면 거절한다.
+     * 저장소 설정 파일이 사슬의 첫 파일이므로, 파일 200개짜리 사슬(포함 199단계)은 받고 201개짜리는 거절한다.
+     */
+    @Test
+    void S03_C_15a_include_사슬은_파일_200개까지_받고_201개째에서_거절한다() throws IOException {
+        assertThat(ConfigFileReader.MAX_INCLUDE_DEPTH).isEqualTo(200);
+        int limit = ConfigFileReader.MAX_INCLUDE_DEPTH;
+        for (int files : new int[] {limit, limit + 1}) {
+            // 파일 1 은 저장소 설정 파일, 파일 i(2 이상)는 chain/f{i}; 마지막 파일에만 값이 있다
+            for (int i = 2; i <= files; i++) {
+                Files.createDirectories(d.resolve("chain"));
+                Files.writeString(d.resolve("chain/f" + i), i == files ? "[leaf]\nk=1\n" : "%include f" + (i + 1) + "\n");
+            }
+            Files.writeString(d.resolve("repo/.hg/hgrc"), "%include " + d.resolve("chain/f2") + "\n");
+            if (files <= limit) {
+                assertThat(load().get("leaf", "k")).as("파일 %d개", files).isEqualTo("1");
+            } else {
+                assertThatThrownBy(this::load).as("파일 %d개", files).isInstanceOf(RepoFormatException.class)
+                        .hasMessageContaining("nested too deeply")
+                        .satisfies(e -> assertThat(((RepoFormatException) e).kind()).isEqualTo(HgErrorKind.CONFIG));
+            }
+        }
+    }
+
     @Test
     void S03_C_15a_설정_파일_하나는_16_MiB_까지_받고_한_바이트_넘으면_거절한다() throws IOException {
         Path rc = d.resolve("repo/.hg/hgrc");

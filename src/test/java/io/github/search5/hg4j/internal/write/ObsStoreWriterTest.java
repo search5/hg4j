@@ -147,7 +147,7 @@ class ObsStoreWriterTest {
     }
 
     @Test
-    void zeroParentsReadBackThroughVersionZeroWithTheSameValues() throws Exception {
+    void parentsAndMetaReadBackThroughVersionZeroWithTheSameValues() throws Exception {
         ObsMarker m = new ObsMarker(node(1), List.of(node(2), node(3)), 1, 1000.5, -32400,
                 List.of(node(7), node(8)), ml(kv("note", "n"), kv("user", "alice")));
         ObsMarker back = viaV0(m);
@@ -193,8 +193,8 @@ class ObsStoreWriterTest {
     }
 
     @Test
-    void anIndexOfAMillionRecordsStaysSmall() throws Exception {
-        // 100k markers are enough to exercise growing the index; the table holds 16 bytes per slot
+    void appendingManyMarkersWritesEachOnce() throws Exception {
+        // 10만 개로 색인이 자라는 경로를 거친다. 같은 마커를 다시 더하면 하나도 쓰지 않는다
         List<ObsMarker> many = new ArrayList<>();
         for (int i = 0; i < 100_000; i++) {
             byte[] p = new byte[20];

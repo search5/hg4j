@@ -43,7 +43,7 @@ import vectors.SafeFiles;
 /**
  * S13 O-1 과 S14 C-17: hidden 개정을 병합 입력과 커밋 부모로 주면 거절 {@code HIDDEN} 이고 글은 S10 B-67 과 같다. 기준은 이름 해석(40자 node)이 내는
  * 글이다(그 글 자체를 hg 와 견주는 시험은 {@code HiddenTextHgTest}). 폐기(prune)된 개정과 대체된(rewritten) 개정 둘, 병합 p1, p2, tree 시험의 두 입력, 커밋
- * 부모를 본다. 실제 hg 가 있어야 저장소를 만든다.
+ * 부모, 태그의 부모와 대상을 본다. 실제 hg 가 있어야 저장소를 만든다.
  */
 @Tag("serial")
 class HiddenTextEntriesTest {
@@ -114,7 +114,12 @@ class HiddenTextEntriesTest {
                             thrown(() -> h.treeMerge().setOurs(bad).setTheirs(ok).call()),
                             thrown(() -> h.treeMerge().setOurs(ok).setTheirs(bad).call()),
                             thrown(() -> h.commit().setParent(new ParentSpec.Node(bad)).setUser(USER).setMessage("c").setDate(WHEN)
-                                    .addChange(new FileChange.Put("z", FileContent.of("z\n".getBytes(StandardCharsets.UTF_8)), null)).call()));
+                                    .addChange(new FileChange.Put("z", FileContent.of("z\n".getBytes(StandardCharsets.UTF_8)), null)).call()),
+                            // 태그의 부모(태그 커밋을 올릴 자리)와 대상도 같은 이름 해석을 거친다
+                            thrown(() -> h.tag().setParent(new ParentSpec.Node(bad)).setNames(List.of("tp")).setUser(USER).setMessage("t")
+                                    .setDate(WHEN).setTarget(ok).call()),
+                            thrown(() -> h.tag().setParent(new ParentSpec.Node(ok)).setNames(List.of("tt")).setUser(USER).setMessage("t")
+                                    .setDate(WHEN).setTarget(bad).call()));
                     for (HgException e : got) {
                         assertThat(e.kind()).isEqualTo(HgErrorKind.HIDDEN);
                         assertThat(e.getMessage()).isEqualTo(want);

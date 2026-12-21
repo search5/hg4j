@@ -134,17 +134,21 @@ class S10PullRulesTest {
             }
             byte[] local = st.revlog().node(a);
             byte[] remote = st.revlog().node(r);
-            Files.writeString(dst.resolve(".hg/bookmarks"), sorted(line(local, "@") + line(local, "b@") + line(local, "n")),
+            // 이름 m 은 m@1 이 이미 다른 개정에 붙어 있어 m@2 로 간다
+            byte[] other = st.revlog().node(0);
+            Files.writeString(dst.resolve(".hg/bookmarks"),
+                    sorted(line(local, "@") + line(local, "b@") + line(local, "n") + line(local, "m") + line(other, "m@1")),
                     StandardCharsets.UTF_8);
-            Files.writeString(src.resolve(".hg/bookmarks"), sorted(line(remote, "@") + line(remote, "b@") + line(remote, "n")),
-                    StandardCharsets.UTF_8);
+            Files.writeString(src.resolve(".hg/bookmarks"),
+                    sorted(line(remote, "@") + line(remote, "b@") + line(remote, "n") + line(remote, "m")), StandardCharsets.UTF_8);
             HgEnvironment env = HgEnvironment.builder()
                     .addressPolicy(AddressPolicy.builder().allowLocalSources(true).build()).build();
             try (Hg hg = Hg.open(dst, OpenOptions.defaults().environment(env))) {
                 hg.pull().setSource(src.toString()).call();
             }
             String got = Files.readString(dst.resolve(".hg/bookmarks"), StandardCharsets.UTF_8);
-            assertThat(got).contains(" @1\n").doesNotContain(" @@1\n").contains(" b@@1\n").contains(" n@1\n");
+            assertThat(got).contains(" @1\n").doesNotContain(" @@1\n").contains(" b@@1\n").contains(" n@1\n")
+                    .contains(" m@2\n").contains(line(other, "m@1"));
         } finally {
             SafeFiles.deleteTree(srcRoot);
             SafeFiles.deleteTree(dstRoot);

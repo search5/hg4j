@@ -49,8 +49,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 대소문자와 유니코드 정규화를 무시하는 파일 시스템에서의 동작(S01 store 없는 배치, S16 P-6, M-4, S02 잠금). 그런 파일 시스템이 아니면
- * 건너뛴다({@code scripts/casefold/run.sh} 로 돌린다).
+ * Behavior on a file system that ignores case and Unicode normalization (S01 layout without store, S16 P-6, M-4, S02 lock). Skipped on
+ * any other file system (run with {@code scripts/casefold/run.sh}).
  */
 class CaseFoldingFileSystemTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -151,7 +151,7 @@ class CaseFoldingFileSystemTest {
 
     @Test
     void store_없는_배치는_파일_시스템만_같다고_보는_폴더_이름의_겹침도_거절한다() throws Exception {
-        // ß(U+00DF) 와 ẞ(U+1E9E) 는 이 파일 시스템에서 한 이름이다
+        // ß (U+00DF) and ẞ (U+1E9E) are one name on this file system
         try (Hg hg = flat("r")) {
             CommitResult first = commit(hg, new ParentSpec.Root(), put("\u00df/f", "small\n"));
             rejectedAsUnsupported(() -> commit(hg, on(first), put("\u1e9e/f", "capital\n")));
@@ -192,7 +192,7 @@ class CaseFoldingFileSystemTest {
 
     @Test
     void 이_파일_시스템에서_dot_hg_가_되는_이름은_커밋하지_않는다() throws Exception {
-        // 서버 파일 시스템에서 ".hg" 와 같은 항목이 되는 철자는 저장 단계에서 거절한다(S16 P-1c)
+        // a spelling that becomes the same entry as ".hg" on the server file system is refused at the storing stage (S16 P-1c)
         try (Hg hg = stored("r")) {
             assertThatThrownBy(() -> commit(hg, new ParentSpec.Root(), put(".h\u00adg/hgrc", "[hooks]\n")))
                     .isInstanceOfSatisfying(HgException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.PATH));
@@ -224,7 +224,7 @@ class CaseFoldingFileSystemTest {
     }
 
     @Test
-    @SuppressWarnings("try") // 잠금은 쥐고 있는 것이 목적이다
+    @SuppressWarnings("try") // the point is to hold the lock
     void 같은_잠금을_다른_철자로_다시_얻으면_재진입이다() throws Exception {
         Path dir = work.resolve("Repo");
         Files.createDirectories(dir);
@@ -235,7 +235,7 @@ class CaseFoldingFileSystemTest {
         assertThat(Files.exists(dir.resolve("lock"), java.nio.file.LinkOption.NOFOLLOW_LINKS)).isFalse();
     }
 
-    /** 557번 10100, 10101: 거절 뒤의 store 없는 저장소는 이 파일 시스템 위의 실제 hg 도 온전하다고 본다. */
+    /** Item 557 / 10100, 10101: after the refusal, a repository without store is also judged intact by the real hg on this file system. */
     @Test
     void 거절_뒤의_store_없는_저장소를_hg_가_검증한다() throws Exception {
         assumeTrue(TestHg.available());
@@ -249,7 +249,7 @@ class CaseFoldingFileSystemTest {
         assertThat(v.rc()).as(v.out()).isZero();
     }
 
-    /** 557번 10101: CJK 호환 한자(U+2F800~)와 그 분해 글자. 파일 시스템이 한 이름으로 보는 쌍은 거절하고 아니면 둘 다 온전하다. */
+    /** Item 557 / 10101: CJK compatibility ideographs (U+2F800 and up) and their decomposed characters. A pair that the file system sees as one name is refused; otherwise both are stored intact. */
     @Test
     void 호환_한자_쌍은_파일_시스템이_같다고_보면_거절한다() throws Exception {
         int same = 0;
@@ -277,7 +277,7 @@ class CaseFoldingFileSystemTest {
         System.out.println("CJK 호환 한자: 같은 이름 " + same + " 다른 이름 " + different);
     }
 
-    /** 557번 10103: 폴더 철자가 다른 파일에 쓸 때의 이력 경로 확인 시간(이력의 파일 2만 개). */
+    /** Item 557 / 10103: time of the history path check when writing to a file whose folder spelling differs (20,000 files in the history). */
     @Test
     @org.junit.jupiter.api.Tag("measure")
     void 폴더_철자가_다른_쓰기의_시간() throws Exception {

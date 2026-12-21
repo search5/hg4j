@@ -31,8 +31,8 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 
 /**
- * 시험 전용: 실제 서블릿 컨테이너(임베디드 Tomcat 11, Jetty 12 의 ee11)에 서블릿 하나를 루트에 올린다(127.0.0.1 임시 포트).
- * {@link MiniContainer}(직접 쓴 가짜)와 달리 컨테이너의 요청 해석, 몸통 처리, 연결 관리가 실제 그대로이다.
+ * Test-only host that deploys one servlet at the root of a real servlet container (embedded Tomcat 11, or Jetty 12 ee11) on a temporary 127.0.0.1 port.
+ * Unlike {@link MiniContainer} (a hand-written fake), request parsing, body handling and connection management are those of the real container.
  */
 abstract class ContainerHost implements AutoCloseable {
     abstract int port();
@@ -40,7 +40,7 @@ abstract class ContainerHost implements AutoCloseable {
     @Override
     public abstract void close() throws IOException;
 
-    /** 요청 머리 한 줄의 합 한도를 바꾸지 않은 기본 설정. */
+    /** Default configuration, which leaves the limit on the total size of request header lines unchanged. */
     static final int DEFAULT_HEADER_LIMIT = 0;
 
     static ContainerHost tomcat(HttpServlet servlet, Path baseDir, int headerLimit) throws Exception {
@@ -52,7 +52,7 @@ abstract class ContainerHost implements AutoCloseable {
         if (headerLimit > 0) {
             Http11NioProtocol protocol = (Http11NioProtocol) connector.getProtocolHandler();
             protocol.setMaxHttpRequestHeaderSize(headerLimit);
-            protocol.setMaxHeaderCount(2000); // 기본 100 개를 넘으면 400: 큰 getbundle 인자는 X-HgArg-N 헤더를 많이 쓴다
+            protocol.setMaxHeaderCount(2000); // more than the default 100 headers gives a 400, and large getbundle arguments use many X-HgArg-N headers
         }
         tomcat.getService().addConnector(connector);
         tomcat.setConnector(connector);

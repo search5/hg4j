@@ -25,9 +25,9 @@ import java.util.ArrayList;
 import java.util.List;
 import vectors.Hex;
 
-/** 정답의 "표준 글"(명세 12.2)을 만드는 시험 도구. 제품의 읽기 층({@link BundleReader})을 쓴다. */
+/** Test helper that produces the "canonical text" of the reference answers (spec 12.2). It uses the product reading layer ({@link BundleReader}). */
 final class BundleDumper {
-    /** 적용 모드에서 delta 의 바탕 글을 구하는 곳. */
+    /** Where the base text of a delta is obtained in apply mode. */
     interface Resolver {
         byte[] base(Segment.Kind kind, byte[] name, byte[] node) throws IOException;
     }
@@ -43,7 +43,7 @@ final class BundleDumper {
         return new BundleDumper(null).run(in);
     }
 
-    /** 적용 모드: seg 와 rev(글 길이, sha1, node 검사)만 낸다. */
+    /** Apply mode: emits only the seg and rev lines (text length, sha1, node check). */
     static List<String> apply(InputStream in, Resolver resolver) throws IOException {
         return new BundleDumper(resolver).run(in);
     }
@@ -153,7 +153,7 @@ final class BundleDumper {
         }
         byte[] rest = new byte[1 << 16];
         while (tee.read(rest, 0, rest.length) >= 0) {
-            // 끝까지 읽는다
+            // read to the end
         }
         List<String> head = new ArrayList<>();
         head.add((part.interrupted() ? "interrupt " : "part ") + hex(part.typeBytes()) + " " + part.id() + " "

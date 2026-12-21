@@ -27,7 +27,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** S12 V 절의 구현 시험 항목(정답 없음): 깨진 키, 폐기와 만료가 함께인 키, 여러 스레드. */
+/**
+ * Implementation tests for the S12 V section that have no recorded expected output: broken keys, a key that is both
+ * revoked and expired, and use from several threads.
+ */
 class SigVerifierRulesTest {
     private static Map<?, ?> verifyCase(String id) throws Exception {
         for (Object o : (List<?>) ((Map<?, ?>) Vectors.json("S12", "verify.json.xz")).get("cases")) {
@@ -74,7 +77,7 @@ class SigVerifierRulesTest {
         assertThat(r.get(0).keyId()).isEqualTo("1FA742C9ED96B2CA");
     }
 
-    // S12 M-6: 같은 공개키 목록을 여러 스레드가 함께 쓴다
+    // S12 M-6: one public-key list is shared by several threads.
     @Test
     void keysCanBeSharedAcrossThreads() throws Exception {
         Map<?, ?> c = verifyCase("keyring-many");
@@ -105,7 +108,7 @@ class SigVerifierRulesTest {
 
     @Test
     void hugeFalseLengthsDoNotAllocate() {
-        // 새 형식 packet 머리에 4GiB 길이를 주장하는 쓰레기: 서명 0개, 예외 없음
+        // Garbage whose new-format packet header claims a 4 GiB length yields zero signatures and no exception.
         byte[] garbage = {(byte) 0xC2, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, 4, 0, 0};
         PublicKeys keys = PublicKeys.load(List.of(), w -> { });
         assertThat(SigVerifier.verify(keys, garbage, new byte[41], Instant.EPOCH)).isEmpty();
@@ -113,7 +116,8 @@ class SigVerifierRulesTest {
 
     @Test
     void compressedPacketBombIsNeverInflated() {
-        // 풀면 수십 MiB 가 되는 압축 packet(tag 8)이 든 줄: 풀지 않으므로 서명 0개이고 힙을 쓰지 않는다(V-9a)
+        // A line holding a compressed packet (tag 8) that would inflate to tens of MiB yields zero signatures, because
+        // it is never inflated, and uses no heap (V-9a).
         java.io.ByteArrayOutputStream z = new java.io.ByteArrayOutputStream();
         java.util.zip.Deflater d = new java.util.zip.Deflater(9, true);
         byte[] zeros = new byte[1 << 20];
@@ -134,7 +138,7 @@ class SigVerifierRulesTest {
         byte[] body = z.toByteArray();
         assertThat(body.length).isLessThan(48 * 1024);
         byte[] packet = new byte[body.length + 1 + 3];
-        packet[0] = (byte) 0xC8; // 새 형식, tag 8
+        packet[0] = (byte) 0xC8; // new format, tag 8
         int len = body.length + 1;
         packet[1] = (byte) (((len - 192) >> 8) + 192);
         packet[2] = (byte) ((len - 192) & 0xff);

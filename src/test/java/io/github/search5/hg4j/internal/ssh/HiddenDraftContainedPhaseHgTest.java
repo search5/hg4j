@@ -34,8 +34,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S07 R-20 과 D-1: 게시 서버에서 changegroup 에 담긴 이미 있던 숨긴(hidden) draft 는 public 이
- * 되지 않는다(hg 는 public 으로 만들어 보이게 한다). 보이는 새 changeset 의 조상이어서 public 이 되는 것은 R-21 대로 hg 와 같다.
+ * S07 R-20 and D-1: on a publishing server, an already existing hidden draft contained in a changegroup does not become
+ * public (hg makes it public and thereby visible). A draft that becomes public because it is an ancestor of a new
+ * visible changeset behaves as in hg, per R-21.
  */
 class HiddenDraftContainedPhaseHgTest {
     private static byte[] i32(int v) {

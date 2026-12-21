@@ -36,9 +36,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S15 와 S10 의 겹침(의 internal-phase-2 phaseroots 형식): {@code internal-phase-2} 저장소에서 이 라이브러리의 커밋이 쓰는
- * {@code store/phaseroots} 가 실제 hg 가 같은 커밋을 했을 때와 바이트까지 같고, 실제 hg 가 phase 와 verify 로 읽는다.
- * 실제 hg 가 같은 날짜, 사용자, 글로 커밋하면 node 도 같으므로 두 저장소를 그대로 견줄 수 있다.
+ * Overlap of S15 and S10 for the {@code internal-phase-2} {@code phaseroots} format: in an {@code internal-phase-2} repository, the
+ * {@code store/phaseroots} written by this library's commits must be byte-identical to what the real hg writes for the same commits,
+ * and the real hg must read the result with {@code phase} and {@code verify}. Because hg commits with the same date, user and message
+ * produce the same nodes, the two repositories can be compared directly. Skipped without {@code /usr/bin/hg}.
  */
 class CommitInternalPhaseHgTest {
     private static final HgUser USER = new HgUser("t");
@@ -53,14 +54,14 @@ class CommitInternalPhaseHgTest {
         return out.strip();
     }
 
-    /** 단계: {부모 번호, 파일, phase 이름("draft" 또는 "secret")}. 번호 0 은 첫 커밋(draft). */
+    /** Steps as {parent number, file, phase name ({@code "draft"} or {@code "secret"})}. Number 0 is the initial draft commit. */
     private static final String[][] STEPS = {
-        {"0", "f1", "secret"}, // 1: draft 의 secret 자식
-        {"1", "f2", "draft"}, // 2: secret 의 draft 자식: secret 이 이어짐
-        {"0", "f3", "draft"}, // 3: 다른 head, draft
-        {"3", "f4", "secret"}, // 4: draft 의 secret 자식
-        {"3", "f5", "draft"}, // 5: draft 의 draft 자식(뿌리는 3 그대로)
-        {"0", "f6", "secret"}, // 6: 또 하나의 secret 뿌리
+        {"0", "f1", "secret"}, // 1: a secret child of a draft
+        {"1", "f2", "draft"}, // 2: a draft child of a secret: the secret phase carries over
+        {"0", "f3", "draft"}, // 3: another head, draft
+        {"3", "f4", "secret"}, // 4: a secret child of a draft
+        {"3", "f5", "draft"}, // 5: a draft child of a draft (the phase root stays at 3)
+        {"0", "f6", "secret"}, // 6: another secret root
     };
 
     private static Path base(Path dir) throws Exception {

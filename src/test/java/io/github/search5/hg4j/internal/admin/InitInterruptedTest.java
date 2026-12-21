@@ -31,8 +31,9 @@ import java.util.Map;
 import vectors.SafeFiles;
 
 /**
- * S15 I-14: init 이 파일을 놓는 어느 지점에서 죽어도 남은 {@code .hg} 는 열리지 않고(실제 hg 7.2 도 {@code 00changelog.i} 가 있는 반쯤 된 것은
- * {@code unknown version (65535)} 로 거절), {@code requires} 는 내용이 다 쓰인 채로만 나타난다.
+ * S15 I-14: if {@code init} dies at any point where it places a file, the leftover {@code .hg} cannot be opened (the real hg 7.2 also
+ * refuses a half-built repository that has {@code 00changelog.i}, with {@code unknown version (65535)}), and {@code requires} only
+ * ever appears fully written.
  */
 class InitInterruptedTest {
     private static final class Killed extends Error {

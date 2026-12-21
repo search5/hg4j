@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
-/** S16 M-3, M-6e: 정규식 문법의 범위, 오류 목록, 바이트 단위 대조(명세 문장에서 만든 구현 시험). */
+/** S16 M-3, M-6e: the supported regex syntax, the error list and byte-level matching (implementation tests derived from the spec text). */
 class PyRegexTest {
     private static String b(String s) {
         return new String(s.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
@@ -106,7 +106,7 @@ class PyRegexTest {
     @Test
     void 패턴_글은_UTF8_바이트로_대조한다() {
         assertThat(find("café", "café")).isTrue();
-        assertThat(findLatin(b("café"), "café")).isFalse(); // 파일이 Latin-1 바이트 e9 이면 맞지 않는다
+        assertThat(findLatin(b("café"), "café")).isFalse(); // does not match if the file holds the Latin-1 byte e9
         assertThat(findLatin("caf\\xe9", "café")).isTrue();
         assertThat(findLatin("caf\\xc3\\xa9", "cafÃ©")).isTrue();
     }

@@ -33,10 +33,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3-14(S04 10.4 마지막 항목, E-53~E-56; 위험 상): 받은 stream 의 항목 모양을 실제 hg 7.2 가 어떻게 읽는지 견준다.
- * 조작한 STREAM2 payload 를 bundle2 파일에 담아 빈 저장소에 {@code hg unbundle} 하면 hg 가 stream 을 적용한다(관찰). 같은 payload 를
- * 우리 받는 쪽({@code StreamStage.receiveV2})에 주어 받아들이는지 거절하는지를 비교한다. 우리가 hg 보다 엄격한 곳은 {@link #STRICTER}
- * 에 이유와 함께 적는다(원본보다 엄격 허용).
+ * Read-rule candidate R3-14 (the last item of S04 10.4, E-53 to E-56; high risk): compares how real hg 7.2 reads the entry shapes of a received stream.
+ * A crafted STREAM2 payload is put in a bundle2 file and applied with {@code hg unbundle} to an empty repository (observed). The same payload
+ * is given to our receiving side ({@code StreamStage.receiveV2}) and we compare whether it is accepted or rejected. Where we are stricter than hg
+ * the reason is recorded in {@link #STRICTER} (stricter than the original is allowed).
  */
 class StreamEntryShapesHgTest {
     private static final String REQ = "generaldelta%2Crevlog-compression-zstd%2Crevlogv1%2Csparserevlog";
@@ -113,7 +113,7 @@ class StreamEntryShapesHgTest {
         return m;
     }
 
-    /** 우리가 hg 보다 엄격하거나 hg 가 예외로 죽는 모양과 이유(안전한 거절). */
+    /** Shapes where we are stricter than hg, or where hg dies with an exception, with the reason (a safe rejection). */
     private static final Map<String, String> STRICTER = Map.ofEntries(
             Map.entry("name-empty", "표준판은 받고 Rust 판은 거절(두 판이 갈림): 이름 없는 항목은 저장소 파일이 될 수 없어 거절"),
             Map.entry("duplicate-name", "hg 는 같은 이름을 덮어쓰며 받음: 한 이름이 두 번이면 앞 내용이 사라져 거절"),

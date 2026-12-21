@@ -45,9 +45,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 A-78(원본보다 엄격): fork 는 원본의 저장소 잠금을 얻고 남은 트랜잭션(journal)과 되돌리다 만 표지를 거절한다. 이 시험은
- * 잠금이 다른 스레드에 잡힌 경우와 낡은 잠금으로 되돌리다 만 저장소를 알아챈 경우를 본다(남은 journal 은 {@code S08RulesTest}, 모든
- * 쓰기 작업의 거절은 {@code WriteGuardMatrixTest}).
+ * S02 A-78 (stricter than the original): a fork takes the source's repository lock and rejects a leftover transaction (journal) and a half-finished rollback marker.
+ * This test covers the lock held by another thread and detecting a half-rolled-back repository through a stale lock (a leftover journal is covered by
+ * {@code S08RulesTest}, rejection of every write operation by {@code WriteGuardMatrixTest}).
  */
 class ForkOriginGuardTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -90,12 +90,12 @@ class ForkOriginGuardTest {
         }
     }
 
-    // S08 R-103: fork 는 원본의 저장소 잠금을 쥔다(하드 링크는 S08GapRulesTest, 원본 쪽 분리는 TransactionTest)
+    // S08 R-103: a fork holds the source's repository lock (hard links: S08GapRulesTest, detaching from the source: TransactionTest)
     @Test
     void forkWaitsForTheSourceStoreLockAndFailsWithLockedWhenItIsHeldElsewhere() throws Exception {
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
-            // 다른 스레드가 두 잠금을 쥐고 있다(트랜잭션이 열려 있는 동안)
+            // another thread holds both locks (while a transaction is open)
             java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
             java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
             Future<?> holder = ex.submit(() -> {
@@ -123,7 +123,7 @@ class ForkOriginGuardTest {
         Path store = repo.resolve(".hg/store");
         long cl = Files.size(store.resolve("00changelog.i"));
         long mf = Files.size(store.resolve("00manifest.i"));
-        // 되돌리다 만 모양: changelog 는 적힌 길이와 같고 manifest 는 적힌 길이보다 길다(A-91)
+        // shape of a half-finished rollback: changelog equals its recorded length while manifest is longer than recorded (A-91)
         Files.writeString(store.resolve("undo"), "00changelog.i\u0000" + cl + "\n00manifest.i\u0000" + (mf - 1) + "\n",
                 StandardCharsets.ISO_8859_1);
         Files.createSymbolicLink(store.resolve("lock"), Path.of(StateRepos.staleOwner()));

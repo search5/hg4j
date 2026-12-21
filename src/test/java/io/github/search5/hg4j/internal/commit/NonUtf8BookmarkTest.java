@@ -37,8 +37,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * bookmark 이름은 읽을 때 UTF-8 로 맞춰지므로(S16 E-9) latin-1 이름은 UTF-8 바이트로 남고, 대체 문자(U+FFFD) 이름의
- * 커밋과 병합은 그것을 갈라진 짝으로 보지 않는다.
+ * Bookmark names are normalized to UTF-8 when read (S16 E-9), so a latin-1 name is kept as its UTF-8 bytes. A commit or merge that
+ * uses a bookmark named with the replacement character (U+FFFD) must not treat that stored name as its diverged counterpart and
+ * remove it.
  */
 class NonUtf8BookmarkTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -55,7 +56,7 @@ class NonUtf8BookmarkTest {
                 .addChange(new FileChange.Put(file, FileContent.of(file.getBytes(StandardCharsets.UTF_8)), null)).call().node();
     }
 
-    /** latin-1 바이트 {@code e9} 로 시작하는 갈라진 이름 한 줄. */
+    /** A {@code .hg/bookmarks} line for a diverged bookmark whose name starts with the latin-1 byte {@code e9}. */
     private static byte[] latinLine(NodeId node) {
         return (node.toHex() + " é@other\n").getBytes(StandardCharsets.ISO_8859_1);
     }

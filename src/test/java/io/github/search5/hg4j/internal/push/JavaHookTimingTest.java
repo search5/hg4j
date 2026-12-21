@@ -36,7 +36,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
-/** S03 10.3 의 호출 시점 가운데 정답 장면이 없는 것(J-9, J-10, J-13): 사후 Java 훅은 반영된 변경에만, 요청을 처리하는 스레드에서 부른다. */
+/** The S03 10.3 call timings that have no golden scene (J-9, J-10, J-13): post-hook Java hooks are called only for applied changes, and on the thread that handles the request. */
 class JavaHookTimingTest {
     @Test
     void postHooksAreNotCalledForACancelledRequestButShellPushkeyHooksStillRun() throws Exception {
@@ -91,8 +91,8 @@ class JavaHookTimingTest {
     }
 
     /**
-     * J-14: 클라이언트가 {@code pretxnclose} 훅이 도는 동안 끊어도 닫힌 변경의 뒤처리는 한다: 사후 셸 훅과 사후 Java 훅을 모두 부르고
-     * 변경은 반영된다.
+     * J-14: even if the client disconnects while the {@code pretxnclose} hook is running, the follow-up for the closed change still happens: both the post shell hook and the post Java hook are called
+     * and the change is applied.
      */
     @Test
     void postHooksStillRunWhenTheClientHangsUpWhileTheTransactionIsClosing() throws Exception {
@@ -117,7 +117,7 @@ class JavaHookTimingTest {
                         + "Content-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
                 out.write(body);
                 out.flush();
-                // 서버가 트랜잭션을 닫는 중(pretxnclose 훅이 도는 중)임을 확인한 뒤 응답을 읽지 않고 끊는다
+                // confirms the server is closing the transaction (the pretxnclose hook is running), then disconnects without reading the response
                 Path closing = fx.repo.resolve(".hg/closing");
                 for (int i = 0; i < 300 && !Files.exists(closing); i++) {
                     Thread.sleep(100);

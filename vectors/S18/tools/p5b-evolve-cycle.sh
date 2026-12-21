@@ -1,4 +1,4 @@
-# 순환과 합치기에서 전이적 조회(hg-evolve 12.0.0).
+# Transitive queries over cycles and folds (hg-evolve 12.0.0).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; fresh
 export HGRCPATH=$D/hgrc.evo
 echo "# 순환(28<->29), 합치기(30,31->32), 분할(8->9,10) 에서 전이적 조회 (hg-evolve 12.0.0; --hidden)" >> $OUT

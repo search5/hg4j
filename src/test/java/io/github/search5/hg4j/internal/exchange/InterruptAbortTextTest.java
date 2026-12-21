@@ -33,8 +33,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S04 E-84: 보내다 실패해 끼어드는 {@code error:abort} 의 message 는 {@code unexpected error: <원인>} 으로 시작한다. 원인에 서버
- * 안쪽 글(경로, 예외 글)을 싣지 않는다(S05 W-3). S04 E-86: 255바이트를 넘는 값은 UTF-8 글자 가운데에서 끊지 않는다.
+ * S04 E-84: when a send failure interrupts the stream with an {@code error:abort} part, its message starts with {@code unexpected error: <cause>}. The cause
+ * does not carry server internals such as paths or exception texts (S05 W-3). S04 E-86: values longer than 255 bytes are cut at a UTF-8 character boundary, never inside a character.
  */
 class InterruptAbortTextTest {
     private static final String SECRET = "/srv/secret/path";
@@ -50,7 +50,7 @@ class InterruptAbortTextTest {
         SafeFiles.deleteTree(repos);
     }
 
-    /** 처음 몇 번의 쓰기를 통과시킨 뒤 한 번만 실패한다. */
+    /** Lets the first {@code okWrites} writes through, then fails exactly once. */
     private static final class FailOnce extends OutputStream {
         private final ByteArrayOutputStream sink = new ByteArrayOutputStream();
         private final int okWrites;
@@ -97,7 +97,7 @@ class InterruptAbortTextTest {
     @Test
     void streamCloneInterruptTextStartsWithUnexpectedErrorAndLeaksNothing() throws Exception {
         RepoLayout layout = RepoLayout.open(repos.resolve("plain"));
-        // 앞 몇 번의 쓰기는 통과하고 그 뒤 한 번 실패한다
+        // the first few writes succeed and the next one fails; vary the failure point across the stream
         for (int ok = 3; ok < 40; ok++) {
             FailOnce out = new FailOnce(ok);
             try {
@@ -116,7 +116,7 @@ class InterruptAbortTextTest {
 
     @Test
     void overlongValuesAreCutOnAUtf8CharacterBoundary() throws IOException {
-        // 254 바이트 뒤에 두 바이트 글자: 255바이트에서 자르면 글자 가운데다
+        // a two-byte character after 254 bytes: cutting at 255 bytes would split it
         String v = "a".repeat(254) + "é" + "tail";
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         try (Bundle2Writer w = Bundle2Writer.create(bo, Compression.NONE)) {
@@ -127,11 +127,11 @@ class InterruptAbortTextTest {
         Part p = BundleReader.open(new java.io.ByteArrayInputStream(bo.toByteArray()), ExchangeLimits.defaults()).raw().nextPart();
         assertThat(new String(p.param("message"), StandardCharsets.UTF_8)).isEqualTo("a".repeat(254));
         byte[] hint = p.param("hint");
-        assertThat(hint).hasSize(255); // 3바이트 글자 85개
+        assertThat(hint).hasSize(255); // 85 three-byte characters
         assertThat(new String(hint, StandardCharsets.UTF_8)).isEqualTo("한".repeat(85));
     }
 
-    /** UTF-8 로 부호화할 수 없는 짝 없는 서로게이트는 {@code ?} 로 싣고 거절하지 않는다(S04 E-86). */
+    /** An unpaired surrogate cannot be encoded as UTF-8; it is written as {@code ?} instead of being rejected (S04 E-86). */
     @Test
     void anUnpairedSurrogateBecomesAQuestionMark() {
         assertThat(new String(PartParam.mandatory("message", "a\ud800b\udc00").value(), StandardCharsets.UTF_8)).isEqualTo("a?b?");

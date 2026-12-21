@@ -45,8 +45,8 @@ import vectors.Hex;
 import vectors.SafeFiles;
 
 /**
- * 응답 중 실패(S04 E-17, E-17a, E-90, E-91): 파트의 payload 를 만드는 중의 실패는 그 파트 안의 끼어들기이고, 파트
- * 사이의 실패는 보통 파트다. 어느 쪽이든 실제 hg 가 {@code unexpected error: response failed} 로 중단하고 아무것도 남기지 않는다.
+ * Failure during a response (S04 E-17, E-17a, E-90, E-91): a failure while producing a part's payload is an interruption inside that part, and a failure between
+ * parts is reported as an ordinary part. Either way a real hg aborts with {@code unexpected error: response failed} and keeps nothing.
  */
 class GetbundleInterruptHgTest {
     private static final String FAILED = "unexpected error: response failed";
@@ -56,7 +56,7 @@ class GetbundleInterruptHgTest {
         return S06Scenes.hg(S06Scenes.HG, cwd, cwd, Arrays.asList(args), 120);
     }
 
-    /** 파일 셋(각 100 KB 의 압축되지 않는 글)을 담고 마지막 filelog 를 지운 저장소. changegroup 을 만들다 실패한다. */
+    /** Repository holding several files (100 KB of incompressible text each) whose last filelog has been deleted, so building the changegroup fails. */
     private static Path damagedRepo(Path work) throws Exception {
         Path repo = work.resolve("srv");
         assertThat(hg(work, "init", repo.toString()).code()).isZero();
@@ -116,7 +116,7 @@ class GetbundleInterruptHgTest {
             byte[] b = out.toByteArray();
             assertThat(b.length).as("32 KiB 조각이 이미 나갔다").isGreaterThan(100_000);
             int at = indexOf(b, "error:abort".getBytes(StandardCharsets.ISO_8859_1), 0);
-            // 끼어들기 표시, 머리 길이 4, 이름 길이 1 바로 뒤가 파트 이름이다
+            // the part name follows right after the interrupt marker, the 4-byte header length and the 1-byte name length
             assertThat(Arrays.copyOfRange(b, at - 9, at - 5)).isEqualTo(INTERRUPT);
             assertThat(Arrays.copyOfRange(b, b.length - 8, b.length)).isEqualTo(new byte[8]);
             assertHgAbortsAndKeepsNothing(work, b, "inside");
@@ -156,7 +156,7 @@ class GetbundleInterruptHgTest {
                     MiniContainer c = new MiniContainer((req, res) -> HgHttpServer.builder(h, policy).build().service(req, res))) {
                 S06Scenes.Run r = hg(work, "clone", "--pull", "-U", "http://127.0.0.1:" + c.port() + "/", work.resolve("h").toString());
                 assertThat(r.code()).as(r.out() + r.err()).isNotZero();
-                // E-90(3), E-17a: HTTP 는 성공처럼 끝맺지 않으면 된다(응답이 끊겨 끼어들기 글이 닿지 않을 수 있다)
+                // E-90(3), E-17a: over HTTP it is enough not to end like a success (the response may be cut so the interruption text never arrives)
                 assertThat(r.out() + r.err()).containsAnyOf(FAILED, "incomplete response").doesNotContain("Traceback");
                 assertThat(work.resolve("h")).doesNotExist();
             }
@@ -172,7 +172,7 @@ class GetbundleInterruptHgTest {
         }
     }
 
-    /** STREAM2 도 같다: 사진을 찍은 뒤 파일이 짧아지면(여기서는 일부러 자름) 파트 안에 끼어든다. */
+    /** The same holds for STREAM2: if a file becomes shorter after the snapshot was taken (truncated on purpose here), the failure interrupts inside the part. */
     @Test
     void failureInsideTheStreamPartInterruptsThatPart() throws Exception {
         assumeThat(Files.isExecutable(Path.of(S06Scenes.HG))).isTrue();

@@ -42,8 +42,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import vectors.SafeFiles;
 
 /**
- * 한 트랜잭션이 한 filelog 에 개정 여럿을 받을 때 뒤의 것이 크면(32 MiB 초과는 흘려 쓰는 길, 8 MiB 초과는
- * 파일을 거치는 길) 결과를 실제 hg verify 와 라이브러리 읽기가 같게 읽고, 중단, 죽은 뒤의 recover, rollback 이 원래 바이트를 되돌린다.
+ * Receives several revisions of one filelog in a single transaction where a later revision is large (over 32 MiB goes through the streaming path, over 8 MiB
+ * through the spool-to-file path). Real {@code hg verify} and the library's reads must read the result the same way, and abort, recover after a crash and rollback must restore the original bytes.
  */
 @Tag("heavy")
 class LargeAfterSmallReceiveHeavyTest {
@@ -69,7 +69,7 @@ class LargeAfterSmallReceiveHeavyTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** {@code random} 이면 압축되지 않는 바이트, 아니면 잘 줄어드는 줄. 같은 크기의 뒤 개정은 가운데 몇 바이트만 다르다. */
+    /** With {@code random} the bytes are incompressible, otherwise lines that compress well. A later revision of the same size differs only in a few bytes in the middle. */
     private static byte[] content(String kind, int size, int version) {
         byte[] b = new byte[size];
         if (kind.equals("random")) {
@@ -97,7 +97,7 @@ class LargeAfterSmallReceiveHeavyTest {
         assertThat(o.rc()).as(String.join(" ", args) + "\n" + o.out()).isZero();
     }
 
-    /** 크기 목록대로 파일 {@code f} 를 차례로 커밋한 원본의 전체 bundle 과, 앞 {@code base} 개만의 bundle. */
+    /** The full bundle of the original that commits file {@code f} in turn with the given sizes, plus a bundle of only the first {@code base} of them. */
     private Path[] source(String kind, List<Integer> sizes, int base) throws Exception {
         Path src = hgInit("src");
         for (int i = 0; i < sizes.size(); i++) {
@@ -137,7 +137,7 @@ class LargeAfterSmallReceiveHeavyTest {
         assertThat(v.out()).doesNotContain("warning");
     }
 
-    /** 라이브러리 읽기: 모든 개정의 저장 글이 node 와 맞는다. */
+    /** Library read: the stored text of every revision matches its node. */
     private static void readAll(Path repo, int revisions) throws IOException {
         Path index = repo.resolve(".hg/store/data/f.i");
         Revlog r = Revlog.open(index, repo.resolve(".hg/store/data/f.d"));
@@ -159,16 +159,16 @@ class LargeAfterSmallReceiveHeavyTest {
 
     @ParameterizedTest(name = "{0} {1} base={2}")
     @CsvSource({
-        // 새 revlog: 작은 것 뒤에 32 MiB 초과(6507)
+        // new revlog: a small revision followed by one over 32 MiB
         "random, 1K 33M, 0",
         "text,   1K 33M, 0",
         "random, 1K 33M 33M, 0",
-        // 중간 크기(inline 한도 초과) 둘째, 그 뒤 파일 길의 큰 개정들(분리 전환 뒤의 바탕 읽기)
+        // second revision of medium size (over the inline limit), then large revisions on the file path (reading the base after the switch to split storage)
         "random, 1K 200K 9M 9M, 0",
         "text,   1K 33M 33M, 0",
         "random, 33M 1K 33M, 0",
         "random, 1K 200K, 0",
-        // 이미 있는 inline revlog 에 받기
+        // receive into an existing inline revlog
         "random, 1K 2K 33M 33M, 1",
     })
     void unbundleThenVerifyRollbackAbortAndRecover(String kind, String spec, int base) throws Exception {
@@ -182,7 +182,7 @@ class LargeAfterSmallReceiveHeavyTest {
         }
         Map<String, String> before = state(dst);
 
-        // 닫기 직전에 죽은 모습을 남기고 거절한다
+        // leave the state of a crash just before close, then reject
         Files.writeString(dst.resolve(".hg/hgrc"),
                 "[hooks]\npretxnchangegroup = cp -a \"$PWD\" \"$PWD.crash\"; exit 1\n");
         try (Hg h = Hg.open(dst, options())) {

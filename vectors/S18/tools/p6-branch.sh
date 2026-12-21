@@ -1,4 +1,4 @@
-# 숨김 head 가 만드는 branch 와 태그(저장소 r3: r + 개정 33 은 branch hb 의 head 를 가지치기, 개정 34 는 숨김 head 에서 태그 ht 를 만들고 가지치기).
+# Branches and tags created by hidden heads (repository r3: r plus revision 33 which prunes a head of branch hb, and revision 34 which creates tag ht on a hidden head and prunes it).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; rm -rf $B/r3; cp -r $B/r.pristine $B/r3; cd $B/r3
 H update -q 1; H branch -q hb >/dev/null; echo hb > hb; H add hb; H commit -q -d "1033 0" -m hb33
 N33=$(H log -r 33 -T '{node}'); H debugobsolete -d "2060 0" -u "m <m@x>" $N33 >/dev/null

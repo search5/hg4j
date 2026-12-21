@@ -33,7 +33,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S03 2절 정답 config.jsonl.xz 588건(C-1~C-15, C-21~C-23, share 설정 C-4a). */
+/** The 588 reference cases of S03 section 2, config.jsonl.xz (C-1 to C-15, C-21 to C-23, and the share setting C-4a). */
 class ConfigVectorTest {
     private static boolean rootOwned(Path p) {
         try {

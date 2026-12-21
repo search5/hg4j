@@ -31,7 +31,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S05 W-38: {@code batch} 의 빈 항목을 SSH 전송 층을 거쳐 hg {@code serve --stdio} 와 견준다. */
+/** S05 W-38: compares empty items in a {@code batch} request, sent through the SSH transport layer, with the answer of hg {@code serve --stdio}. */
 class SshBatchEmptyItemHgTest {
 
     private static String serve(Path dir, byte[] in) throws Exception {

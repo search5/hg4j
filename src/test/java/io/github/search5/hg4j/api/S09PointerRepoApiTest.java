@@ -43,7 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 L-8a, L-11~L-13, L-59: 포인터 개정 하나짜리 저장소로 확인하는 읽기(없는 객체, 틀린 객체, 긴 포인터 글). */
+/** S09 L-8a, L-11 to L-13, L-59: reads checked against a repository with a single pointer revision (a missing object, a wrong object, a long pointer text). */
 class S09PointerRepoApiTest {
     private Path tmp;
 
@@ -101,12 +101,12 @@ class S09PointerRepoApiTest {
                     assertThat(o.changeset().toString()).isEqualTo(tipOf(hg));
                 });
             });
-            // 크기는 객체 없이 포인터로 답한다(L-13)
+            // the size is answered from the pointer without the object (L-13)
             assertThat(hg.cat().setRevision(new RevisionSelector.Rev(0)).setPath("a").size()).isEqualTo(12);
         }
     }
 
-    /** cat 밖의 조회(archive, diff)도 객체를 읽으려던 changeset 을 알린다(S09 L-59). */
+    /** Queries other than cat (archive, diff) also report the changeset whose object was meant to be read (S09 L-59). */
     @Test
     void archiveAndDiffNameTheChangesetOfAMissingObject() throws Exception {
         String oid = sha256("never stored".getBytes(StandardCharsets.UTF_8));
@@ -130,7 +130,7 @@ class S09PointerRepoApiTest {
     void objectWithTheWrongLengthOrContentFailsAtTheEnd() throws Exception {
         byte[] data = "0123456789".getBytes(StandardCharsets.UTF_8);
         String oid = sha256(data);
-        // 포인터의 크기가 객체와 다르다
+        // the size in the pointer differs from the object
         Path repo = LfsFixture.pointerRepo(tmp, "r", LfsPointer.of(oid, 11, new TreeMap<>()));
         LfsObjectDir.of(RepoLayout.open(repo)).put(oid, new ByteArrayInputStream(data), -1, -1);
         try (Hg hg = Hg.open(repo)) {
@@ -138,7 +138,7 @@ class S09PointerRepoApiTest {
             assertThatThrownBy(() -> hg.cat().setRevision(new RevisionSelector.Rev(0)).setPath("a").copyTo(out))
                     .isInstanceOf(HgRepositoryException.class);
         }
-        // 같은 길이의 다른 내용
+        // different content of the same length
         Path repo2 = LfsFixture.pointerRepo(tmp, "r2", LfsPointer.of(oid, 10, new TreeMap<>()));
         LfsObjectDir dir2 = LfsObjectDir.of(RepoLayout.open(repo2));
         Files.createDirectories(dir2.path(oid).getParent());

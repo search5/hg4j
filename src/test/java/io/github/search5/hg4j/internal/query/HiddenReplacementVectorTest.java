@@ -31,7 +31,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S10 B-67f, B-67g, B-67i, B-67j 의 정답({@code vectors/S10/hidden.json}, {@code hidden-extra.json}). */
+/** Reference vectors S10 B-67f, B-67g, B-67i and B-67j ({@code vectors/S10/hidden.json}, {@code hidden-extra.json}); the hidden-revision messages must match hg's. */
 @Tag("slow")
 class HiddenReplacementVectorTest {
     private static final String HINT = "\n(use --hidden to access hidden revisions)";
@@ -154,7 +154,7 @@ class HiddenReplacementVectorTest {
         }
     }
 
-    /** 기본 범위의 글(B-67j 의 예). 값의 {@code <n>} 은 rev n 의 12자다. */
+    /** Messages of the default revision range (the B-67j example). In the expected values, {@code <n>} stands for the 12-character short node of rev n. */
     @Test
     void S10_B_67j_secret_대체를_먼저_뺀_뒤_판정한다() throws Exception {
         assumeTrue(TestHg.available());
@@ -180,7 +180,7 @@ class HiddenReplacementVectorTest {
                 RepoState st = f.state(Set.of(), phases);
                 assertThat(HiddenText.message(st, 1, "1", false)).as(e.getKey())
                         .isEqualTo(fill(f, "hidden revision '1'" + e.getValue()));
-                // 보이는 secret 을 가리킨 글은 phase 와 대체 관계를 싣지 않는다(B-67e)
+                // A message about a visible secret revision mentions neither its phase nor any replacement relation (B-67e)
                 int secret = revs(scene.get("secret")).iterator().next();
                 assertThat(HiddenText.message(st, secret, "x", false)).isEqualTo("hidden revision 'x' is pruned" + HINT);
             }

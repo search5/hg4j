@@ -30,14 +30,19 @@ import org.bouncycastle.openpgp.PGPSignatureSubpacketGenerator;
 import org.junit.jupiter.api.Test;
 
 /**
- * S12 V-11: critical 이어도 받는 서명 하위 packet 종류는 23종이고 나머지는 critical 이면 {@code bad}(hashed 와 unhashed 구분 없음).
- * 종류 0~127 마다, 두 영역마다, critical 유무마다 서명을 하나씩 만들어 판정을 단언한다(명세의 gpg 2.4.8 관찰 512개와 같은 틀).
+ * S12 V-11: exactly 23 signature subpacket types are accepted when critical, and any other critical type makes the
+ * signature {@code bad} (no distinction between hashed and unhashed areas).
+ * For every type 0-127, both areas and both critical settings, one signature is built and its verdict asserted,
+ * mirroring the 512 observations made with gpg 2.4.8 in the specification.
  */
-@SuppressWarnings("deprecation") // 시험 도구(KeyForge 와 같음)
+@SuppressWarnings("deprecation") // test helper (same as KeyForge)
 class SigSubpacketSetTest {
     private static final Set<Integer> UNDERSTOOD = Set.of(2, 3, 4, 5, 6, 7, 9, 11, 12, 16, 21, 22, 24, 25, 26, 27, 29, 30, 32, 33, 34, 37, 38);
 
-    /** 종류마다 올바른 모양의 내용(모르는 종류는 1바이트 0): 하위 packet 이 BouncyCastle 에서 읽히게 한다. */
+    /**
+     * Returns a correctly shaped body for each type (one zero byte for unknown types) so that BouncyCastle can read the
+     * subpacket.
+     */
     private static byte[] body(int type, long now, long keyId) {
         return switch (type) {
             case 2, 3, 9 -> new byte[] {(byte) (now >> 24), (byte) (now >> 16), (byte) (now >> 8), (byte) now};
@@ -72,7 +77,7 @@ class SigSubpacketSetTest {
         long now = Instant.now().getEpochSecond();
         SignatureSubpacket sp = new SignatureSubpacket(type, critical, false, body(type, now, key.signing().getKeyID())) { };
         if (hashed) {
-            if (type != 2) { // 서명 시각(2)은 서명기가 이미 넣으므로 중복을 피한다: 2 는 아래에서 직접 넣는다
+            if (type != 2) { // the signer already adds the signature time (2), so avoid a duplicate; type 2 is added by hand below
                 h.addCustomSubpacket(sp);
             } else {
                 h.setSignatureCreationTime(critical, new java.util.Date(now * 1000));

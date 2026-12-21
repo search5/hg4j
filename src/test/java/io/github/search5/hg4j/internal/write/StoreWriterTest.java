@@ -30,7 +30,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** S01 8절 쓰기: 개정 더하기와 실제 hg 의 verify, log, cat 으로 확인(블랙박스). */
+/**
+ * S01 section 8, writing: adds revisions through {@link StoreWriter} and checks the result as a black box with a real hg
+ * ({@code verify}, {@code log}, {@code cat}, {@code rollback}, {@code recover}). Requires {@code hg}; tests are skipped
+ * without it.
+ */
 class StoreWriterTest {
     private RepoBuilder repo;
 
@@ -61,6 +65,7 @@ class StoreWriterTest {
         assertThat(v.out()).doesNotContain("warning").doesNotContain("error");
     }
 
+    /** The first commit is readable by a real hg and verifies cleanly. */
     @Test
     void firstCommitIsReadableAndVerifies() throws Exception {
         int r = repo.commit(files("a.txt", "hello\n"), -1, -1, 1_700_000_000L);
@@ -68,18 +73,18 @@ class StoreWriterTest {
         verifyClean();
         assertThat(repo.hg("cat", "-r", "0", "a.txt").out()).isEqualTo("hello\n");
         assertThat(repo.hg("log", "-T", "{rev} {desc}\n").out()).isEqualTo("0 commit 0\n");
-        // 새 revlog 의 헤더(F-56): filelog 와 manifest 는 inline, changelog 는 처음부터 분리형
+        // header of a new revlog (F-56): filelog and manifest start inline, the changelog is split from the start
         Revlog cl = Revlog.open(repo.hgDir().resolve("store/00changelog.i"), repo.hgDir().resolve("store/00changelog.d"));
         assertThat(cl.inline()).isFalse();
         assertThat(cl.generalDelta()).isFalse();
         Revlog fl = Revlog.open(repo.hgDir().resolve("store/data/a.txt.i"), repo.hgDir().resolve("store/data/a.txt.d"));
         assertThat(fl.inline()).isTrue();
         assertThat(fl.generalDelta()).isTrue();
-        // fncache 에 새 filelog 가 올랐다
+        // the new filelog is registered in fncache
         assertThat(Files.readString(repo.hgDir().resolve("store/fncache"))).contains("data/a.txt.i");
     }
 
-    /** 파일 이름 바이트를 글자 하나가 바이트 하나인 글로 바꾼다(저장소 쓰기 층의 논리 경로 표기). */
+    /** Turns file name bytes into a string with one character per byte, the logical path form used by the store write layer. */
     private static String raw(int... bytes) {
         byte[] b = new byte[bytes.length];
         for (int i = 0; i < b.length; i++) {
@@ -88,9 +93,10 @@ class StoreWriterTest {
         return new String(b, StandardCharsets.ISO_8859_1);
     }
 
+    /** File names that are not valid UTF-8 are stored under their own bytes and verify cleanly. */
     @Test
     void nonUtf8FileNamesAreWrittenAsTheirOwnBytesAndVerify() throws Exception {
-        // 0xff 로 시작, 유효하지 않은 UTF-8 열(0xc3 뒤에 0x28), 폴더 이름에도 비 UTF-8, 고립 연속 바이트 0x80
+        // a name starting with 0xff, an invalid UTF-8 sequence (0xc3 followed by 0x28), a non-UTF-8 folder name, and a lone continuation byte 0x80
         String a = raw(0xff, 'a');
         String b = raw('d', 0xc3, 0x28, '/', 'x');
         String c = raw('l', 'a', 't', 0xe9, '/', 0x80, '.', 't');
@@ -101,14 +107,15 @@ class StoreWriterTest {
         TestHg.Out m = repo.hg("manifest", "--debug", "-r", "1");
         assertThat(m.rc()).isEqualTo(0);
         assertThat(m.out().lines().count()).isEqualTo(3);
-        // 값은 바이트로 확인한다: 파일 이름 인자를 바이트로 넘기려 hg 의 files 출력을 -T 16진수로 본다
+        // verify the name as bytes: print the files of the changeset through hg's -T hex filter instead of passing the name as an argument
         TestHg.Out hex = repo.hg("log", "-r", "1", "-T", "{join(files, '|')|hex}");
         assertThat(hex.out().trim()).isEqualTo(java.util.HexFormat.of().formatHex(a.getBytes(StandardCharsets.ISO_8859_1)));
-        // fncache 줄은 부호화 전 원래 바이트 이름이다
+        // fncache lines hold the original byte names, before store encoding
         String fn = Files.readString(repo.hgDir().resolve("store/fncache"), StandardCharsets.ISO_8859_1);
         assertThat(fn).contains("data/" + a + ".i").contains("data/" + b + ".i").contains("data/" + c + ".i");
     }
 
+    /** Rebuilding fncache for non-UTF-8 names reproduces the same set of lines. */
     @Test
     void nonUtf8FncacheRebuildGivesTheSameLinesAndVerifies() throws Exception {
         String a = raw(0xff, 'a');
@@ -123,6 +130,7 @@ class StoreWriterTest {
         verifyClean();
     }
 
+    /** Non-UTF-8 names verify under each store layout (without fncache, without dotencode, and without both). */
     @Test
     void nonUtf8NamesUnderEveryStoreLayout() throws Exception {
         for (String[] cfg : new String[][] {{"--config", "format.usefncache=false"}, {"--config", "format.dotencode=false"},
@@ -139,13 +147,14 @@ class StoreWriterTest {
         }
     }
 
+    /** A repository without a store refuses a name that cannot be a file name on disk. */
     @Test
     void plainLayoutRefusesNamesThatCannotBeAFileName() throws Exception {
         RepoBuilder r = new RepoBuilder("--config", "format.usestore=false");
         try {
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> r.commit(files(raw(0xff, 'a'), "one\n"), -1, -1, 1_700_000_000L))
                     .isInstanceOf(io.github.search5.hg4j.internal.txn.TxnException.class);
-            // 거절된 트랜잭션은 저장소를 건드리지 않는다
+            // the rejected transaction leaves the repository untouched
             TestHg.Out v = r.hg("verify");
             assertThat(v.rc()).as(v.out()).isEqualTo(0);
             assertThat(r.hg("log", "-T", "{rev}\n").out()).isEmpty();
@@ -154,6 +163,7 @@ class StoreWriterTest {
         }
     }
 
+    /** Repeated one-line edits build delta chains that a real hg verifies. */
     @Test
     void severalCommitsDeltaChainsAndVerify() throws Exception {
         int p = -1;
@@ -174,6 +184,7 @@ class StoreWriterTest {
         assertThat(deltas).as("개정마다 한 줄씩 고치면 delta 로 저장한다").isGreaterThan(5);
     }
 
+    /** Adding a revision whose node already exists writes nothing. */
     @Test
     void duplicateNodeWritesNothing() throws Exception {
         repo.commit(files("a.txt", "same\n"), -1, -1, 1L);
@@ -191,11 +202,12 @@ class StoreWriterTest {
         assertThat(Files.size(i)).isEqualTo(before);
     }
 
+    /** An inline revlog is split exactly at a total chunk length of 131072. */
     @Test
     void inlineSplitsAtExactly131072() throws Exception {
-        // F-58: 조각 길이의 합이 131072 이상이면 분리, 131071 은 inline. 압축되지 않는 글(난수)로 조각 길이를 맞춘다
+        // F-58: a total chunk length of 131072 or more splits the revlog, 131071 stays inline; random (incompressible) text sets the chunk length exactly
         for (int[] c : new int[][] {{131071 - 1, 0}, {131072 - 1, 1}}) {
-            // 'u' + 내용 이므로 조각 길이 = 내용 + 1
+            // the chunk is 'u' followed by the content, so chunk length = content length + 1
             byte[] rnd = new byte[c[0]];
             new java.util.Random(7).nextBytes(rnd);
             rnd[0] = 1;
@@ -215,6 +227,7 @@ class StoreWriterTest {
         }
     }
 
+    /** Rolling back a commit that split a revlog restores the exact inline bytes and removes the {@code .d} file. */
     @Test
     void rollbackAfterSplitRestoresInlineBytesExactly() throws Exception {
         repo.commit(files("f.bin", "small\n"), -1, -1, 1L);
@@ -234,6 +247,7 @@ class StoreWriterTest {
         verifyClean();
     }
 
+    /** A real hg {@code rollback} undoes a commit written by this library. */
     @Test
     void realHgRollbackUndoesOurCommit() throws Exception {
         repo.commit(files("a.txt", "one\n"), -1, -1, 1L);
@@ -244,6 +258,7 @@ class StoreWriterTest {
         assertThat(repo.hg("log", "-T", "{rev}\n").out()).isEqualTo("0\n");
     }
 
+    /** Aborting leaves no trace, and a real hg {@code recover} rolls back a journal this library left behind. */
     @Test
     void abortLeavesNoTraceAndRealHgRecoverFinishesOurJournal() throws Exception {
         repo.commit(files("a.txt", "one\n"), -1, -1, 1L);
@@ -251,25 +266,25 @@ class StoreWriterTest {
         byte[] ai = Files.readAllBytes(store.resolve("data/a.txt.i"));
         byte[] cl = Files.readAllBytes(store.resolve("00changelog.i"));
         repo.saveState();
-        // 중단
+        // abort
         try (var tx = io.github.search5.hg4j.internal.txn.Transaction.open(repo.layout(), "commit", java.util.List.of(), 0)) {
             StoreWriter sw = new StoreWriter(tx);
             repo.commitIn(sw, files("a.txt", "two\n"), 0, -1, 2L);
-            // commit 하지 않고 닫음 = 중단
+            // closing without commit() aborts the transaction
         }
         assertThat(Files.readAllBytes(store.resolve("data/a.txt.i"))).isEqualTo(ai);
         assertThat(Files.readAllBytes(store.resolve("00changelog.i"))).isEqualTo(cl);
         assertThat(store.resolve("journal")).doesNotExist();
         repo.restoreState();
-        // 닫기 직전에 죽은 것처럼: journal 을 남기고 실제 hg 가 recover
+        // simulate a crash just before closing: leave the journal behind and let a real hg recover
         var tx = io.github.search5.hg4j.internal.txn.Transaction.open(repo.layout(), "commit", java.util.List.of(), 0);
         StoreWriter sw = new StoreWriter(tx);
         RepoBuilder fresh = repo;
         fresh.commitIn(sw, files("a.txt", "three\n"), 0, -1, 3L);
-        // 파일을 flush 한 뒤 트랜잭션을 그대로 두고(잠금 소유자는 이 프로세스) 다른 쪽에서 되돌리는 장면을 흉내: 잠금을 직접 지운다
-        sw.getClass(); // 참조 유지
+        // the files are flushed and the transaction is left open (this process owns the lock); to imitate another process recovering, the locks are deleted by hand
+        sw.getClass(); // keeps the reference alive
         assertThat(store.resolve("journal")).exists();
-        // 잠금 파일을 지우고 hg recover
+        // delete the lock files, then run hg recover
         Files.deleteIfExists(repo.hgDir().resolve("wlock"));
         Files.deleteIfExists(store.resolve("lock"));
         TestHg.Out o = repo.hg("recover");

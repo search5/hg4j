@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S10 B-57c: fork 사본은 hg 의 로컬 clone 처럼 갈라진 이름({@code a@1} 등)도 그대로 옮긴다.
- * 일부 changeset 만 보이는 저장소(비공개 changeset 이 있음)의 fork 도 전부 보이는 저장소의 fork 와 같다.
+ * S10 B-57c: a fork copy carries diverged names (such as {@code a@1}) over unchanged, like a local hg clone.
+ * Forking a repository where only some changesets are visible (it has non-public changesets) gives the same result as forking one where all are visible.
  */
 class ForkDivergentBookmarksTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");

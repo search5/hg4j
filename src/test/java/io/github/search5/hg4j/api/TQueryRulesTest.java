@@ -50,7 +50,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 조회와 S10 쓰기의 남은 시험 문장. 힙 부족 주입은 전역이라 직렬 묶음에서 돈다. */
+/** Remaining test statements for queries and S10 writes. Heap-exhaustion injection is global, so these run in the serial group. */
 @Tag("serial")
 class TQueryRulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -89,7 +89,7 @@ class TQueryRulesTest {
         return c.call().node();
     }
 
-    /** 저장소의 모든 파일 이름과 크기, 내용 해시. */
+    /** Name, size and content hash of every file in the repository. */
     private List<String> snapshot() throws IOException {
         List<String> out = new ArrayList<>();
         try (Stream<Path> s = Files.walk(dir)) {
@@ -103,10 +103,10 @@ class TQueryRulesTest {
         return out;
     }
 
-    // ---- S11 2절: setRevision(null) 은 setter 를 안 부른 것과 같다
+    // ---- S11 section 2: setRevision(null) behaves as if the setter was never called
     @Test
     void aNullRevisionIsTheSameAsNotCallingTheSetter() throws Exception {
-        // 기본 개정은 작업 사본 부모다
+        // The default revision is the working copy parent
         assumeThat(TestHg.available()).isTrue();
         assertThat(TestHg.run(dir, "update", "-q", "-r", left.toHex()).rc()).isZero();
         byte[] plain = hg.cat().setPath("dir/a").call();
@@ -128,19 +128,19 @@ class TQueryRulesTest {
         hg.archive().setFormat(ArchiveFormat.TAR).setPrefix("p").setOutput(a).call();
         hg.archive().setRevision((NodeId) null).setFormat(ArchiveFormat.TAR).setPrefix("p").setOutput(b).call();
         assertThat(b.toByteArray()).isEqualTo(a.toByteArray());
-        // annotate 는 개정이 필수라 setter 를 안 부른 것과 같은 거절이다
+        // annotate requires a revision, so it is refused just as if the setter had not been called
         assertThatThrownBy(() -> hg.annotate().setRevision((NodeId) null).setPath("dir/a").call()).isInstanceOf(IllegalArgumentException.class);
         assertThat(hg.copySource().setRevision((NodeId) null).setPath("dir/a").call()).isNull();
     }
 
-    // ---- S11 2절()
+    // ---- S11 section 2: null inputs to resolve are programming errors
     @Test
     void resolveNullInputsAreProgramErrors() {
         assertThatThrownBy(() -> hg.resolve().setHexPrefixOnly(null).call()).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> hg.resolve().setSelector(null).call()).isInstanceOf(IllegalArgumentException.class);
     }
 
-    // ---- S13 T-7a: squash 와 graft 의 라벨 거절
+    // ---- S13 T-7a: squash and graft refuse bad labels
     @Test
     void squashAndGraftRefuseLabelsWithLineBreaksOrNul() throws Exception {
         List<String> before = snapshot();
@@ -159,7 +159,7 @@ class TQueryRulesTest {
         assertThat(snapshot()).isEqualTo(before);
     }
 
-    // ---- S11 H-7b: 트리와 diff 경로 필터의 경로 모양
+    // ---- S11 H-7b: path shapes in tree and diff path filters
     @Test
     void treeFolderAndDiffPathFilterNormalizeThePath() throws Exception {
         for (String none : new String[] {"nosuch", "DIR", " dir", "dir ", "/dir", "dir/..", "a\0"}) {
@@ -167,7 +167,7 @@ class TQueryRulesTest {
                 assertThat(d.iterator().hasNext()).as("diff [" + none + "]").isFalse();
             }
         }
-        // S11 H-7b(277회차): `.` 조각, 겹친 `/`, 끝의 `/` 는 정리해 읽는다(diff 필터와 트리도 같다)
+        // S11 H-7b: `.` components, repeated `/` and a trailing `/` are normalized when read (the same for the diff filter and the tree)
         for (String same : new String[] {"dir/a/", "dir//a", "./dir", "dir/."}) {
             try (var d = hg.diff().setFrom(base).setTo(left).setPaths(List.of(same)).call()) {
                 assertThat(d.iterator().hasNext()).as("diff [" + same + "]").isTrue();
@@ -183,7 +183,7 @@ class TQueryRulesTest {
         }
     }
 
-    // ---- R3b3-06: 0 이나 음수 시간 제한과 한도
+    // ---- R3b3-06: zero or negative time limits and limits
     @Test
     void zeroOrNegativeTimeoutsAndLimitsAreProgramErrors() {
         for (java.time.Duration d : new java.time.Duration[] {java.time.Duration.ZERO, java.time.Duration.ofSeconds(-1)}) {
@@ -195,7 +195,7 @@ class TQueryRulesTest {
         }
     }
 
-    // ---- 목록을 만드는 명령의 힙 부족은 RESOURCE
+    // ---- Listing commands report RESOURCE when the heap runs out
     @Test
     void listingCommandsEndWithAResourceErrorWhenTheHeapRunsOut() throws Exception {
         HeapInjection.at = "read.tags"::equals;
@@ -214,7 +214,7 @@ class TQueryRulesTest {
         assertThat(t).isInstanceOfSatisfying(HgException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.RESOURCE));
     }
 
-    // ---- S10 쓰기 도중의 힙 부족은 저장소를 바꾸지 않고 잠금과 journal 을 남기지 않는다
+    // ---- Heap exhaustion during an S10 write leaves the repository unchanged and leaves no lock or journal
     @Test
     void aWriteThatRunsOutOfHeapBeforeCommitLeavesTheRepositoryAsItWas() throws Exception {
         HgHooks oom = HgHooks.builder().onPreTransaction(c -> {
@@ -237,7 +237,7 @@ class TQueryRulesTest {
         assertThat(hg.bookmarks().call()).hasSize(1);
     }
 
-    // ---- 부모만 읽는 길에서 손상된 dirstate
+    // ---- Corrupt dirstate on the path that reads only the parents
     @Test
     void aTruncatedDirstateNeverEscapesAsAProgramError() throws Exception {
         Path ds = dir.resolve(".hg/dirstate");
@@ -253,7 +253,7 @@ class TQueryRulesTest {
         }
     }
 
-    // ---- 부모 지정의 가장자리 모양은 저장소를 바꾸지 않는 깨끗한 거절
+    // ---- Odd parent specifications are refused cleanly without changing the repository
     @Test
     void oddParentSpecsAreRefusedAsLookupsAndWriteNothing() throws Exception {
         List<String> before = snapshot();

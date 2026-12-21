@@ -22,7 +22,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 
-/** T-3 받는 모양과 공백(S16, 2026-12-08 정정: hg 의 strptime, str.split 우연은 따르지 않는다). */
+/** T-3 accepted date shapes and whitespace handling (S16): strptime and {@code str.split} accidents in hg are deliberately not followed (corrected 2026-12-08). */
 class HgDatesShapeTest {
     private static final Instant NOW = Instant.parse("2026-12-07T10:00:00Z");
 

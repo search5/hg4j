@@ -31,7 +31,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import org.jspecify.annotations.Nullable;
 
-/** 흐름 1: 환경 만들기, 열기와 닫기(try-with-resources), 초기화, 설정. */
+/** Flow 1: building an environment, opening and closing a repository (try-with-resources), initialization, and configuration. */
 public final class JFlow01Open {
     private JFlow01Open() {}
 

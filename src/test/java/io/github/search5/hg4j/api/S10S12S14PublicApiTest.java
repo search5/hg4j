@@ -43,14 +43,15 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 통합 연결 시험: 공개 API 로 저장소를 만들고(init) 커밋, 태그, 서명 커밋, phase, bookmark 를 한 저장소에 이어서 한 뒤 실제 hg 가
- * {@code verify}, {@code log}, {@code bookmarks}, {@code cat} 으로 읽는다. 서명 커밋이 S14 의 커밋 엔진을 지나는지(같은 핸들에서 바로 이어 쓰기,
- * 훅 순서, 공백 설명 예외)도 함께 본다.
+ * Integration test: creates a repository through the public API (init), then performs a commit, a tag, a signed commit, a phase change and
+ * a bookmark in sequence on that one repository, and reads the result with real hg using {@code verify}, {@code log},
+ * {@code bookmarks} and {@code cat}. It also checks that a signed commit goes through the S14 commit engine (continued writing on the same
+ * handle, hook order, the exception for a whitespace-only description).
  */
 class S10S12S14PublicApiTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
-    /** 서명 packet 머리만 가진 서명 바이트(서명 줄 만들기는 packet 머리만 본다, V-9). hg 의 verify 와 log 는 서명 내용을 읽지 않는다. */
+    /** Signature bytes holding only a signature packet header (building the signature line looks only at the packet header, V-9). hg's verify and log do not read the signature content. */
     private static final byte[] FAKE_SIGNATURE = {(byte) 0x88, 4, 3, 0, 0, 0};
 
     private static OpenOptions options(Map<String, String> extra) {
@@ -84,7 +85,7 @@ class S10S12S14PublicApiTest {
                         .addChange(put("b.txt", "b\n")).call();
                 firstNode[0] = c1.node().toString();
                 Files.deleteIfExists(trace);
-                // 서명 커밋: 같은 핸들에서 바로 이어 쓴다. 공백만 있는 설명도 거절하지 않는다(S12 예외), 일반 커밋은 거절한다(S14 C-30).
+                // signed commit: writing continues right away on the same handle. A whitespace-only description is not rejected (S12 exception), whereas a regular commit rejects it (S14 C-30).
                 SignResult s = hg.sign().setParent(new ParentSpec.Bookmark("main")).setTargets(List.of(c1.node()))
                         .setSignatures(List.of(FAKE_SIGNATURE)).setUser(USER).setMessage("  ").setDate(WHEN)
                         .setBookmark("main", new BookmarkExpectation.At(c2.node())).call();
@@ -94,7 +95,7 @@ class S10S12S14PublicApiTest {
                 assertThatThrownBy(() -> hg.commit().setParent(new ParentSpec.Bookmark("main")).setUser(USER).setMessage("  ")
                         .setDate(WHEN).addChange(put("c.txt", "c\n")).call()).isInstanceOfSatisfying(HgRejectedException.class,
                                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.MESSAGE));
-                // 서명 커밋 뒤의 태그, phase, bookmark
+                // tag, phase and bookmark after the signed commit
                 hg.tag().setParent(new ParentSpec.Bookmark("main")).setNames(List.of("v1")).setTarget(c1.node())
                         .setBookmark("main", new BookmarkExpectation.At(s.node())).setUser(USER).setDate(WHEN).call();
                 hg.phase().setRevisions(List.of(c1.node())).setPhase(Phase.PUBLIC).call();

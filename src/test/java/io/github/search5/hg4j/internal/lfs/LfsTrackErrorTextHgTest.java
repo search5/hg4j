@@ -31,8 +31,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code lfs.track} 과 {@code .hglfs} 의 조건 언어(S09 L-19, S16 M-6f)의 거절 여부와 오류 글을 실제 hg 7.2 의 커밋 실패와 견준다.
- * 낱말 허용 글자는 {@code lfs.track} 쪽도 ASCII 기호를 하나씩 넣어 본다.
+ * Compares whether {@code lfs.track} and {@code .hglfs} condition expressions (S09 L-19, S16 M-6f) are rejected, and the error
+ * text, with the commit failure of real hg 7.2. Word characters are also checked for {@code lfs.track} by inserting each ASCII symbol in turn.
  */
 class LfsTrackErrorTextHgTest {
     private static List<String> expressions() {
@@ -44,7 +44,7 @@ class LfsTrackErrorTextHgTest {
                 "\"**.py", "all() ,", ",", "size(all())", "size(-1)", "'a'(b)", "r\"**.\\x70\"", "'path:'", "'a:b'", "'path:a:b'", "'**:'", "path:((a))", "path:((a)", "path:()",
                 "path: a.py", "path :a.py", "path : a.py", "x : y", "**.py : all()", "a : ", ": a", "path:a :b", "path:(a)", "path:'a'", "'path:a':b", "a:'b'", "a:(b)", "x::y", "x:::", "**::a",
                 "(:)", "(x:)", "(and)", "(all() and)", "(!)", "all( )", "all(", "all(,)", "size(", "size(1", "size(1,", "size(,1)", "size(1 2)", "size((1))", "size(!1)", "size(1-2)", "size(1 and 2)", "size(a:b)", "size(\">1\" )", "not", "not not", "all() | | all()", "all() & )", "all() -", ")", "(,)", "a,", "all(),all()", "size(all(), 1)", "none(a b)", "!(", "((", "))", "all() (", "(a)(", "x(", "x(y", "**.py(", "'x'(", "$", "all() $", "$ all(", "\"a\" \"b", "foo(1)", "foo($)"));
-        // 접두 뒤에 글이 아닌 것과 \x 의 자리
+        // non-text after a prefix, and the position of \x
         all.addAll(List.of("**.py:all()", "path:(a or b)", "path:all()", "path:size(1)", "path:(not a)", "path:!a", "path:not a", "x:all()",
                 "x:(a or b)", "*:()", "path:( )", "path:a(b)", "path:((a or b))", "path:(a, b)", "path:(x:y)", "path:(path:a)", "path:not a:b", "path:((a, b))", "path:not (a, b)", "path:(a, b) or (c, d)", "size((1,2))", "x:y or (a, b)", "(a, b) or x:y",
                 "nosuch() or (a,b)", "(a,b) or nosuch()", "not (a,b)", "(a,b):c", "(a, b)",
@@ -149,7 +149,7 @@ class LfsTrackErrorTextHgTest {
                 }
                 String got = "ok";
                 try {
-                    LfsTrack.compile(null, e.strip(), null); // 설정 값은 앞뒤 공백이 떨어져 온다
+                    LfsTrack.compile(null, e.strip(), null); // config values arrive with surrounding whitespace already stripped
                 } catch (RepoFormatException x) {
                     got = x.getMessage().replaceFirst("^parse error in lfs.track", "parse error");
                 }

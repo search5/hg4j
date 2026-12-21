@@ -41,11 +41,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** 흐름 15: 자기 형 제네릭, 람다(SAM), sealed 분기, 레코드 접근, 취소와 마감, 이벤트 수신, 커서. */
+/** Flow 15: self-typed generics, lambdas (SAM), sealed-type branching, record access, cancellation and deadlines, event listening, and cursors. */
 public final class JFlow06Idioms {
     private JFlow06Idioms() {}
 
-    // 자기 형 제네릭 위에 응용 공통 설정을 얹는 도우미: 한정 와일드카드 없이 쓸 수 있다
+    // Helper that applies shared settings on top of a self-typed generic; it needs no bounded wildcard at the call site
     static <C extends MergingCommand<C, ?>> C safely(C cmd) {
         return cmd.setDryRun(true).setUnionHgsigs(false);
     }
@@ -59,7 +59,7 @@ public final class JFlow06Idioms {
     }
 
     static MergeOutcome chained(Hg hg, NodeId l, NodeId r) throws HgException {
-        // setter 의 반환이 구체 명령 형이라 체인 중간에서 형 변환이 필요 없다
+        // Each setter returns the concrete command type, so no cast is needed anywhere in the chain
         return hg.merge().setDryRun(true).setMessage("m").setP1(l).setP2(r).setHooks(null).call();
     }
 
@@ -67,12 +67,12 @@ public final class JFlow06Idioms {
         return withMsg(safely(hg.merge()), "m").setP1(l).setP2(r).call();
     }
 
-    // 레코드 요소: 접근자 메서드만
+    // Record components are read through accessor methods only
     static String record(Changeset c) {
         return c.node() + " " + c.user().text() + " " + c.description();
     }
 
-    // sealed 분기: default 없이 빠짐없이(패턴 매칭)
+    // Sealed-type branching: pattern matching is exhaustive without a default branch
     static String describe(RevisionSelector s) {
         return switch (s) {
             case RevisionSelector.Any a -> a.text();
@@ -86,7 +86,7 @@ public final class JFlow06Idioms {
         };
     }
 
-    // 취소: 메서드 하나(isCancelled)만 구현하면 람다가 된다
+    // Cancellation: the interface has a single method (isCancelled), so a lambda is enough
     static final AtomicBoolean CANCELLED = new AtomicBoolean(false);
 
     static String pullCancellable(Hg hg, String url) throws HgException {
@@ -98,12 +98,12 @@ public final class JFlow06Idioms {
         }
     }
 
-    // 마감: 작업 전체의 시간
+    // Deadline: a time limit for the whole operation
     static void pullWithDeadline(Hg hg, String url) throws HgException {
         hg.pull().setSource(url).setTimeout(java.time.Duration.ofSeconds(30)).call();
     }
 
-    // 람다와 메서드 참조(spi)
+    // Lambdas and method references for the SPI interfaces
     static final Signer SIGNER = text -> text.clone();
     static final ContentFilter FILTER = (path, in, out) -> {
         out.write(in.readAllBytes());
@@ -116,11 +116,11 @@ public final class JFlow06Idioms {
         return HgEnvironment.builder().eventListener(System.out::println).build();
     }
 
-    // clone bundle 게시: 메서드가 둘이라 람다 하나로는 못 쓴다. 정적 팩토리로 람다 둘을 묶는다
+    // Clone bundle publishing: the interface has two methods, so a single lambda does not fit; the static factory combines two lambdas
     static final CloneBundlePublisher PUBLISHER = CloneBundlePublisher.of(
             b -> System.out.println("publish " + b), b -> System.out.println("withdraw " + b));
 
-    // 커서: 한도 있는 toBoundedList(int), Iterable, try-with-resources
+    // Cursors: the bounded toBoundedList(int), Iterable iteration, and try-with-resources
     static int cursor(HgCursor<Changeset> c) {
         try (c) {
             List<Changeset> a = c.toBoundedList(10);
@@ -132,7 +132,7 @@ public final class JFlow06Idioms {
         }
     }
 
-    // 훅 이름으로 등록(설정의 java:이름 과 연결)
+    // Registration by hook name (linked to the "java:NAME" entry in the configuration)
     static HgHooks named() {
         return HgHooks.builder().named("audit", ctx -> true).build();
     }

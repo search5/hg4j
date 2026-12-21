@@ -18,7 +18,7 @@ package io.github.search5.hg4j.internal.exchange;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
-/** 시험용으로 bundle2 바이트를 손으로 쌓는 도구(제품의 쓰기 층과 독립). */
+/** Test helper that assembles bundle2 bytes by hand, independent of the production writer. */
 final class RawBundles {
     private RawBundles() {}
 
@@ -53,7 +53,7 @@ final class RawBundles {
         }
     }
 
-    /** 파트 머리(길이 칸 포함). params: {키, 값} 쌍, 앞 mandatory 개가 필수 칸. */
+    /** Part header including its length field. {@code params} holds {key, value} pairs; the first {@code mandatory} of them are mandatory parameters. */
     static byte[] partHeader(String name, long id, int mandatory, String[]... params) {
         B h = new B().u8(name.length()).str(name).u32(id).u8(mandatory).u8(params.length - mandatory);
         for (String[] p : params) {
@@ -66,7 +66,7 @@ final class RawBundles {
         return new B().u32(hb.length).bytes(hb).done();
     }
 
-    /** 조각 하나(길이 칸 포함). */
+    /** One chunk including its length field. */
     static byte[] chunk(byte[] data) {
         return new B().u32(data.length).bytes(data).done();
     }
@@ -75,7 +75,7 @@ final class RawBundles {
         return chunk(s.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    /** 파트 하나: 머리, 조각들(길이 칸을 이미 붙인 것), payload 끝. */
+    /** One part: header, chunks (already carrying their length fields), and the end-of-payload marker. */
     static byte[] part(String name, long id, int mandatory, String[][] params, byte[]... chunks) {
         B b = new B().bytes(partHeader(name, id, mandatory, params));
         for (byte[] c : chunks) {
@@ -84,7 +84,7 @@ final class RawBundles {
         return b.u32(0).done();
     }
 
-    /** bundle2 하나: 머리, stream 파라미터, 파트들, 끝 표시. */
+    /** One bundle2: magic header, stream parameters, parts, and the end marker. */
     static byte[] bundle2(String sparams, byte[]... parts) {
         B b = new B().str("HG20").u32(sparams.length()).str(sparams);
         for (byte[] p : parts) {

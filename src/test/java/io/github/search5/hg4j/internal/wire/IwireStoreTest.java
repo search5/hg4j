@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import vectors.SafeFiles;
 
-/** S05 W-29b(share 저장소의 stream), W-29c(검열 저장소의 getbundle), S06 T-54g(SSH push 중 잠금 실패), T-47a. */
+/** S05 W-29b (stream of a shared repository), W-29c (getbundle of a censored repository), S06 T-54g (lock failure during an SSH push), T-47a. */
 class IwireStoreTest {
     private static final String Z = "0".repeat(40);
 
@@ -104,7 +104,7 @@ class IwireStoreTest {
         }
     }
 
-    /** W-29b: marker 가 있는 저장소의 share 와 {@code -B} share 의 답은 실제 hg {@code serve --stdio} 와 같다. */
+    /** W-29b: a share of a repository with markers, and a {@code -B} share, answer the same as real hg {@code serve --stdio}. */
     @Test
     void aShareWithMarkersAndSharedBookmarksAnswersAsHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -122,7 +122,7 @@ class IwireStoreTest {
                 args.add(src.toString());
                 args.add(dst.toString());
                 assertThat(TestHg.run(dir, args.toArray(String[]::new)).rc()).isZero();
-                for (String ns : new String[] {"bookmarks", "phases"}) { // obsolete 는 교환 스위치(evolutionExchange)가 꺼진 기본 서버에서 비어 있어 견주지 않는다(D-11)
+                for (String ns : new String[] {"bookmarks", "phases"}) { // obsolete is empty on a default server where the exchange switch (evolutionExchange) is off, so it is not compared (D-11)
                     String in = "listkeys\nnamespace " + ns.length() + "\n" + ns;
                     ByteArrayOutputStream out = new ByteArrayOutputStream();
                     try (Hg h = Hg.open(dst, OpenOptions.defaults())) {
@@ -149,7 +149,7 @@ class IwireStoreTest {
         }
     }
 
-    /** changegroup 의 파일 구간 첫 항목. */
+    /** First entry of the file section of a changegroup. */
     private static byte[] firstFileEntry(byte[] cg) {
         ByteBuffer in = ByteBuffer.wrap(cg);
         for (int groups = 0; groups < 2; groups++) {
@@ -238,7 +238,7 @@ class IwireStoreTest {
         }
     }
 
-    /** T-47a: SSH 의 {@code *} 안과 {@code batch} 안에서 같은 이름은 뒤의 것. */
+    /** T-47a: for the same name given inside {@code *} and inside {@code batch} over SSH, the later one wins. */
     @Test
     void theLaterOfTwoSameNamedArgumentsWins() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

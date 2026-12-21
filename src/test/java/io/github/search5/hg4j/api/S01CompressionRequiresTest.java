@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-63: 새 조각의 압축 종류는 requires 를 따른다. {@code revlog-compression-zstd} 면 zstd, 없으면 zlib, {@code exp-compression-zstd} 도 zstd 이며
- * 이름을 바꾸지 않고 두고 {@code revlog-compression-zstd} 를 더하지 않는다.
+ * S01 F-63: the compression kind of a new chunk follows the requirements. With {@code revlog-compression-zstd} it is zstd, without it zlib; {@code exp-compression-zstd} also means zstd, and that
+ * name is left as it is without adding {@code revlog-compression-zstd}.
  */
 class S01CompressionRequiresTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -49,7 +49,7 @@ class S01CompressionRequiresTest {
 
     private static int firstChunkByte(Path repo) throws Exception {
         byte[] i = Files.readAllBytes(repo.resolve(".hg/store/data/f.i"));
-        return i[64] & 0xff; // 인라인 revlog 의 첫 개정: 색인 항목 64바이트 뒤가 압축 조각
+        return i[64] & 0xff; // first revision of an inline revlog: the compressed chunk follows the 64-byte index entry
     }
 
     private static TreeSet<String> requires(Path repo) throws Exception {
@@ -73,7 +73,7 @@ class S01CompressionRequiresTest {
     void S01_F_63_압축_종류는_requires_를_따르고_exp_compression_zstd_는_이름을_바꾸지_않는다() throws Exception {
         Path w = SafeFiles.newTempDir("f63");
         try {
-            // zlib: 요구에 zstd 가 없다
+            // zlib: the requirements have no zstd
             Path zl = w.resolve("zlib");
             Hg.init().setDirectory(zl).setOptions(OpenOptions.defaults().environment(HgEnvironment.builder()
                     .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).configOverride("format", "revlog-compression", "zlib").build())).call().close();
@@ -87,7 +87,7 @@ class S01CompressionRequiresTest {
             assertThat(requires(zs)).contains("revlog-compression-zstd");
             commitCompressible(zs);
             assertThat(firstChunkByte(zs)).as("zstd 프레임 첫 바이트").isEqualTo(0x28);
-            // exp-compression-zstd: 만들 수 없으므로 zlib 저장소의 요구 줄을 바꿔 둔다
+            // exp-compression-zstd: it cannot be created, so rewrite the requires line of a zlib repository
             Path ex = w.resolve("exp");
             Hg.init().setDirectory(ex).setOptions(OpenOptions.defaults().environment(HgEnvironment.builder()
                     .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).configOverride("format", "revlog-compression", "zlib").build())).call().close();

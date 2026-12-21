@@ -38,11 +38,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 부분 쓰기 파일(S02 14절 1번, V05): fsync 순서가 어긋난 전원 손실이 남기는 잘린 {@code .i}, {@code .d}, fncache, bookmarks, phaseroots 를
- * 같은 사본으로 실제 hg 와 라이브러리에 읽히고(log, bookmarks, verify) 이어서 쓰게 해 견준다. 표는 {@code V05 partial} 로 출력하고,
- * 어긋나서는 안 되는 것만 단언한다: (1) 라이브러리는 {@code HgException} 만 던진다(그 밖의 예외나 JVM 죽음 없음),
- * (2) hg 가 읽기에 성공하는데 라이브러리가 다른 changeset 목록을 돌려주지 않는다(틀린 답 금지; 오류는 허용),
- * (3) 라이브러리가 쓰기를 받았다면 그 뒤 hg verify 가 새 오류를 만들지 않는다.
+ * Partially written files (S02 section 14 item 1, V05): truncated {@code .i}, {@code .d}, fncache, bookmarks and phaseroots files, as left by a power loss with misordered fsync,
+ * are read by real hg and by the library from the same copy (log, bookmarks, verify) and then written to, and the results are compared. The table is printed as {@code V05 partial},
+ * and only the invariants are asserted: (1) the library throws only {@code HgException} (no other exception and no JVM death),
+ * (2) when hg reads successfully the library does not return a different changeset list (no wrong answers; errors are allowed),
+ * (3) if the library accepted a write, hg verify afterwards reports no new error.
  */
 @Tag("serial")
 class PartialFilesObservationTest {
@@ -196,7 +196,7 @@ class PartialFilesObservationTest {
                 continue;
             }
             ProcSupport.Out hv = ProcSupport.hg(a, "verify", "-q");
-            // 다음 쓰기
+            // the next write
             String libWrite;
             try (Hg hg = Hg.open(b, ProcSupport.options())) {
                 ProcSupport.libCommit(hg, hg.tip().call(), "next.txt", "next\n", null);

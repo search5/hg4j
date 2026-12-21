@@ -39,7 +39,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S12 M-1, M-2: 384 MiB 의 {@code .hg/localsigs}(대부분 없는 node, 1000줄마다 옳은 줄, 8 MiB 줄 하나)를 {@code -Xmx256m} 으로 읽는다. */
+/** S12 M-1, M-2: reads a 384 MiB {@code .hg/localsigs} (mostly absent nodes, a valid line every 1000 lines, and a single 8 MiB line) with {@code -Xmx256m}. */
 @Tag("heavy")
 class SigHeavyTest {
     @Test
@@ -51,7 +51,7 @@ class SigHeavyTest {
             RepoState st = RepoState.of(OpenRepo.open(repo, HgEnvironment.builder().build()));
             PublicKeys keys = VerifyVectorTest.keys(List.of("ed25519", "rsa3072", "p256", "uids", "subed", "expkey", "revcomp",
                     "revsuper"), new ArrayList<>());
-            // 옳은 줄 하나를 .hgsigs 의 첫 줄에서 얻는다
+            // take one valid line from the first line of .hgsigs
             List<SigLine> lines = new ArrayList<>();
             ByteArrayOutputStream content = new ByteArrayOutputStream();
             io.github.search5.hg4j.internal.query.Query.of(st, io.github.search5.hg4j.HgScope.VISIBLE).cat(st.tipRev(io.github.search5.hg4j.HgScope.VISIBLE), ".hgsigs".getBytes(StandardCharsets.US_ASCII),
@@ -87,7 +87,7 @@ class SigHeavyTest {
                 out.write(good);
             }
             List<SignatureEntry> valid = SigReader.valid(st, false, keys, Instant.ofEpochSecond(1780272000), null);
-            // .hgsigs 의 옳은 줄 + 블록마다 하나 + 긴 줄 뒤 하나
+            // a valid line from .hgsigs + one per block + one after the long line
             long fromHead = SigReader.valid(st, false, keys, Instant.ofEpochSecond(1780272000), null).stream()
                     .filter(e -> e.source().kind() == SigFileKind.HGSIGS).count();
             assertThat(valid.size() - fromHead).isEqualTo(blocks + 1);

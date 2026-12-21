@@ -33,8 +33,9 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * getbundle 응답의 파트 순서(S04 5.2 의 C-1, V08). 정답 장면의 {@code getbundle} 단계마다 실제 hg 가 보낸 파트 종류의 순서와 이
- * 서버가 보낸 순서를 견준다(기존 정답 재생은 파트를 정렬해 견주므로 순서를 보지 않는다). 모르는 압축이나 틀을 못 읽는 응답은 건너뛴다.
+ * Part order of the getbundle response (C-1 and V08 of S04 5.2). For each {@code getbundle} step of the recorded scenes, compares the order
+ * of part kinds real hg sent with the order this server sends (the existing replay sorts parts before comparing, so it does not see order).
+ * Responses with an unknown compression or framing that cannot be read are skipped.
  */
 class WirePartOrderTest {
     private static List<String> kinds(byte[] bundle) {
@@ -76,15 +77,15 @@ class WirePartOrderTest {
                     try {
                         got = WireReplay.call(server, step, transport);
                     } catch (Throwable t) {
-                        continue; // 쓰기 단계 등은 기존 재생 시험의 몫
+                        continue; // write steps and the like belong to the existing replay test
                     }
                     if (!getbundle || "record".equals(step.get("level")) || !Json.str(step.get("kind")).equals("stream")
                             || !got.kind().equals("stream")) {
                         continue;
                     }
                     List<String> want = kinds(Base64.getDecoder().decode(Json.str(step.get("data"))));
-                    // hg 는 자기 캐시에 head 의 fnode 가 있을 때만 마지막에 hgtagsfnodes 를 싣는다(같은 장면의 앞 요청에는 없고 뒤에는
-                    // 있다). 저장소 내용만으로 정해지지 않는 권고 파트라 이 서버는 getbundle 응답에 싣지 않으므로 견줄 때 뺀다
+                    // hg appends hgtagsfnodes last only when its own cache holds the fnode of the head (it is absent from earlier requests of the same scene and present
+                    // in later ones). It is an advisory part not determined by repository content alone, and this server does not put it in getbundle responses, so it is dropped from the expectation before comparing
                     if (want != null) {
                         want = new ArrayList<>(want);
                         want.remove("hgtagsfnodes");

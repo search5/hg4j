@@ -31,11 +31,13 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * 이름 바꾸기 사슬 시험용 저장소(S11 H-8b): 실제 hg 로 만든 빈 저장소에 {@link StoreWriter} 로 선형 이력 {@code n} 개정을 한 트랜잭션에
- * 쓴다. 개정마다 현재 파일에 개정 하나를 더하고, {@code every} 개정마다 파일 이름을 바꾼다(새 파일의 첫 개정이 복사 기록을 가진다). 파일은
- * {@code f0000000} 에서 시작해 이름 바꾸기마다 번호가 하나 늘고, 마지막 개정에서 tip 의 파일은 하나뿐이다. 파일 개정 {@code n} 개를
- * 지나야 끝까지 따라가므로 {@code n} 이 10만을 넘으면 옛 단계 상한(100,000)을 넘는 사슬이다. (hg 의 {@code import} 로 같은 입력을 만들면
- * 10만 개정에 20분이 넘어 직접 쓴다. 결과는 실제 hg 의 {@code status -C} 가 같은 사슬을 보고하는지로 견준다.)
+ * Builds a repository for rename-chain tests (S11 H-8b). A real {@code hg init} creates an empty repository, then
+ * {@link StoreWriter} writes a linear history of {@code n} revisions in a single transaction. Each revision adds one revision to
+ * the current file, and every {@code every} revisions the file is renamed (the first revision of the new file carries the copy
+ * metadata). Files start at {@code f0000000} and the number grows by one per rename; the tip has exactly one file. Following the
+ * chain to its end passes through {@code n} file revisions, so an {@code n} above 100,000 gives a chain longer than a
+ * 100,000-step limit. The history is written directly because producing the same input with {@code hg import} takes over 20
+ * minutes for 100,000 revisions. Results are compared with the chain a real hg reports through {@code status -C}.
  */
 public final class TraceChainStore {
     private TraceChainStore() {}
@@ -44,19 +46,19 @@ public final class TraceChainStore {
         return String.format("f%07d", k);
     }
 
-    /** 만든 저장소의 이름 바꾸기 횟수. */
+    /** Returns the number of renames in a repository built with the same {@code n} and {@code every}. */
     public static int renames(int n, int every) {
         return (n - 1) / every;
     }
 
-    /** 측정용: {@code TraceChainStore <폴더> <개정 수> <이름 바꾸기 간격>} 로 {@code <폴더>/repo} 를 만든다. */
+    /** For measurement: {@code TraceChainStore <directory> <revision count> <rename interval>} builds {@code <directory>/repo} and prints the build time in milliseconds. */
     public static void main(String[] a) throws Exception {
         long t0 = System.nanoTime();
         Path repo = build(Path.of(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
         System.out.println(repo + " built_ms=" + (System.nanoTime() - t0) / 1_000_000);
     }
 
-    /** {@code root} 아래 {@code repo} 에 저장소를 만들어 돌려준다. */
+    /** Builds the repository as {@code repo} under {@code root} and returns its path. */
     public static Path build(Path root, int n, int every) throws Exception {
         Path repo = root.resolve("repo");
         TestHg.Out o = TestHg.run(root, "init", repo.toString());

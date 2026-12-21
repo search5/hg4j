@@ -34,8 +34,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S01 4절, 6절: revlog 색인과 내용 읽기 정답(expected 의 revlog 1010줄 중 보류된 tree 저장소 23줄을 뺀 987줄, expected2 의 revlog 494줄).
- * 한 줄 = 개정 목록 [rev, node, p1, p2, linkrev, 표시, base, 저장 길이, 전체 길이, 내용 SHA-1, 메타].
+ * S01 sections 4 and 6: the expected answers for revlog index and content reads (987 of the 1010 revlog lines in expected, leaving out the 23 lines of the deferred tree repositories, and the 494 revlog lines in expected2).
+ * One line = a revision list [rev, node, p1, p2, linkrev, flags, base, stored length, full length, content SHA-1, metadata].
  */
 class RevlogVectorTest {
     private static String check(RepoLayout layout, Map<String, Object> row) throws Exception {
@@ -116,7 +116,7 @@ class RevlogVectorTest {
             }
             String repo = Json.str(row.get("repo"));
             if (repo.equals("tree")) {
-                continue; // treemanifest 는 보류 형식이라 열지 않는다(F-6)
+                continue; // treemanifest is a deferred format, so it is not opened (F-6)
             }
             if (!repo.equals(current)) {
                 layout = RepoLayout.open(dir.resolve(repo));

@@ -10,9 +10,9 @@ import io.github.search5.hg4j.errors.HgLookupException
 import io.github.search5.hg4j.model.PathEntry
 import io.github.search5.hg4j.model.TreeEntry
 
-/** 흐름 2~4: 이름 해석, 태그, bookmark, branch, 조회, 커밋 목록, 폴더, 파일 읽기. */
+/** Flows 2-4: name resolution, tags, bookmarks, branches, lookups, commit lists, folders, file reads. */
 object Flow02Read {
-    /** 이름 해석: 못 찾으면 null, 모호하면 예외. */
+    /** Resolves a name: null when nothing matches, an exception when the name is ambiguous. */
     fun resolve(hg: Hg, spec: String): NodeId? = when {
         spec.startsWith("refs/heads/") -> {
             val n = spec.removePrefix("refs/heads/")
@@ -103,7 +103,7 @@ object Flow02Read {
         }
     }
 
-    /** annotate(blame): 파일에서 지워지거나 바뀐 줄의 작성자 모으기(호출하는 쪽에서 작성자 집합으로 쓴다). 이진 파일, 없는 파일, 한도 초과는 빈 집합. */
+    /** annotate (blame): collects the authors of the given lines of a file, to be used as an author set by the caller. Binary files, missing files and limit overruns yield an empty set. */
     fun authorsOfLines(hg: Hg, node: NodeId, p: String, lines: Set<Int>): Set<String> = try {
         val r = hg.annotate().setRevision(node).setPath(p).setFollowCopies(true).setIgnoreSpaceAtEol(true).call()
         if (r.isBinary) emptySet()

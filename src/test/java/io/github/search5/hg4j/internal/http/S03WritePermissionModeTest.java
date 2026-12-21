@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 C-32 / D-6: 응용이 권한을 맡는 모드({@code enforceWebPermissions(false)})에서도 쓰기 명령을 GET 으로 보내면 405
- * {@code push requires POST request} 이고 저장소는 그대로다(읽기 전용 거절 403 과 인증 401 앞의 방식 검사는 모드와 무관).
+ * S03 C-32 / D-6: even in the mode where the application handles permissions ({@code enforceWebPermissions(false)}), a write command sent with GET yields 405
+ * {@code push requires POST request} and the repository stays unchanged; the method check, which comes before the read-only refusal (403) and authentication (401), does not depend on the mode.
  */
 class S03WritePermissionModeTest {
     @Test

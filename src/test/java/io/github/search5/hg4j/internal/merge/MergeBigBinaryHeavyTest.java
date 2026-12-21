@@ -39,8 +39,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 M-6, 17.3 {@code big-binary}: 보장 크기(128 MiB) 이진 파일의 병합은 -Xmx256m 에서 내용을 힙에 모으지 않고 판정한다. 한쪽만 바꿈, 양쪽 다르게(이진
- * 충돌), 양쪽이 이력은 달라도 같은 내용(새 개정), 그리고 graft 가 옮기는 큰 파일(새 개정을 쓴다).
+ * S13 M-6, 17.3 {@code big-binary}: merging a binary file of the guaranteed size (128 MiB) decides the result under -Xmx256m
+ * without collecting the content on the heap. Cases: only one side changed, both sides differ (binary conflict), both sides have
+ * different histories but the same content (a new revision), and a big file moved by graft (which writes a new revision).
  */
 class MergeBigBinaryHeavyTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -52,7 +53,7 @@ class MergeBigBinaryHeavyTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** 첫 바이트가 NUL 인 이진 글. 변형은 100번째 바이트만 바꾼다. */
+    /** Binary text whose first byte is NUL. A variant changes only the 100th byte. */
     static FileContent binary(long size, int variant) {
         return () -> new InputStream() {
             long done;
@@ -109,7 +110,7 @@ class MergeBigBinaryHeavyTest {
         SafeFiles.deleteTree(work);
     }
 
-    /** 양쪽이 이력은 다르지만 같은 내용(M-6 의 같은 내용 판정)이면 충돌 없이 부모가 둘인 새 파일 개정이 된다. 판정과 저장 모두 128 MiB 를 힙에 모으지 않는다. */
+    /** When both sides have different histories but the same content (the same-content decision of M-6), there is no conflict and a new file revision with two parents results. Neither the decision nor the storing collects the 128 MiB on the heap. */
     @Test
     @Tag("heavy")
     void 이력은_달라도_내용이_같은_128MiB_이진은_힙에_모으지_않고_새_개정으로_병합한다() throws Exception {
@@ -131,7 +132,7 @@ class MergeBigBinaryHeavyTest {
         SafeFiles.deleteTree(work);
     }
 
-    /** 128 MiB 이진 파일을 한쪽만 바꾼 changeset 을 graft 하면 새 파일 개정을 쓴다(부모가 다르므로). 내용을 힙에 올리지 않고 흘려 쓴다. */
+    /** Grafting a changeset that changed a 128 MiB binary file on one side only writes a new file revision (the parents differ). The content is streamed out without being loaded on the heap. */
     @Test
     @Tag("heavy")
     void graft_가_옮기는_128MiB_이진_개정은_힙에_모으지_않고_쓴다() throws Exception {

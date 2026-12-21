@@ -50,8 +50,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 풀어 둔 stream 을 한 트랜잭션 안에서 저장소에 놓는 일(S08 R-88, R-89): 파일, fncache, 요구 사항 협상, 받은 뒤의 상태 확인(실제 hg
- * 의 verify), 중단하면 흔적 없음, rollback 으로 작업 전 상태, 비어 있지 않은 저장소 거절.
+ * Placing an already unpacked stream into a repository inside a single transaction (S08 R-88, R-89): the files, fncache, requirement
+ * negotiation, the post-receive state check (like real hg {@code verify}), no trace left if aborted, the pre-operation state after rollback, and rejection of a non-empty repository.
  */
 class StreamInstallTest {
     private static RepoBundle repos;
@@ -97,7 +97,7 @@ class StreamInstallTest {
         return dst;
     }
 
-    /** 원본 저장소가 내보내는 STREAM2 를 받아 풀어 둔다. */
+    /** Receives the STREAM2 exported by the source repository and unpacks it. */
     private StreamStage stageOf(Path srcRepo, boolean phaseroots, String as) throws Exception {
         RepoLayout l = RepoLayout.open(srcRepo);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -164,7 +164,7 @@ class StreamInstallTest {
         assertThat(hg(dst, "verify", "-q")).isEmpty();
         assertThat(hg(dst, "log", "-T", "{node}\n", "-r", "0:tip")).isEqualTo(hg(src, "log", "-T", "{node}\n", "-r", "0:tip"));
         assertThat(nodes).extracting(n -> HexFormat.of().formatHex(n)).containsExactly(hg(src, "log", "-T", "{node}\n", "-r", "0:tip").split("\n"));
-        // 파일은 바이트까지 같다(delta 와 저장 배치 그대로)
+        // files are byte-identical (the deltas and storage layout are preserved)
         for (String f : List.of("00changelog.i", "00manifest.i")) {
             assertThat(Files.readAllBytes(dst.resolve(".hg/store/" + f))).isEqualTo(Files.readAllBytes(src.resolve(".hg/store/" + f)));
         }
@@ -181,7 +181,7 @@ class StreamInstallTest {
 
     @Test
     void requirementsAreNegotiatedInBothDirections() throws Exception {
-        // 원본: generaldelta 와 sparserevlog 없음, 받는 쪽 기본: 있음
+        // the source has no generaldelta or sparserevlog; the receiving default has both
         Path old = work.resolve("old");
         assertThat(TestHg.run(work, "init", old.toString(), "--config", "format.usegeneraldelta=0", "--config", "format.sparse-revlog=0",
                 "--config", "format.use-persistent-nodemap=false").rc()).isZero();
@@ -197,7 +197,7 @@ class StreamInstallTest {
         assertThat(lines(dst.resolve(".hg/store/requires"))).doesNotContain("generaldelta", "sparserevlog").contains("revlogv1", "store",
                 "fncache", "dotencode");
         assertThat(hg(dst, "verify", "-q")).isEmpty();
-        // 반대: 받는 쪽이 옛 형식이고 원본이 generaldelta
+        // the reverse: the receiver uses the old format and the source has generaldelta
         Path src = copy("src", "src");
         Path dst2 = work.resolve("dst2");
         assertThat(TestHg.run(work, "init", dst2.toString(), "--config", "format.usegeneraldelta=0", "--config", "format.sparse-revlog=0",
@@ -274,7 +274,7 @@ class StreamInstallTest {
         try (Stream<Path> s = Files.walk(dst.resolve(".hg/store/data"))) {
             assertThat(s.filter(Files::isRegularFile).count()).isZero();
         } catch (java.nio.file.NoSuchFileException ok) {
-            // 폴더째 없어도 된다
+            // the directory may be absent entirely
         }
     }
 
@@ -305,8 +305,8 @@ class StreamInstallTest {
     }
 
     /**
-     * 파일 시스템이 두 항목 이름을 한 파일로 만들면 덮어쓰지 않고 거절하며 저장소는 그대로다. 대소문자를 구분하지 않는 파일
-     * 시스템은 이 환경에 없어 두 폴더가 같은 곳을 가리키는 symlink 로 흉내 낸다(store 부호화가 없는 배치에서만 이름이 겹칠 수 있다).
+     * When the file system would fold two entry names into one file, the install refuses rather than overwriting, and the repository is left unchanged. A case-insensitive file
+     * system is not available here, so two directories pointing at the same place via a symlink stand in for it (names can collide only in a layout without store encoding).
      */
     @Test
     void twoEntriesThatTheFileSystemFoldsIntoOneFileAreRefused() throws Exception {
@@ -330,7 +330,7 @@ class StreamInstallTest {
         assertThat(tree(dst)).isEqualTo(before);
     }
 
-    /** 부호화한 store 이름은 대소문자만 다른 저장소 경로도 대소문자를 접어 견줘서 서로 다르다. */
+    /** Encoded store names stay distinct even when compared case-folded, including paths that differ only in case. */
     @Test
     void encodedStoreNamesStayDistinctWhenCaseIsFolded() throws Exception {
         RepoLayout l = RepoLayout.open(copy("empty", "enc"));

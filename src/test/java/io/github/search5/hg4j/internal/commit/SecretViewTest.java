@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S14 18절 8: 저장소 {@code secretview} 에서 부모 1~4 × 두 보기의 {@code close} 커밋(정답 파일에 없는 구현 시험 항목). */
+/** S14 section 18 item 8: in the repository {@code secretview}, a {@code close} commit on each parent 1 to 4, tried in both views (with and without secret revisions). Not covered by the reference vectors. */
 class SecretViewTest {
     private static String attempt(int rev, boolean includeSecret) throws Exception {
         Path work = Vectors.bundle("S14", "secret-repos.tar.xz").freshCopy("secretview");

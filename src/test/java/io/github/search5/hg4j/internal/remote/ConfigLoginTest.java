@@ -23,11 +23,13 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code [auth]} 항목 고르기(S08 R-20 (3), ). 실제 hg 7.2 를 가짜 401 서버 앞에서 관찰한 것(2026-12-04):
- * 접두에 scheme 이 없으면 plain 글자 접두(대소문자 구분)이고 {@code schemes}(공백으로 나눈 낱말, 기본 {@code https})에 주소 scheme
- * 이 있어야 하며, {@code *} 도 마찬가지다. scheme 이 있는 접두는 host 와 port 가 같고 경로가 접두일 때만 맞고 {@code schemes} 는
- * 보지 않는다. 가장 긴 접두가 이기고 길이가 같으면 먼저 쓴 항목이 이긴다. 사용자 이름이 비었거나 없는 항목은 쓰지 않으며(비밀번호가 빈
- * 항목은 건너뛰지 않고 가장 길면 자격 없음으로 끝난다: ), 주소에 사용자가 있으면 같은 이름이거나 이름 없는 항목(주소의 사용자와 항목의 비밀번호)만 쓴다.
+ * Selection of an {@code [auth]} entry (S08 R-20 (3)). Observed with real hg 7.2 in front of a fake 401 server:
+ * a prefix without a scheme is a plain case-sensitive text prefix, and the URL scheme must appear in {@code schemes} (space-separated words,
+ * default {@code https}); the same holds for {@code *}. A prefix with a scheme matches only when host and port are equal and the path starts
+ * with the prefix path; {@code schemes} is then ignored. The longest prefix wins, and on equal length the entry written first wins. An entry
+ * with an empty or missing username is not used. An entry with an empty password is not skipped: if it has the longest prefix the result is
+ * no credentials. When the URL carries a user, only entries with the same username, or without a username (taking the URL user and the entry
+ * password), are used.
  */
 class ConfigLoginTest {
     private static Login find(String url, String... kv) throws Exception {
@@ -98,7 +100,7 @@ class ConfigLoginTest {
                 "b.prefix", "h.example:8080", "b.username", "ub", "b.password", "pb", "b.schemes", "http"))).isEqualTo("ub:pb");
     }
 
-    /** 실제 hg 7.2 관찰: 비밀번호가 빈(또는 없는) 항목도 접두가 가장 길면 뽑혀 자격 없음으로 끝나고 짧은 항목으로 내려가지 않는다. */
+    /** Observed with real hg 7.2: an entry whose password is empty (or missing) is still selected when its prefix is longest, ending in no credentials rather than falling back to a shorter entry. */
     @Test
     void anEntryWithAnEmptyPasswordStillWinsByPrefixLengthAndEndsWithoutCredentials() throws Exception {
         assertThat(find("http://h.example/r", "a.prefix", "h.example/r", "a.schemes", "http", "a.username", "u", "a.password", "",
@@ -107,10 +109,10 @@ class ConfigLoginTest {
                 "b.prefix", "h.example", "b.schemes", "http", "b.username", "v", "b.password", "q")).isNull();
         assertThat(user(find("http://h.example/r", "a.prefix", "h.example", "a.schemes", "http", "a.username", "u", "a.password", "",
                 "b.prefix", "h.example/r", "b.schemes", "http", "b.username", "v", "b.password", "q"))).isEqualTo("v:q");
-        // 같은 길이면 먼저 쓴 항목이 이긴다: 먼저 쓴 쪽이 비밀번호가 비면 자격 없음
+        // on equal prefix length the entry written first wins, so if it has no password the result is no credentials
         assertThat(find("http://h.example/", "a.prefix", "h.example", "a.schemes", "http", "a.username", "u", "a.password", "",
                 "b.prefix", "h.example", "b.schemes", "http", "b.username", "v", "b.password", "q")).isNull();
-        // 사용자 이름이 없거나 빈 항목은 건너뛰고 다음 항목이 쓰인다
+        // an entry with a missing or empty username is skipped and the next entry is used
         assertThat(user(find("http://h.example/", "a.prefix", "h.example", "a.schemes", "http", "a.password", "p",
                 "b.prefix", "h.example", "b.schemes", "http", "b.username", "v", "b.password", "q"))).isEqualTo("v:q");
         assertThat(user(find("http://h.example/", "a.prefix", "h.example", "a.schemes", "http", "a.username", "", "a.password", "p",
@@ -146,7 +148,7 @@ class ConfigLoginTest {
         return out;
     }
 
-    /** 실제 hg 7.2 관찰(2026-12-04, 가짜 401 서버): username 은 $X, ${X}, 앞의 ~ 를 펼치고 모르는 변수와 가운데의 ~ 와 %X% 는 그대로, password 는 펼치지 않는다. */
+    /** Observed with real hg 7.2 against a fake 401 server: username expands {@code $X}, {@code ${X}} and a leading {@code ~}, while unknown variables, a {@code ~} in the middle and {@code %X%} stay literal; password is never expanded. */
     @Test
     void usernameExpandsEnvironmentVariablesFromTheEnvironmentMapButPasswordDoesNot() throws Exception {
         ConfigSet c = new ConfigSet();
@@ -160,7 +162,7 @@ class ConfigLoginTest {
         c.set("auth", "x.username", "~/q");
         assertThat(ConfigLogin.find(new EffectiveConfig(c, Map.of()), RemoteUrl.parse("http://h.example:8080/r/"),
                 Map.of("HOME", "/home/zz")).user()).isEqualTo("/home/zz/q");
-        // 환경 map 이 없으면(프로세스 환경을 읽지 않음) 펼치지 않는다
+        // without an environment map (the process environment is not read) nothing is expanded
         assertThat(ConfigLogin.find(new EffectiveConfig(c, Map.of()), RemoteUrl.parse("http://h.example:8080/r/")).user())
                 .isEqualTo("~/q");
     }

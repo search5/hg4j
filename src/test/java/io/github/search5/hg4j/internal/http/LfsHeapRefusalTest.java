@@ -25,9 +25,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * S06 T-24d, S09 L-34e: LFS 경로(batch, 객체 GET, 객체 PUT)에서 힙이 모자라 요청을 거절하면 500 이 아니라
- * 503 + {@code Retry-After: 1}(빈 본문, 내부 정보 없음)이고, 거절 뒤 서버는 계속 정상이며 객체를 남기거나 바꾸지 않는다.
- * 주입 자리는 JVM 전체의 값이라 직렬이다.
+ * S06 T-24d, S09 L-34e: when a request on the LFS paths (batch, object GET, object PUT) is refused for lack of heap, the response is not 500 but
+ * 503 with {@code Retry-After: 1} (empty body, no internal information); afterwards the server keeps working and no object is created or changed.
+ * The injection point is JVM-wide, so the test runs serially.
  */
 @Tag("serial")
 class LfsHeapRefusalTest {

@@ -40,9 +40,9 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S04 E-95: 이상한 changegroup 11모양은 {@code HG10UN}(판 01)과 bundle2(판 02)에서 서버의 결과가 같다. E-94: zstd 프레임 머리. */
+/** S04 E-95: the server gives the same result for 11 malformed changegroup shapes in {@code HG10UN} (version 01) and bundle2 (version 02). E-94: the zstd frame header. */
 class IwireBundleShapesTest {
-    /** 구간들: changelog, manifest, 그다음 {이름 조각, 항목들}. */
+    /** The sections: changelog, manifest, then {name chunk, entries}. */
     private static final class Cg {
         final List<List<byte[]>> groups = new ArrayList<>();
         final List<byte[]> names = new ArrayList<>();
@@ -101,7 +101,7 @@ class IwireBundleShapesTest {
         }
     }
 
-    /** 모양들. {@code header} 는 판의 머리 길이(01: 80, 02: 100); linknode 는 머리의 끝 20바이트. */
+    /** The shapes. {@code header} is the version's header length (01: 80, 02: 100); the linknode is the last 20 bytes of the header. */
     private static Map<String, Consumer<Cg>> shapes(int header) {
         Map<String, Consumer<Cg>> m = new LinkedHashMap<>();
         m.put("control", c -> { });
@@ -168,7 +168,7 @@ class IwireBundleShapesTest {
         return out.toByteArray();
     }
 
-    /** 새 저장소에 push 하고 {거절 여부, 들어온 changeset} 을 돌려준다. */
+    /** Pushes into a new repository and returns {whether it was rejected, the changesets that arrived}. */
     private static String push(Path dir, String name, byte[] body) throws Exception {
         Path repo = dir.resolve(name);
         assertThat(TestHg.run(dir, "init", repo.toString(), "--config", "format.use-persistent-nodemap=false").rc()).isZero();
@@ -214,7 +214,7 @@ class IwireBundleShapesTest {
         }
     }
 
-    /** E-95 를 파일 {@code unbundle} 길에서도: 두 형식의 결과가 같고, hg 가 거절하는 모양은 우리도 거절한다. */
+    /** E-95 through the file {@code unbundle} path as well: both formats give the same result, and a shape hg rejects is rejected here too. */
     @Test
     void fileUnbundleOfOddChangegroupsAgreesBetweenFormatsAndWithHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -256,7 +256,7 @@ class IwireBundleShapesTest {
 
     // ---------------------------------------------------------------- E-94
 
-    /** hg 가 만든 흐름 프레임(내용 크기 없음)의 머리에 내용 크기 4바이트나 사전 id 1바이트를 끼운다. */
+    /** Inserts a 4-byte content size or a 1-byte dictionary id into the header of a stream frame made by hg (which carries no content size). */
     private static byte[] reframe(byte[] bundle, Long contentSize, Integer dictId) {
         int at = 8 + java.nio.ByteBuffer.wrap(bundle, 4, 4).getInt();
         assertThat(bundle[at + 4] & 0xe3).as("흐름 프레임").isZero();
@@ -274,7 +274,7 @@ class IwireBundleShapesTest {
         return o.toByteArray();
     }
 
-    /** 새 저장소에 파일로 unbundle: 거절은 hg4j 의 예외여야 한다(E-79). */
+    /** Unbundles from a file into a new repository: a rejection must be an hg4j exception (E-79). */
     private static String unbundle(Path dir, String name, byte[] bundle) throws Exception {
         Path repo = dir.resolve(name);
         assertThat(TestHg.run(dir, "init", repo.toString(), "--config", "format.use-persistent-nodemap=false").rc()).isZero();
@@ -308,7 +308,7 @@ class IwireBundleShapesTest {
             for (long off : new long[] {1, -1, 100, -100}) {
                 assertThat(unbundle(dir, "size" + off, reframe(zs, real + off, null))).as("%d", off).isEqualTo("rejected ");
             }
-            // 서버 push 의 길도 같다(push 는 replycaps 가 있어야 한다)
+            // the server push path behaves the same (a push needs replycaps)
             byte[] sent = request(changegroupOf(zs), Bundle2Writer.Compression.ZSTD);
             int from = 8 + java.nio.ByteBuffer.wrap(sent, 4, 4).getInt();
             long size;

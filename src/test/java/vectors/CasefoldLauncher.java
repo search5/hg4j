@@ -40,9 +40,12 @@ import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder;
 import org.junit.platform.launcher.core.LauncherFactory;
 
 /**
- * Gradle 없이 컨테이너 안에서 시험을 돌리는 실행기({@code scripts/casefold/run.sh}).
- * 인자: {@code <기록 파일> <조각 번호> <조각 수> <태그 식> [클래스 이름 정규식]}.
- * 기록 파일에 실패와 건너뜀을 한 줄 머리({@code FAIL}, {@code ABORT}, {@code SKIP})로 적고 끝에 {@code DONE} 요약을 적는다.
+ * Launcher that runs the tests inside a container without Gradle (used by {@code scripts/casefold/run.sh}).
+ * <p>
+ * Arguments: {@code <log file> <shard index> <shard count> <tag expression> [class name regex]}. Test classes that match the tag
+ * expression and the optional regex are sorted by name and distributed round-robin over the shards; this process runs one shard.
+ * The log file receives one line per class ({@code CLASS}) and one entry per failure or skip, each starting with a keyword
+ * ({@code FAIL}, {@code ABORT}, {@code SKIP}), and ends with a {@code DONE} summary of the counts.
  */
 public final class CasefoldLauncher {
     private CasefoldLauncher() {}

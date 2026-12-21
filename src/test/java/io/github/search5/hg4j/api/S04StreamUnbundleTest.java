@@ -54,8 +54,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * stream bundle 파일의 {@code unbundle}(S04 E-55c, 10.4 "받는 쪽의 적용", E-61b): 빈 저장소에만 한 트랜잭션으로 놓고, {@code phaseroots}
- * 항목은 바이트 그대로 놓으며, 거절하면 저장소에 흔적이 없다.
+ * {@code unbundle} of a stream bundle file (S04 E-55c, 10.4 "applying on the receiving side", E-61b): it is applied only to an empty repository, in one transaction; the {@code phaseroots}
+ * entries are written byte for byte; and a rejection leaves no trace in the repository.
  */
 class S04StreamUnbundleTest {
     private Path work;
@@ -73,7 +73,7 @@ class S04StreamUnbundleTest {
         }
     }
 
-    // ---- 도구
+    // ---- helpers
 
     private static String hg(Path cwd, String... args) throws Exception {
         TestHg.Out o = TestHg.run(cwd, args);
@@ -183,7 +183,7 @@ class S04StreamUnbundleTest {
         return f;
     }
 
-    // ---- 받기
+    // ---- receiving
 
     @Test
     void aStreamBundleMadeByHgIsAppliedLikeHg() throws Exception {
@@ -203,7 +203,7 @@ class S04StreamUnbundleTest {
         }
     }
 
-    /** S04 phaseroots 정답 18장면의 "unbundle 뒤 상태": 우리가 만든 stream 파일을 받는 쪽의 publish 값이 true 일 때와 false 일 때 모두 같은 상태. */
+    /** The "state after unbundle" of the 18 recorded S04 phaseroots scenes: the same state whether the receiving side's publish value is true or false for the stream file we built. */
     @Test
     void phaseRootsScenesGiveHgStateAfterOurUnbundle() throws Exception {
         List<String> failures = new ArrayList<>();
@@ -213,7 +213,7 @@ class S04StreamUnbundleTest {
             String name = e.getKey();
             Map<String, Object> want = Json.map(e.getValue());
             if (want.containsKey("refused")) {
-                continue; // 만들 때 거절하는 장면(파일이 없다)
+                continue; // a scene that is rejected at build time (there is no file)
             }
             Path scene = repos.freshCopy(name);
             try {
@@ -285,7 +285,7 @@ class S04StreamUnbundleTest {
         }
     }
 
-    /** E-55e: changeset 만 조건이다. 있던 작업 폴더의 파일은 그대로이고 strip 으로 비운 저장소는 받는다. */
+    /** E-55e: only changesets are a condition. Files in an existing working folder are left as they are, and a repository emptied by strip accepts the stream. */
     @Test
     void aRepositoryEmptiedByStripAndWithBookmarksIsAccepted() throws Exception {
         Path file = hgStreamBundle(source(), "none-v2;stream=v2");
@@ -299,7 +299,7 @@ class S04StreamUnbundleTest {
         assertThat(Files.readString(dst.resolve("untracked"))).isEqualTo("u\n");
     }
 
-    /** S08 R-80: secret 으로 받기를 켜면 파일의 phaseroots 보다 우선해 새 changeset 이 모두 secret 이다. */
+    /** S08 R-80: when receiving as secret is enabled, it takes precedence over the file's phaseroots and every new changeset is secret. */
     @Test
     void newAsSecretMakesEveryReceivedChangesetSecret() throws Exception {
         Path src = source();
@@ -315,7 +315,7 @@ class S04StreamUnbundleTest {
         assertThat(roots(dst)).isNull();
     }
 
-    // ---- 거절
+    // ---- rejection
 
     @Test
     void aNonEmptyRepositoryIsRefused() throws Exception {
@@ -364,7 +364,7 @@ class S04StreamUnbundleTest {
         }
     }
 
-    /** 잘린 파일의 글은 hg 처럼 "stream ended unexpectedly" 이고 저장소에 흔적이 없다. */
+    /** The text for a truncated file is "stream ended unexpectedly", as in hg, and the repository keeps no trace. */
     @Test
     void truncatedFilesAtSeveralLengthsLeaveNothingAndSayHowItEnded() throws Exception {
         Path file = hgStreamBundle(source(), "none-v2;stream=v2");
@@ -380,7 +380,7 @@ class S04StreamUnbundleTest {
         }
     }
 
-    /** 6806: 파일 원본의 pull 은 hg 처럼 거절한다. */
+    /** 6806: like hg, pulling from a file source is rejected. */
     @Test
     void pullOfAStreamFileIsRefused() throws Exception {
         Path file = hgStreamBundle(source(), "none-v2;stream=v2");
@@ -395,7 +395,7 @@ class S04StreamUnbundleTest {
         assertThat(tree(dst)).isEqualTo(before);
     }
 
-    /** E-55e share(176절 8706): 빈 원본의 share 는 hg 처럼 받아 원본의 store 에 놓는다. rollback 은 둘 다 빈 저장소로 되돌린다. */
+    /** E-55e share (section 176, 8706): like hg, a share of an empty source accepts the stream and places it in the source's store. Rollback returns both to empty repositories. */
     @Test
     void unbundleIntoAShareStoresInTheSourceLikeHg() throws Exception {
         Path file = hgStreamBundle(source(), "none-v2;stream=v2");
@@ -427,7 +427,7 @@ class S04StreamUnbundleTest {
         }
     }
 
-    /** E-55e share: share-safe 가 아닌 share 에서 원본이 선언하지 않은 형식의 stream 은 거절한다(hg 는 share 의 requires 에만 적는다). */
+    /** E-55e share: in a share that is not share-safe, a stream in a format the source did not declare is rejected (hg writes only to the share's requires). */
     @Test
     void aShareWithoutShareSafeRefusesFormatsTheSourceDoesNotDeclare() throws Exception {
         Path file = hgStreamBundle(source(), "none-v2;stream=v2");
@@ -451,7 +451,7 @@ class S04StreamUnbundleTest {
         return work.resolve(name);
     }
 
-    /** 6806: 형식 요구가 다른 빈 저장소(fncache 없음, zlib)는 hg 와 같은 요구 합치기를 한다. */
+    /** 6806: an empty repository with different format requirements (no fncache, zlib) merges requirements the same way hg does. */
     @Test
     void receivingRepositoriesOfOtherFormatsMergeRequirementsLikeHg() throws Exception {
         Path file = hgStreamBundle(source(), "none-v2;stream=v2");
@@ -477,7 +477,7 @@ class S04StreamUnbundleTest {
         }
     }
 
-    /** 6807: 뿌리가 여럿인 저장소를 secret 으로 받으면 모든 뿌리가 secret 이다. */
+    /** 6807: receiving as secret a repository with several roots makes every root secret. */
     @Test
     void newAsSecretCoversEveryRootOfAStreamWithSeveralRoots() throws Exception {
         Path src = source();
@@ -493,7 +493,7 @@ class S04StreamUnbundleTest {
         hg(dst, "verify", "-q");
     }
 
-    /** 6806: LFS 와 largefiles 저장소의 stream 파일은 놓이고, 파일에 없는 객체는 결과에 알린다. */
+    /** 6806: the stream file of an LFS or largefiles repository is applied, and objects missing from the file are reported in the result. */
     @Test
     void lfsAndLargefilesStreamFilesApplyAndReportTheMissingObjects() throws Exception {
         for (String extension : new String[] {"lfs", "largefiles"}) {
@@ -514,20 +514,20 @@ class S04StreamUnbundleTest {
             UnbundleResult r = unbundle(dst, file);
             assertThat(r.newNodes()).as(extension).hasSize(1);
             assertThat(r.unfetchedObjects()).as(extension).hasSize(1);
-            // 원본은 publishing 이라 phaseroots 가 담기지 않아 받은 쪽은 public 이다(E-55c)
+            // the source is publishing, so no phaseroots are included and the receiving side is public (E-55c)
             assertThat(log(dst)).as(extension).isEqualTo(log(src).replace(" draft ", " public "));
         }
     }
 
     /**
-     * 잘린 stream 파일의 거절 글. 실제 hg 의 {@code unbundle} 은 이 자리에서 다른 스레드의 추적을 내며 죽는데, 처음
-     * 나오는 {@code (got N bytes, expected M)} 이 잘린 자리의 값이다(뒤의 abort 줄은 따라 나는 값이라 따르지 않는다).
+     * The rejection text for a truncated stream file. Real hg {@code unbundle} dies at this point with another thread's trace; the first
+     * {@code (got N bytes, expected M)} is the value at the truncation point (the abort line after it is a consequence, so it is not followed).
      */
     @Test
     void truncatedStreamFilesReportTheSameByteCountsAsHg() throws Exception {
         byte[] whole = Files.readAllBytes(hgStreamBundle(source(), "none-v2;stream=v2"));
         List<String> diffs = new ArrayList<>();
-        for (int less : new int[] {50, 140, 320, 500}) { // 끝 표시 안에서 자른 것(5)은 hg 의 값이 앞 조각의 크기라 견주지 않는다
+        for (int less : new int[] {50, 140, 320, 500}) { // truncations inside the end marker (5) are not compared, because hg's value is the size of the preceding chunk
             Path f = work.resolve("cut" + less + ".hg");
             Files.write(f, Arrays.copyOf(whole, whole.length - less));
             TestHg.Out o = TestHg.run(emptyRepo("theirs" + less, null), "unbundle", f.toString());
@@ -549,7 +549,7 @@ class S04StreamUnbundleTest {
         assertThat(diffs).isEmpty();
     }
 
-    /** S07 R-116: wire push({@code unbundle} 명령)의 stream2 파트는 거절하고 아무것도 남기지 않는다. */
+    /** S07 R-116: the stream2 part of a wire push ({@code unbundle} command) is rejected and nothing is left behind. */
     @Test
     void aStreamPushedOverTheWireIsRejected() throws Exception {
         byte[] bundle = Files.readAllBytes(hgStreamBundle(source(), "none-v2;stream=v2"));
@@ -571,7 +571,7 @@ class S04StreamUnbundleTest {
         assertThat(tree(dst)).isEqualTo(before);
     }
 
-    /** stream 파일을 놓는 중에 잠금 없이 읽는 쪽은 빈 저장소나 전부를 본다(색인을 마지막에 놓음). */
+    /** A reader without a lock while a stream file is being applied sees either an empty repository or the whole result (the index is written last). */
     @Test
     void readersWithoutLocksSeeNothingOrEverythingDuringUnbundle() throws Exception {
         hg(work, "init", "many");

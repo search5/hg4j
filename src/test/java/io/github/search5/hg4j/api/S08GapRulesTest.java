@@ -32,7 +32,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S08 재감사(2차) ② 공백 메우기: R-65, R-78, R-101, R-104(그리고 R-104a 의 표지 파일). */
+/** Gap-filling checks for S08: R-65, R-78, R-101, R-104 (and the marker file of R-104a). */
 class S08GapRulesTest {
     private static RepoBundle repos;
     private Path work;
@@ -67,7 +67,7 @@ class S08GapRulesTest {
         }
     }
 
-    // ---- S08 R-101, R-104: fork 는 dirstate, 작업 파일, journal, undo 를 만들지 않고 같은 파일 시스템이면 revlog 를 복사하지 않고 임시 파일도 없다
+    // ---- S08 R-101, R-104: fork creates no dirstate, working files, journal or undo; on the same file system it does not copy revlogs and leaves no temporary file
     @Test
     void r101r104ForkMakesNoDirstateWorkingFilesJournalOrUndoAndHardLinksTheRevlogs() throws Exception {
         Path src = copy("src", "src");
@@ -91,13 +91,13 @@ class S08GapRulesTest {
         assertThat(linked).isGreaterThan(0);
     }
 
-    // ---- S08 R-65: 실패하면 만들다 만 출력 파일을 지우고 저장소는 바뀌지 않는다
+    // ---- S08 R-65: on failure the half-written output file is deleted and the repository is unchanged
     @Test
     void r65AFailingBundleLeavesNoPartialOutputAndNoTemporaryFile() throws Exception {
         Path src = copy("src", "src");
         try (Stream<Path> s = Files.walk(src.resolve(".hg/store/data"))) {
             for (Path p : s.filter(Files::isRegularFile).toList()) {
-                Files.write(p, new byte[0]); // 파일 개정을 읽다가 실패하게 한다
+                Files.write(p, new byte[0]); // makes reading a file revision fail
             }
         }
         Path out = work.resolve("out.hg");
@@ -110,7 +110,7 @@ class S08GapRulesTest {
         }
     }
 
-    // ---- S08 R-78: 훅 환경 HG_SOURCE=unbundle, HG_URL=bundle:<파일>
+    // ---- S08 R-78: hook environment HG_SOURCE=unbundle, HG_URL=bundle:<file>
     @Test
     void r78UnbundleHooksSeeSourceUnbundleAndUrlBundleColonFile() throws Exception {
         Path src = copy("src", "src");
@@ -129,7 +129,7 @@ class S08GapRulesTest {
         assertThat(lines.get(0)).startsWith("unbundle bundle:").endsWith("out.hg");
     }
 
-    // ---- S08 3절 path://, R-33: 원격 주소 전용이면 거절하고, 로컬 원본을 허용하면 [paths] 로 푼다
+    // ---- S08 section 3 path://, R-33: a remote-only address is rejected, and when a local source is allowed it is resolved through [paths]
     @Test
     void s3PathAliasesAreResolvedOnlyWhenLocalSourcesAreAllowed() throws Exception {
         for (boolean allowLocal : new boolean[] {false, true}) {

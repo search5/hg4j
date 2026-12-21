@@ -58,30 +58,33 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S08 정답(vectors/S08, 291 장면)의 로컬 부분을 공개 API 로 돌린다: 원본이 로컬 경로인 pull, bundle 파일 unbundle, bundle 만들기,
- * fork. HTTP 와 SSH 원본 장면은 {@code S08RemoteVectorTest} 가 돌린다(명세 15절의 판정 규칙을 그대로 JUnit 으로 옮김: 저장소 상태를 실제 hg 로 읽어
- * 견주고, 성공한 작업은 hg rollback 으로 작업 전 상태가 되는지 확인한다). 한 장면만: 환경 변수 {@code S08_ONLY=<id 일부>}.
+ * Runs the local part of the S08 recordings (vectors/S08, 291 scenes) through the public API: pull from a local-path source,
+ * unbundle of a bundle file, bundle creation and fork. The HTTP and SSH source scenes are run by {@code S08RemoteVectorTest}. The
+ * verdict rules of specification section 15 are carried over to JUnit as they are: the repository state is read with real hg and
+ * compared, and a successful operation must return to the pre-operation state through hg rollback. To run a single scene, set the
+ * environment variable {@code S08_ONLY=<part of the id>}.
  */
 @Order(4)
-@Tag("slow") // 정답 재생이 몇 분씩 걸리는 클래스: slowTest 가 모아 둘 병렬로 돌린다(BUILD.md)
+@Tag("slow") // slow test class: replaying the recordings takes minutes, so slowTest collects it and runs it in parallel (BUILD.md)
 class S08VectorTest {
     private static final String HG = "/usr/bin/hg";
     /**
-     * 의도적 차이 목록(정답 파일은 고치지 않고 이 서버의 값을 기대한다).
+     * List of intentional differences (the recorded files are not edited; the values of this server are expected instead).
      * <ul>
-     *   <li>{@code bundle-branch}: hg 는 bundle 의 {@code -b} 를 무시해 3개를 담지만 이 서버는 branch 로 실제로 골라 base 를 뺀 1개를
-     *       담는다(R-60, U-S08-9 A). 정답의 count 대신 1 을 기대한다.</li>
-     *   <li>{@code secret-option@local}, {@code @http}, {@code @ssh}: hg 는 secret 으로 받는 pull 에서도 원격 bookmark 를 반영하지만 이
-     *       서버는 반영하지 않는다(R-80 의 4, S08 D-12 서버 결정). bookmarks 는 작업 전 값이고 나머지 상태는 정답과 같아야 한다. http 와 ssh 장면은
-     *       {@code S08RemoteVectorTest} 의 범위이므로 이 시험은 local 만 돌리지만 같은 목록을 쓰도록 이름을 모두 적어 둔다.</li>
+     *   <li>{@code bundle-branch}: hg ignores {@code -b} for bundle and packs 3 changesets, whereas this server really selects by
+     *     branch and packs 1 with the base left out (R-60, U-S08-9 A). 1 is expected instead of the recorded count.</li>
+     *   <li>{@code secret-option@local}, {@code @http}, {@code @ssh}: even for a pull that receives as secret, hg reflects remote
+     *     bookmarks, but this server does not (item 4 of R-80, the server decision S08 D-12). The bookmarks keep their pre-operation
+     *     value and the rest of the state must equal the recording. The http and ssh scenes belong to {@code S08RemoteVectorTest}, so
+     *     this test runs only the local one, but all names are listed so that both tests use the same list.</li>
      * </ul>
      */
     private static final Set<String> KNOWN_DIFFERENCES = Set.of("bundle-branch");
-    /** 일부만 옮기는 fork 의 marker 보존(S08 R-98, C-6)이 정답(기본 설정의 hg 는 marker 를 옮기지 않음)과 다른 장면. */
+    /** Scene where preserving markers in a fork that carries only some changesets (S08 R-98, C-6) differs from the recording (hg with default settings does not carry markers). */
     private static final Set<String> FORK_KEEPS_MARKERS = Set.of("fork-obspub");
     private static final Set<String> SECRET_NO_BOOKMARKS = Set.of("secret-option@local", "secret-option@http", "secret-option@ssh");
 
-    // ------------------------------------------------------------------ 실제 hg(블랙박스)
+    // ------------------------------------------------------------------ real hg (black box)
     record Run(int rc, String out, String err) {}
 
     static Run hg(Path home, List<String> args) throws IOException, InterruptedException {
@@ -125,7 +128,7 @@ class S08VectorTest {
         return out;
     }
 
-    /** 저장소의 논리 상태(파일 배치와 저장 선택, 캐시는 보지 않는다). */
+    /** The logical state of a repository (file layout and storage choices; caches are not looked at). */
     static Map<String, Object> state(Path home, Path repo) throws IOException, InterruptedException {
         Path dot = repo.resolve(".hg");
         Map<String, Object> st = new TreeMap<>();
@@ -218,7 +221,7 @@ class S08VectorTest {
         return h;
     }
 
-    // ------------------------------------------------------------------ 장면 실행
+    // ------------------------------------------------------------------ scene execution
     private record Outcome(boolean ok, String cls, String message, Map<String, Object> extra) {}
 
     private static Hg open(Path repo, boolean allowLocal, boolean secret) throws Exception {
@@ -390,13 +393,13 @@ class S08VectorTest {
                 }
             }
             if (KNOWN_DIFFERENCES.contains(Json.str(sc.get("id")))) {
-                // 명세가 hg 와 의도적으로 다르다고 정한 장면(U-S08-9 A): 정답 대신 이 서버의 기대값을 본다
+                // a scene that the specification deliberately defines as different from hg (U-S08-9 A): this server's expected value is checked instead of the recording
                 if (!"1".equals(got.get("count"))) {
                     bad.add(tag + "branch 로 고른 bundle 은 base 를 뺀 1개여야 한다: " + got.get("count"));
                 }
                 continue;
             }
-            // 비교
+            // comparison
             boolean wantOk = Boolean.TRUE.equals(w.get("ok"));
             if (wantOk != out.ok()) {
                 bad.add(tag + "ok 정답 " + wantOk + " 후보 " + out.ok() + " " + out.cls() + " " + out.message());
@@ -406,7 +409,7 @@ class S08VectorTest {
                     Map<String, Object> wm = new TreeMap<>(Json.map(w.get("state")));
                     @SuppressWarnings("unchecked")
                     Map<String, Object> gm = new TreeMap<>((Map<String, Object>) got.get("state"));
-                    wm.put("bookmarks", before.get("bookmarks")); // 원격 bookmark 를 반영하지 않으므로 작업 전 그대로여야 한다
+                    wm.put("bookmarks", before.get("bookmarks")); // remote bookmarks are not reflected, so they must stay as before the operation
                     if (!normalize(wm).equals(normalize(gm))) {
                         bad.add(tag + "state(bookmarks 는 작업 전) 정답 " + wm + " 후보 " + gm);
                     }
@@ -424,8 +427,8 @@ class S08VectorTest {
                         Json.list(step.get("ignore_state")).forEach(x -> drop.add(Json.str(x)));
                     }
                     if (FORK_KEEPS_MARKERS.contains(Json.str(sc.get("id")))) {
-                        // 정답은 기본 설정의 hg(evolution 꺼짐)라 marker 를 옮기지 않는다. 명세 R-98 과 C-6 은 일부만 옮기는 fork 도
-                        // 옮기는 changeset 에 관한 marker 를 보존한다고 정했으므로(fork-obs 와 같은 이유) 이 장면도 marker 는 비교하지 않는다
+                        // the recording is real hg with default settings (evolution off), so it carries no markers. R-98 and C-6 of the specification say that even a
+                        // fork carrying only some changesets preserves the markers about the changesets it carries (same reason as fork-obs), so markers are not compared for this scene either
                         // 
                         drop.add("obsmarkers");
                     }
@@ -514,7 +517,7 @@ class S08VectorTest {
                         if (!brs.isEmpty()) {
                             c.setBranches(brs);
                         }
-                        c.setFetchObjects(lfs); // 정답의 재생 규칙: lfs=1 이 있을 때만 객체를 가져온다(R-90)
+                        c.setFetchObjects(lfs); // replay rule of the recording: objects are fetched only when lfs=1 is present (R-90)
                         PullResult r = c.call();
                         if (lfs) {
                             List<String> missing = new ArrayList<>();
@@ -671,7 +674,7 @@ class S08VectorTest {
             }
         }
         out.put("copied_hooks", hooks);
-        // 어느 쪽에 써도 상대의 파일 내용은 그대로여야 한다(실제 hg 로 커밋)
+        // whichever side is written to, the other side's file content must stay unchanged (committed with real hg)
         for (Object[] c : new Object[][] {{dst, src, "write_fork_keeps_source"}, {src, dst, "write_source_keeps_fork"}}) {
             Path a = (Path) c[0];
             Path b = (Path) c[1];

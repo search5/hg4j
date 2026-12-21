@@ -46,7 +46,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S09 1절 표, L-13, L-16, L-17, L-60: {@code Hg.lfsFiles()} 와 정답 {@code reads}(8 개정) 및 그 내용. */
+/** S09 section 1 table, L-13, L-16, L-17, L-60: {@code Hg.lfsFiles()} against the recorded {@code reads} answers (8 revisions) and their contents. */
 class S09LfsFilesApiTest {
     private Path repos;
 
@@ -139,7 +139,7 @@ class S09LfsFilesApiTest {
         Path objects = repos.resolve("lfs/.hg/store/lfs/objects");
         try (Hg hg = Hg.open(repos.resolve("lfs"))) {
             assertThat(list(hg, 0, LfsMode.ALL, false, true)).allSatisfy(f -> assertThat(f.objectState()).isEqualTo(LfsObjectState.PRESENT));
-            // 객체를 모두 지워도 목록은 같고 상태만 MISSING 이다(L-17, L-60)
+            // even after all objects are deleted the list stays the same and only the state becomes MISSING (L-17, L-60)
             List<String> before = list(hg, 0, LfsMode.ALL, false, false).stream().map(S09LfsFilesApiTest::line).toList();
             try (Stream<Path> s = Files.walk(objects)) {
                 for (Path p : s.filter(Files::isRegularFile).toList()) {
@@ -205,7 +205,7 @@ class S09LfsFilesApiTest {
 
     @Test
     void unreadablePointerFailsNamingPathAndRevisionNotAnEmptyList() throws Exception {
-        // 개정 표시 0x2000 이 붙었는데 저장 글이 포인터가 아닌 filelog 개정(남이 만든 데이터)
+        // a filelog revision with the 0x2000 revision flag whose stored text is not a pointer (data made by someone else)
         Path plain = repos.resolve("plain");
         Files.writeString(plain.resolve(".hg/store/requires"), "lfs\n", StandardCharsets.ISO_8859_1, java.nio.file.StandardOpenOption.APPEND);
         Path idx = plain.resolve(".hg/store/data/a.i");

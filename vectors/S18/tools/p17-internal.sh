@@ -1,4 +1,4 @@
-# internal 단계(phaseroots 에 96 을 손으로 씀)의 가려짐: 21 은 가려짐(internal 잎), 23 은 북마크 live 가 붙들어 안 가려진 internal (저장소 r10).
+# Hiding with the internal phase (96 written into phaseroots by hand): 21 is hidden (an internal leaf), while 23 stays visible because the live bookmark pins it (repository r10).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; rm -rf $B/r10; cp -r $B/r.pristine $B/r10; cd $B/r10
 printf '96 %s\n96 %s\n' $n21 $n23 >> .hg/store/phaseroots
 echo "# r10: .hg/store/phaseroots 에 '96 <21 의 node>' 와 '96 <23 의 node>' 를 덧붙임. 21=$s21(bm2), 23=$s23(tagged, 북마크 live)" >> $OUT

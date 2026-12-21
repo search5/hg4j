@@ -31,8 +31,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * S17 RT-9 의 도우미: 작은 힙에서 이미 기록이 많은 저장소에 새 기록 20만개를 받는다(시험이 {@code -Xmx256m} 로 새 JVM 에서 부른다).
- * 인자: 저장소 폴더, 이미 있는 기록 수, 새 기록 수. 성공하면 {@code OK <새 기록 수>} 를 낸다.
+ * Helper for S17 RT-9: receives a large batch of new obsolescence markers (200,000 in the test) into a repository that may
+ * already hold many, running under a small heap. The test launches it in a fresh JVM with {@code -Xmx256m}.
+ *
+ * <p>Arguments: repository directory, number of existing markers, number of new markers. On success it prints
+ * {@code OK N size=... maxMemory=...}; a rejected push prints {@code REJECTED} and exits with status 2.
  */
 public final class ObsHeapMain {
     private ObsHeapMain() {}

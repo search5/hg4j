@@ -42,10 +42,11 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * S10 B-67, B-67a, B-67b(2026-12-06, SP-k): hidden 개정을 이름으로 가리킬 때의 오류 글이 실제 hg 7.2 의 {@code abort: } 뒤 글(첫 줄과 힌트 줄)과
- * 같다. 개정 9가지 경우(폐기, 대체 하나, 쪼개짐, 연쇄, 폐기로 끝나는 연쇄, 보이는 obsolete 를 낀 연쇄, 모르는 대체, 갈림, secret 폐기)와 이름
- * 형식 5가지(번호, 음수, 12자, 6자 접두, 40자)와 1~2자 접두(모호성), 전역 tag 와 전부 hidden 인 branch(없는 이름), bookmark(pin)를 전부 견준다.
- * 이전 시험은 오류 종류만 견줬다. 정답은 녹화(HG4J_HG_LIVE=1 로 다시 녹화)에서 재생한다.
+ * S10 B-67, B-67a, B-67b (SP-k): the error text for naming a hidden revision equals the text real hg 7.2 prints after {@code abort: }
+ * (the first line and the hint line). It compares nine revision cases (pruned, one successor, split, chain, chain ending in a prune,
+ * chain through a visible obsolete revision, unknown successor, divergence, pruned secret), five name forms (number, negative number, 12 characters,
+ * 6-character prefix, 40 characters), 1-2 character prefixes (ambiguity), a global tag, a branch whose revisions are all hidden (unknown name) and a
+ * bookmark (pin). The expected answers are replayed from a recording; re-record with HG4J_HG_LIVE=1.
  */
 @Tag("serial")
 class HiddenTextHgTest {
@@ -67,7 +68,7 @@ class HiddenTextHgTest {
         hg(dir, "commit", "-A", "-m", "c" + i, "-u", "t", "-d", "0 0");
     }
 
-    /** marker 의 시각도 고정해야 녹화한 저장소가 결정적이다. 만든 순서대로 늘어나는 시각을 준다(이 클래스는 serial). */
+    /** Marker timestamps must also be fixed for the recorded repository to be deterministic; each marker gets an increasing timestamp in creation order (this class is serial). */
     private static int markerClock;
 
     private static void obsolete(Path dir, String... nodes) throws Exception {
@@ -81,9 +82,9 @@ class HiddenTextHgTest {
     }
 
     /**
-     * 녹화의 열쇠로 쓰는 장면 설명이므로 글자를 바꾸면 녹화가 무효가 된다. 실제로 {@code build} 가 만드는 저장소는 개정 0~40 이고 bookmark 는
-     * {@code bk} 하나(개정 14)뿐이다. 설명의 "27 bookmark bk2" 는 이 저장소에 없고, 개정 28~40 은 {@code build} 끝의 폐기와 대체 표식
-     * (갈림, 부분집합, 폐기된 대체, 갈린 대체를 낀 연쇄)을 만든다.
+     * Scene description used as the recording key, so changing its text invalidates the recording. The repository that {@code build} actually creates has revisions 0-40
+     * and a single bookmark, {@code bk} (revision 14). The "27 bookmark bk2" in the description does not exist in this repository, and revisions 28-40 come from the
+     * prune and successor markers at the end of {@code build} (divergence, subset, pruned successor, chain through a diverged successor).
      */
     private static final String SCRIPT = String.join("\n",
             "0 base; 1..: 각각 0 의 자식(별도 head)",
@@ -92,7 +93,7 @@ class HiddenTextHgTest {
             "probes: 번호, 음수, 12자, 6자, 40자, 1~2자 접두, gt, hb, bk, tip",
             "marker 시각: 만든 순서대로 1, 2, ... 초");
 
-    /** 저장소를 만든다(번호 개정 0~40, 태그 개정 하나 포함). 모든 시각을 고정해 node 가 결정적이다. */
+    /** Builds the repository (numbered revisions 0-40, including one tag revision). All timestamps are fixed so the nodes are deterministic. */
     private static void build(Path dir) throws Exception {
         markerClock = 0;
         hg(dir, "init", ".");
@@ -102,9 +103,9 @@ class HiddenTextHgTest {
             commit(dir, i);
         }
         hg(dir, "update", "-q", "-r", "0");
-        commit(dir, 24); // 개정 24
+        commit(dir, 24); // revision 24
         hg(dir, "update", "-q", "-r", "0");
-        hg(dir, "tag", "-f", "-r", "24", "gt", "-u", "t", "-d", "0 0"); // 개정 25: 태그 개정(0 의 자식)
+        hg(dir, "tag", "-f", "-r", "24", "gt", "-u", "t", "-d", "0 0"); // revision 25: the tag revision (a child of 0)
         hg(dir, "update", "-q", "-r", "0");
         hg(dir, "branch", "-q", "hb");
         commit(dir, 26);
@@ -139,7 +140,7 @@ class HiddenTextHgTest {
         obsolete(dir, n[24]);
         obsolete(dir, n[26]);
         obsolete(dir, n[27]);
-        // 갈림(둘 이상의 서로 다른 집합), 부분집합은 쪼개짐 하나, 쪼개짐의 한 대체가 폐기, 갈린 대체를 낀 연쇄
+        // divergence (two or more different sets), a subset that is one split, a split whose one successor is pruned, and a chain through a diverged successor
         obsolete(dir, n[28], n[29]);
         obsolete(dir, n[28], n[30]);
         obsolete(dir, n[31], n[32], n[33]);
@@ -192,7 +193,7 @@ class HiddenTextHgTest {
             int count = Integer.parseInt(hg(dir, "--hidden", "log", "-r", "tip", "-T", "{rev}")) + 1;
             Map<String, Object> answers = new LinkedHashMap<>();
             for (String p : probes(dir, count)) {
-                // 이름이 `-` 로 시작해도 옵션으로 읽히지 않게 --rev= 로 준다. --hidden 은 주지 않는다
+                // pass the name as --rev= so a name starting with `-` is not read as an option; --hidden is not given
                 answers.put(p, normalize(TestHg.run(dir, "log", "--rev=" + p, "-T", "{node}")));
             }
             Map<String, Object> data = new LinkedHashMap<>();
@@ -205,7 +206,7 @@ class HiddenTextHgTest {
         }
     }
 
-    /** 녹화(표준판)의 저장소를 되살려 Rust 7.2.4 에게 같은 이름들을 물어도 같은 글이다. */
+    /** Restoring the repository of the recording (the standard build) and asking the same names of the Rust build 7.2.4 yields the same text. */
     @SuppressWarnings("unchecked")
     @Test
     void rust_판_hg_도_녹화와_같은_글을_낸다() throws Exception {
@@ -272,7 +273,7 @@ class HiddenTextHgTest {
         assertThat(answers.values()).anyMatch(v -> ((String) v).contains("was split as: "));
         assertThat(answers.values()).anyMatch(v -> ((String) v).contains("was rewritten as: "));
         assertThat(answers.values()).anyMatch(v -> ((String) v).contains("is pruned"));
-        assertThat(answers.values()).anyMatch(v -> ((String) v).contains("has diverged")); // 갈림은 hg 가 한 집합을 고르지 않고 이 글이다(명세 B-67a 표에 없음: 정정 후보)
+        assertThat(answers.values()).anyMatch(v -> ((String) v).contains("has diverged")); // for divergence hg does not pick one set; it prints this text (absent from the B-67a table in the specification)
         assertThat(diffs).as("hg 와 다른 글").isEmpty();
         assertThat(rec.mismatches()).isEmpty();
     }
@@ -289,7 +290,7 @@ class HiddenTextHgTest {
         return sb.toString();
     }
 
-    /** 개정 23(secret)에 맞는 키는 뺀다: 기본 범위의 secret 은 hg 와 다른 의도적 차이(S05 W-14b~W-14f). */
+    /** Keys that match revision 23 (secret) are left out: a secret revision in the default scope is an intentional difference from hg (S05 W-14b to W-14f). */
     private static Map<String, String> wireInputs(Path dir, int count) throws Exception {
         String secret = node(dir, 23);
         Map<String, String> in = new LinkedHashMap<>();
@@ -372,7 +373,7 @@ class HiddenTextHgTest {
             SafeFiles.deleteTree(work);
         }
         rec.flush(false);
-        // S10 B-27: 감춘 개정의 요청에 답하는 filtered revision 글
+        // S10 B-27: the filtered revision text answering a request for a hidden revision
         assertThat(answers.values()).anyMatch(v -> ((String) v).contains("filtered revision '"));
         assertThat(answers.values()).anyMatch(v -> ((String) v).contains("0 unknown revision 'gt'"));
         assertThat(answers.values()).anyMatch(v -> ((String) v).contains("00changelog@"));
@@ -381,8 +382,8 @@ class HiddenTextHgTest {
     }
 
     /**
-     * B-67e: 대체 개정이 secret 이면 기본 범위에서는 12자를 싣지 않는다(hg 와 다른 의도적 차이). "secret 포함" 범위에서는 hg 와 같다.
-     * 이 시험은 실제 hg 가 있어야 한다(저장소를 hg 로 만든다).
+     * B-67e: when the successor revision is secret, the default scope does not print its 12-character id (an intentional difference from hg); the "include secret" scope matches hg.
+     * Real hg must be available because the repository is built with it.
      */
     @Test
     void secret_대체는_기본_범위에서_싣지_않고_포함_범위에서는_hg_와_같다() throws Exception {
@@ -405,7 +406,7 @@ class HiddenTextHgTest {
             String n4 = node(dir, 4);
             String n5 = node(dir, 5);
             obsolete(dir, n1, n2); // 1 -> 2(secret)
-            obsolete(dir, n3, n4, n5); // 3 -> 4(보임), 5(secret)
+            obsolete(dir, n3, n4, n5); // 3 is split into 4 (visible) and 5 (secret)
             String hg1 = normalize(TestHg.run(dir, "log", "--rev=1", "-T", "{node}"));
             String hg3 = normalize(TestHg.run(dir, "log", "--rev=3", "-T", "{node}"));
             assertThat(hg1).as("hg 는 secret 대체의 12자를 적는다").contains("was rewritten as: " + n2.substring(0, 12));
@@ -415,9 +416,9 @@ class HiddenTextHgTest {
                 assertThat(messageOf(h, "1")).isEqualTo("hidden revision '1' is pruned\n(use --hidden to access hidden revisions)");
                 assertThat(messageOf(h, "3")).isEqualTo("hidden revision '3' was rewritten as: " + n4.substring(0, 12)
                         + "\n(use --hidden to access hidden revisions)");
-                // 대체 secret 의 12자는 어디에도 없다
+                // the 12-character id of the secret successor appears nowhere
                 assertThat(messageOf(h, "1") + messageOf(h, "3")).doesNotContain(n2.substring(0, 12)).doesNotContain(n5.substring(0, 12));
-                // 보이는 secret 을 번호로 가리켜도 phase 와 대체를 새지 않는다
+                // naming a visible secret revision by number leaks neither its phase nor its successors
                 assertThat(messageOf(h, "2")).isEqualTo("hidden revision '2' is pruned\n(use --hidden to access hidden revisions)");
             }
             try (Hg h = Hg.open(dir, opts).includingSecret()) {

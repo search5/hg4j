@@ -41,8 +41,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 단독 {@code \r} 로 나뉜 {@code .hgsigs} 가 head 마다 다를 때와 {@code \r\r\n} 의 줄 번호를 실제 hg {@code sigs} 와
- * 견주고, 이 JVM 의 서명 커밋과 다른 프로세스의 {@code hg sign} 이 겹쳐도 저장소가 온전한지 본다.
+ * Compares with real hg {@code sigs} the case where {@code .hgsigs} split by a lone {@code \r} differs from head to head, and the line numbers for {@code \r\r\n};
+ * and checks that the repository stays intact when a signing commit in this JVM overlaps {@code hg sign} from another process.
  */
 @Tag("serial")
 class SigHeadsAndRaceHgTest {
@@ -71,7 +71,7 @@ class SigHeadsAndRaceHgTest {
             lab.hgOut(r, null, "add", ".hgsigs");
             lab.hgOut(r, null, "commit", "-m", "s2", "-d", "1700000003 0");
 
-            // 키를 모르는 상태의 알림에는 hg 의 출처와 줄 번호가 찍힌다
+            // a notice while the key is unknown carries hg's origin and line number
             Pattern note = Pattern.compile("(?m)^(\\.hgsigs\\|[0-9a-f]+):(\\d+) Unknown key ID");
             Matcher m = note.matcher(lab.hgSigs(r, lab.newHome()).out());
             List<String> theirs = new ArrayList<>();
@@ -87,7 +87,7 @@ class SigHeadsAndRaceHgTest {
             assertThat(SigLab.valid(known)).isEqualTo(4);
             Path keys = lab.newHome();
             lab.importKeys(keys, lab.exportPub(home, fpr));
-            assertThat(lab.hgSigs(r, keys).valid()).isEqualTo(4); // hg 의 목록도 head 마다의 줄을 모두 낸다
+            assertThat(lab.hgSigs(r, keys).valid()).isEqualTo(4); // hg's list also gives the lines of each head
         }
     }
 

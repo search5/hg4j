@@ -34,7 +34,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S10 5.4 B-50, B-51(정답 밖의 구현 시험 항목): 갈라진 이름의 번호 1~99 와 {@code @} 이름의 접미 모양. */
+/**
+ * S10 5.4 B-50 and B-51 (implementation test items outside the reference results): the numeric suffix 1 to 99 given to a
+ * divergent bookmark name on pull, and the suffix form for names ending in {@code @}. Uses the S10 {@code repos.tar.xz} bundle
+ * and a local pull; no {@code hg} binary is needed.
+ */
 class S10PullRulesTest {
     private static final HexFormat HEX = HexFormat.of();
 
@@ -59,6 +63,7 @@ class S10PullRulesTest {
         return HEX.formatHex(node) + " " + name + "\n";
     }
 
+    /** When all 99 numbered names are taken, pull only reports a skipped bookmark and leaves the bookmarks file unchanged. */
     @Test
     void 번호_99개가_차면_경고만_남기고_bookmarks_는_바뀌지_않는다() throws Exception {
         var bundle = Vectors.bundle("S10", "repos.tar.xz");
@@ -105,12 +110,13 @@ class S10PullRulesTest {
         }
     }
 
-    /** bookmarks 파일은 이름의 바이트 순(B-36). */
+    /** Sorts lines by name bytes, the order of the bookmarks file (B-36). */
     private static String sorted(String text) {
         return text.lines().sorted((x, y) -> x.substring(41).compareTo(y.substring(41))).map(l -> l + "\n")
                 .collect(java.util.stream.Collectors.joining());
     }
 
+    /** The suffix is the smallest unused number, and a name ending in {@code @} gets the number appended directly after it. */
     @Test
     void 번호는_비어_있는_가장_작은_수이고_이름이_골_이면_골_다음에_붙인다() throws Exception {
         var bundle = Vectors.bundle("S10", "repos.tar.xz");
@@ -134,7 +140,7 @@ class S10PullRulesTest {
             }
             byte[] local = st.revlog().node(a);
             byte[] remote = st.revlog().node(r);
-            // 이름 m 은 m@1 이 이미 다른 개정에 붙어 있어 m@2 로 간다
+            // name m goes to m@2 because m@1 is already bound to another revision
             byte[] other = st.revlog().node(0);
             Files.writeString(dst.resolve(".hg/bookmarks"),
                     sorted(line(local, "@") + line(local, "b@") + line(local, "n") + line(local, "m") + line(other, "m@1")),

@@ -44,8 +44,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * store 없는 옛 배치를 대소문자 무시 파일 시스템에 둔 때, 다른 두 이름이 한 filelog 가 되는 쓰기(commit, unbundle, pull)를
- * 거절하고 저장소를 그대로 둔다. 그런 파일 시스템은 이 환경에 없어 {@code A.i} 가 {@code a.i} 를 가리키는 symlink 로 흉내 낸다.
+ * With the old no-store layout on a case-insensitive file system, rejects writes (commit, unbundle, pull) that would make two different names
+ * one filelog, and leaves the repository unchanged. No such file system exists in this environment, so it is imitated with {@code A.i} as a symlink
+ * pointing to {@code a.i}.
  */
 class FlatNameFoldTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -70,7 +71,7 @@ class FlatNameFoldTest {
         hg(work, a.toArray(String[]::new));
     }
 
-    /** {@code a} 를 가진 옛 배치 저장소 {@code dst} 와, 그 위에 {@code A} 를 더한 {@code src} 의 bundle. */
+    /** An old-layout repository {@code dst} holding {@code a}, and the bundle of {@code src}, which adds {@code A} on top of it. */
     private static Path scene(Path work) throws Exception {
         initFlat(work, "dst");
         Path dst = work.resolve("dst");
@@ -139,7 +140,7 @@ class FlatNameFoldTest {
         refused((hg, work) -> hg.pull().setSource(work.resolve("src").toString()).call());
     }
 
-    /** 대소문자를 접는 파일 시스템의 모양: 파일은 있다고 답하는데 폴더 목록에는 그 이름이 없다. */
+    /** The shape of a case-folding file system: it answers that the file exists, yet the directory listing does not contain that name. */
     @Test
     void 목록에_없는_이름으로_있는_파일은_거절한다() throws Exception {
         Path work = SafeFiles.newTempDir("fold2");
@@ -156,7 +157,7 @@ class FlatNameFoldTest {
         }
     }
 
-    /** 폴더 이름의 철자만 다르고 파일은 이 이름의 것이면 받는다(S01 F-10c): 다른 두 경로가 한 파일인지는 트랜잭션 쪽 가드가 이력으로 본다. */
+    /** A file whose directory name differs only in spelling, but which is of this name, is accepted (S01 F-10c): whether two different paths are one file is judged by the transaction-side guard from history. */
     @Test
     void data_아래_폴더_철자만_다른_파일은_받는다() throws Exception {
         Path work = SafeFiles.newTempDir("fold4");
@@ -171,7 +172,7 @@ class FlatNameFoldTest {
         }
     }
 
-    /** 대소문자를 구분하는 파일 시스템의 두 파일은 그대로 받는다. */
+    /** Two separate files on a case-sensitive file system are accepted as they are. */
     @Test
     void 따로_있는_두_파일은_받는다() throws Exception {
         assumeTrue(TestHg.available());

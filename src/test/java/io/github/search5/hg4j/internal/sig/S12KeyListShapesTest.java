@@ -25,7 +25,7 @@ import java.util.List;
 import org.bouncycastle.bcpg.ArmoredOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** R3b2-29: 응용이 준 공개키 목록의 모양(같은 키 둘, 한 항목에 armor 여럿, 많은 키, 키가 아닌 항목, 빈 목록). 정답은 gpg 의 {@code --import} 가 받는 모양. */
+/** R3b2-29: shapes of the public key list supplied by the application (the same key twice, several armor blocks in one item, many keys, an item that is not a key, an empty list). The correct answer is what gpg {@code --import} accepts. */
 class S12KeyListShapesTest {
     private static final byte[] TEXT = ("0123456789abcdef0123456789abcdef01234567\n").getBytes(StandardCharsets.US_ASCII);
 
@@ -50,15 +50,15 @@ class S12KeyListShapesTest {
         byte[] sigA = KeyForge.sign(a.signing(), 0, TEXT);
         byte[] sigB = KeyForge.sign(b.signing(), 0, TEXT);
         List<String> warnings = new ArrayList<>();
-        // 같은 키가 두 번, 한 항목에 armor 블록 둘(둘 다 읽는다), 키가 아닌 항목(서명 packet)은 그 항목만 경고
+        // the same key twice, two armor blocks in one item (both are read), and an item that is not a key (a signature packet) warns for that item only
         byte[] twoBlocks = new byte[armorOf(a.pub()).length + armorOf(b.pub()).length];
         System.arraycopy(armorOf(a.pub()), 0, twoBlocks, 0, armorOf(a.pub()).length);
         System.arraycopy(armorOf(b.pub()), 0, twoBlocks, armorOf(a.pub()).length, armorOf(b.pub()).length);
         PublicKeys keys = PublicKeys.load(List.of(a.pub(), a.pub(), twoBlocks, sigA, new byte[0]), warnings::add);
         assertThat(status(keys, sigA)).isEqualTo(SigStatus.GOOD);
         assertThat(status(keys, sigB)).isEqualTo(SigStatus.GOOD);
-        assertThat(warnings).hasSize(2); // 서명 packet 항목과 빈 항목
-        // 빈 목록
+        assertThat(warnings).hasSize(2); // the signature-packet item and the empty item
+        // an empty list
         assertThat(status(PublicKeys.load(List.of(), w -> { }), sigA)).isEqualTo(SigStatus.UNKNOWNKEY);
     }
 

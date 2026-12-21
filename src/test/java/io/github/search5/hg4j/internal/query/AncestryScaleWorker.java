@@ -31,9 +31,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /**
- * 개정 100만 changelog 색인 위에서 조상 질의 여럿을 동시에 하는 별도 JVM 용 실행 파일(시험이 아님; S11 M-6, {@code S08R113S11M6ScaleHeavyTest} 가
- * 작은 힙으로 띄운다). 사용: {@code 작업폴더 개정수 스레드수 스레드당질의수}. 색인(v1, 부모만 의미 있음)을 직접 써서 만든다: 개정 i 의 부모는
- * i-1 이고 7번째마다 둘째 부모 i-3 을 더한다. 마지막 줄에 {@code RESULT revs=.. queries=.. wrong=.. ms=.. peakMB=..} 를 찍는다.
+ * Standalone program (not a test) that runs several ancestor queries concurrently over a one-million-revision changelog index in
+ * a separate JVM (S11 M-6; {@code S08R113S11M6ScaleHeavyTest} launches it with a small heap).
+ *
+ * <p>Usage: {@code workdir revisionCount threadCount queriesPerThread}. It writes the index itself (version 1; only the parent
+ * fields are meaningful): the parent of revision i is i-1, and every seventh revision gets a second parent i-3. The last output
+ * line is {@code RESULT revs=.. queries=.. wrong=.. ms=.. peakMB=..}.
  */
 public final class AncestryScaleWorker {
     private AncestryScaleWorker() {}
@@ -45,13 +48,13 @@ public final class AncestryScaleWorker {
                 int p1 = i - 1;
                 int p2 = i % 7 == 6 && i >= 3 ? i - 3 : -1;
                 if (i == 0) {
-                    out.writeInt(1); // 머리: 버전 1, inline 아님(첫 항목의 오프셋 칸 앞 4바이트와 겹침)
+                    out.writeInt(1); // header: version 1, not inline (it overlaps the first 4 bytes of the first entry's offset field)
                 } else {
                     out.writeInt(0);
                 }
-                out.writeInt(0); // 오프셋 하위와 flags(i == 0 이면 오프셋 0)
-                out.writeInt(0); // 저장 길이
-                out.writeInt(0); // 원문 길이
+                out.writeInt(0); // remaining offset bits and flags (the offset is 0 when i == 0)
+                out.writeInt(0); // stored (compressed) length
+                out.writeInt(0); // uncompressed length
                 out.writeInt(i); // base
                 out.writeInt(i); // link
                 out.writeInt(p1);
@@ -61,7 +64,7 @@ public final class AncestryScaleWorker {
                 node[2] = (byte) (i >>> 8);
                 node[3] = (byte) i;
                 node[4] = 1;
-                out.write(node); // node 20 + 채움 12
+                out.write(node); // 20-byte node plus 12 bytes of padding
             }
         }
     }
@@ -77,7 +80,7 @@ public final class AncestryScaleWorker {
         if (cl.count() != revs) {
             throw new IllegalStateException("count " + cl.count());
         }
-        // 정답: 직선 이력이라 개정 r 의 조상은 0..r 전부(둘째 부모는 이미 그 안에 있다)
+        // Expected result: the history is effectively linear, so the ancestors of revision r are all of 0..r (the second parent is already inside that range)
         ExecutorService ex = Executors.newFixedThreadPool(threads);
         List<Future<Long>> fs = new ArrayList<>();
         long t0 = System.nanoTime();

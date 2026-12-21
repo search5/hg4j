@@ -34,15 +34,16 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S10 5.1 B-35 와 S02 A-90(원본보다 엄격): {@code .hg/shared} 에 {@code bookmarks} 가 있고 {@code bookmarksinstore} 가 아닌 share 를
- * 통한 bookmark 쓰기는 거절하고(그 요청 전체를 되돌림) 원본의 파일을 바이트까지 그대로 둔다. bookmark 를 바꾸지 않는 받기는 된다.
+ * S10 5.1 B-35 and S02 A-90 (stricter than the original): a bookmark write through a share whose {@code .hg/shared} lists
+ * {@code bookmarks} but not {@code bookmarksinstore} is rejected (the whole request is rolled back) and the source's files stay
+ * byte for byte unchanged. A pull that does not change bookmarks is allowed.
  */
 class S10ShareBookmarkTest {
     private static NodeId rev(Hg hg, int r) throws Exception {
         return hg.includingSecret().resolve().setSelector(new RevisionSelector.Rev(r)).call();
     }
 
-    /** 원본 {@code line} 과 그 share({@code share}); {@code sharedList} 가 {@code .hg/shared} 의 내용(없으면 파일 없음). */
+    /** The source {@code line} and its share ({@code share}); {@code sharedList} is the content of {@code .hg/shared} (no file when absent). */
     private static Path[] makeShare(Path root, String sharedList) throws Exception {
         Path src = root.resolve("line");
         Path share = root.resolve("share");
@@ -75,7 +76,7 @@ class S10ShareBookmarkTest {
             assertThat(p[0].resolve(".hg/store/journal")).doesNotExist();
             assertThat(p[0].resolve(".hg/store/lock")).doesNotExist();
             assertThat(p[1].resolve(".hg/bookmarks")).doesNotExist();
-            // 읽기는 된다(F-90)
+            // reading is allowed (F-90)
             try (Hg hg = Hg.open(p[1])) {
                 assertThat(hg.bookmarks().call()).isEmpty();
             }
@@ -106,7 +107,7 @@ class S10ShareBookmarkTest {
             }
             assertThat(bytes(p[0].resolve(".hg/bookmarks"))).isEqualTo(before);
             assertThat(p[0].resolve(".hg/store/journal")).doesNotExist();
-            // 원본의 bookmark 를 지우면 바뀌는 bookmark 가 없어 받기는 된다
+            // deleting the source's bookmark leaves no bookmark to change, so the pull is allowed
             Files.deleteIfExists(srcRepo.resolve(".hg/bookmarks"));
             try (Hg hg = Hg.open(p[1], OpenOptions.defaults().environment(env))) {
                 hg.pull().setSource(srcRepo.toString()).call();

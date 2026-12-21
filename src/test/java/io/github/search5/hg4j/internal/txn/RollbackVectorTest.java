@@ -27,7 +27,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 정답: rollback 6건(dry run, 한 번 더 하면 정보 없음, 하드 링크 복제본 불변)과 남은 journal 이 있는 상태(rollback-abandoned). */
+/** S02 reference: 6 rollback cases (dry run, running again reports nothing, hard-link duplicate unchanged) and the state with a leftover journal (rollback-abandoned). */
 class RollbackVectorTest {
     private static Map<String, Map<String, Object>> scenarios() throws Exception {
         Map<String, Map<String, Object>> m = new java.util.HashMap<>();
@@ -66,7 +66,7 @@ class RollbackVectorTest {
                     bad.add(name + " answer " + res);
                 }
                 Map<String, String> got = StateRepos.contents(d);
-                got.remove("bookmarks.rollback.bak"); // S02 A-92: 지우기 전 보존 사본은 의도적으로 hg 보다 하나 더 남는다
+                got.remove("bookmarks.rollback.bak"); // S02 A-92: the preserved copy from before deletion is intentionally left one more than hg does
                 Map<String, String> want = StateRepos.stateContents(StateRepos.map(r.get("result")));
                 if (!got.equals(want)) {
                     bad.add(name + " files " + StateRepos.diff(got, want));

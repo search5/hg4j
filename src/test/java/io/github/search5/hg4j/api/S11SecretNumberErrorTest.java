@@ -26,8 +26,9 @@ import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
 /**
- * S11 V-1, R-2, V-3(읽기 보강 R3b3-24): 기본 범위에서 번호로 지정한 secret 개정의 오류 종류는 hidden 이나 unknown 어느 쪽이어도 되지만
- * 오류 글에 secret 의 node, 설명, 경로를 더 싣지 않는다. 번호 범위 밖의 오류와 구별되어도 번호는 hg 도 공개이므로 허용된다.
+ * S11 V-1, R-2, V-3 (read hardening R3b3-24): when a secret revision is addressed by number in the default scope, the error kind may be either
+ * hidden or unknown, but the error message must not carry the secret's node, description or path. Being distinguishable from an out-of-range
+ * number error is acceptable, because hg also treats revision numbers as public.
  */
 class S11SecretNumberErrorTest {
     @Test
@@ -50,11 +51,11 @@ class S11SecretNumberErrorTest {
                     assertThat(e.getMessage()).doesNotContain(hex).doesNotContain(hex.substring(0, 8));
                     String desc = secret.changesets().addNode(secret.resolve().setName(hex).call()).call().values().iterator().next().description();
                     assertThat(e.getMessage()).doesNotContain(desc.trim());
-                    // 음수 번호(뒤에서부터)도 같은 규칙
+                    // negative numbers (counting from the end) follow the same rule
                 }
             }
             assertThat(secretNumbers).as("secret 개정이 있는 저장소").isNotEmpty();
-            // 음수 번호가 가리키는 secret 도 같다
+            // a secret revision addressed by a negative number behaves the same
             int count = 0;
             while (true) {
                 try {

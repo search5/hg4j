@@ -53,7 +53,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S18 U5: 번들과 교환의 범위 규칙, 서버와 hook 가드(RT-33~RT-36, RT-63, RT-64). */
+/** S18 U5: scope rules for bundles and exchange, and the server and hook guards (RT-33 to RT-36, RT-63, RT-64). */
 class S18ExchangeScopeTest {
     private static HgEnvironment env(boolean evolutionHint) throws Exception {
         return HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build();
@@ -94,7 +94,7 @@ class S18ExchangeScopeTest {
                 NodeId n2 = S18Support.node(b, 2);
                 BundleResult one = b.bundle().setOutput(root.resolve("one.hg")).setRevisions(List.of(new Node(n2)))
                         .setSpec(BundleSpec.parse("none-v2")).call();
-                assertThat(one.changesetCount()).isEqualTo(3); // 개정 0, 1, 2
+                assertThat(one.changesetCount()).isEqualTo(3); // revisions 0, 1 and 2
             } catch (AssertionError e) {
                 throw e;
             }

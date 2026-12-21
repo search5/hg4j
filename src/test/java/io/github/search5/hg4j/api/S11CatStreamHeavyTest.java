@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** S11 M-1: {@code cat().openStream()} 이 파일 전체를 모으지 않고 흘려 준다. 384 MiB 파일을 {@code -Xmx256m} 에서 읽는다. */
+/** S11 M-1: {@code cat().openStream()} streams the file instead of collecting all of it. A 384 MiB file is read under {@code -Xmx256m}. */
 @Tag("heavy")
 class S11CatStreamHeavyTest {
     private static final NodeId BIG = NodeId.fromHex("70632a66cf1557da9d985a44f144a8f3d8297c0c");
@@ -62,7 +62,7 @@ class S11CatStreamHeavyTest {
         }
     }
 
-    /** 닫지 않고 버린 스트림의 일꾼 스레드도 가비지 수집 뒤 끝난다(대기열이 찬 채 깨어 있지 않는다). */
+    /** The worker thread of a stream that was abandoned without closing also ends after garbage collection (it does not stay awake with a full queue). */
     @Test
     void anAbandonedStreamLetsItsWorkerEndAfterGarbageCollection() throws Exception {
         Path repo = Vectors.bundle("S11", "repos.tar.xz").master().resolve("big");
@@ -86,7 +86,7 @@ class S11CatStreamHeavyTest {
 
     @Test
     void realHeapExhaustionInCatCallBecomesAResourceErrorNotAnOutOfMemoryError() throws Exception {
-        // 메모리 상한(catInMemoryMaxBytes)을 384 MiB 이상으로 올려 byte[] 한 벌이 -Xmx256m 을 실제로 넘기게 한다(DF-33 의 조회 쪽)
+        // raise the memory cap (catInMemoryMaxBytes) to 384 MiB or more so that a single byte[] really exceeds -Xmx256m (the query side of DF-33)
         Path repo = Vectors.bundle("S11", "repos.tar.xz").master().resolve("big");
         io.github.search5.hg4j.HgEnvironment env = io.github.search5.hg4j.HgEnvironment.builder()
                 .limits(io.github.search5.hg4j.HgLimits.builder().catInMemoryMaxBytes(1L << 30).build()).build();

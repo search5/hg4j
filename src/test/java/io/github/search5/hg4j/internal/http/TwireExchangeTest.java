@@ -41,7 +41,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 시험 담당 T-WIRE: 실제 hg 클라이언트와 우리 HTTP, SSH 서버 사이의 끝에서 끝까지 확인.
+ * T-WIRE: end-to-end checks between a real hg client and this library's HTTP and SSH servers. Tagged {@code slow};
+ * the scenarios skip themselves when no hg executable is available.
  */
 @Tag("slow")
 @SuppressWarnings("try")
@@ -58,7 +59,7 @@ class TwireExchangeTest {
         assertThat(r.code()).as(what + "\n" + r.out() + r.err()).isZero();
     }
 
-    /** 빈 서버 저장소 {@code <work>/srv}. */
+    /** Creates an empty server repository at {@code <work>/srv}. */
     private static Path serverRepo(Path work, String extraRc) throws Exception {
         Path repo = work.resolve("srv");
         ok(hg(work, work, List.of(), "init", repo.toString()), "init");
@@ -66,7 +67,7 @@ class TwireExchangeTest {
         return repo;
     }
 
-    /** 개정 {@code n} 개가 든 클라이언트 저장소. */
+    /** Creates a client repository containing {@code n} revisions. */
     private static Path clientRepo(Path work, String name, int n) throws Exception {
         Path c = work.resolve(name);
         ok(hg(work, work, List.of(), "init", c.toString()), "init " + name);
@@ -83,7 +84,7 @@ class TwireExchangeTest {
         return r.out();
     }
 
-    /** 한 전송 길(HTTP 컨테이너 또는 SSH 다리)로 열린 서버. */
+    /** A server exposed over one transport route, either an HTTP container or an SSH bridge. */
     private record Served(String url, List<String> cfg, AutoCloseable server) implements AutoCloseable {
         @Override
         public void close() throws Exception {
@@ -101,11 +102,12 @@ class TwireExchangeTest {
         return new Served("http://127.0.0.1:" + c.port() + "/", List.of(), c);
     }
 
-    // ------------------------------------------------------------------ 한도 거절의 응답 종류
+    // ------------------------------------------------------------------ kinds of limit rejection
 
     /**
-     * R3b1-32: 한도를 넘는 push 는 HTTP 와 SSH, bundle2 와 bundle1 어느 길에서도 클라이언트가 실패로 알고(0 아닌 종료, 성공 안내 줄 없음)
-     * 서버 저장소가 그대로다. 정확히 한도인 경계는 {@code ExchangeLimitsWiringTest}.
+     * R3b1-32: a push that exceeds a limit is reported to the client as a failure (non-zero exit, no success line)
+     * and leaves the server repository unchanged, over HTTP and SSH and with both bundle2 and bundle1. The boundary at
+     * exactly the limit is covered by {@code ExchangeLimitsWiringTest}.
      */
     @Test
     void overLimitPushIsRefusedOnEveryRoute() throws Exception {
@@ -119,7 +121,7 @@ class TwireExchangeTest {
         for (Map.Entry<String, HgLimits> l : limits.entrySet()) {
             for (boolean ssh : new boolean[] {false, true}) {
                 for (boolean bundle1 : new boolean[] {false, true}) {
-                    // 파트 한도는 bundle2 에만 있다: bundle1 은 파트가 없다
+                    // Part limits exist only for bundle2; bundle1 has no parts
                     if (bundle1 && l.getKey().startsWith("part")) {
                         continue;
                     }
@@ -165,7 +167,7 @@ class TwireExchangeTest {
         return r;
     }
 
-    // ------------------------------------------------------------------ stream clone 뒤의 bookmark
+    // ------------------------------------------------------------------ bookmarks after a stream clone
 
     @Test
     void realClientStreamCloneReceivesBookmarksWithoutReservedNames() throws Exception {
@@ -196,7 +198,7 @@ class TwireExchangeTest {
         }
     }
 
-    // ------------------------------------------------------------------ 서버가 받은 push 뒤의 clone bundle 점검
+    // ------------------------------------------------------------------ clone bundle check after a push received by the server
 
     @Test
     void pushReceivedOverHttpAndSshTriggersTheCloneBundleCheck() throws Exception {
@@ -227,7 +229,7 @@ class TwireExchangeTest {
         }
     }
 
-    /** rollback 과 recover 뒤에도 점검이 돈다: 아직 만든 bundle 이 없는 저장소는 그 점검에서 첫 bundle 을 게시한다. */
+    /** The clone bundle check also runs after rollback and recover: a repository that has no generated bundle yet publishes its first bundle in that check. */
     @Test
     void rollbackAndRecoverRunTheCloneBundleCheck() throws Exception {
         assumeThat(Files.isExecutable(Path.of(BIN))).isTrue();
@@ -238,7 +240,7 @@ class TwireExchangeTest {
             try {
                 Path repo = clientRepo(work, "r", 3);
                 if (recover) {
-                    // 버려진 트랜잭션(항목 없는 journal)
+                    // An abandoned transaction: a journal with no entries
                     Files.createFile(repo.resolve(".hg/store/journal"));
                 }
                 Files.writeString(repo.resolve(".hg/hgrc"), rc);
@@ -268,11 +270,12 @@ class TwireExchangeTest {
         assertThat(n.get()).as(what).isGreaterThanOrEqualTo(atLeast);
     }
 
-    // ------------------------------------------------------------------ wire 서버와 required 확장
+    // ------------------------------------------------------------------ wire server and required extensions
 
     /**
-     * S03 C-24b: 불러오지 못하는 필수 확장이 있는 저장소는 wire 서버를 만들 핸들 자체가 열리지 않는다(HTTP, SSH 서버 모두 {@link Hg} 를
-     * 받아 만든다). 실제 hg 도 {@code serve --stdio} 가 255 로 끝난다.
+     * S03 C-24b: for a repository that requires an extension which cannot be loaded, the handle needed to build a wire
+     * server cannot even be opened (both the HTTP and the SSH server are built from an {@link Hg}). The real hg behaves
+     * the same way: {@code serve --stdio} exits with status 255.
      */
     @Test
     void requiredExtensionFailureStopsTheWireServerBeforeItStarts() throws Exception {
@@ -291,7 +294,7 @@ class TwireExchangeTest {
         }
     }
 
-    // ------------------------------------------------------------------ 실제 컨테이너의 pushkey, lookup, pull bundle
+    // ------------------------------------------------------------------ pushkey, lookup and pull bundle on a real container
 
     @Test
     void pushkeyLookupAndPullBundleOnRealContainers() throws Exception {
@@ -309,7 +312,7 @@ class TwireExchangeTest {
                 Path d = fx.dir.resolve("d");
                 S06Scenes.Run clone = hg(fx.dir, fx.dir, List.of(), "clone", "-U", fx.url("alice"), d.toString());
                 ok(clone, "clone");
-                // pull bundle 파일에는 getbundle 이 만드는 답과 달리 phase-heads 파트가 없다(아래에서 manifest 를 치운 답과 견준다)
+                // Unlike a getbundle answer, a pull bundle file has no phase-heads part (compare with the answer without the manifest below)
                 assertThat(clone.out()).as("pull bundle 로 받아야 한다").doesNotContain("\"phase-heads\"").doesNotContain("\"listkeys\"");
                 assertThat(nodes(fx.dir, d)).isEqualTo(nodes(fx.dir, srv));
                 Files.move(srv.resolve(".hg/pullbundles.manifest"), srv.resolve(".hg/pullbundles.off"));
@@ -332,7 +335,7 @@ class TwireExchangeTest {
         }
     }
 
-    // ------------------------------------------------------------------ 같은 이름의 X-HgArg 머리 둘
+    // ------------------------------------------------------------------ two X-HgArg headers with the same name
 
     @Test
     void duplicateHgArgHeadersDoNotBreakTheServer() throws Exception {
@@ -346,7 +349,7 @@ class TwireExchangeTest {
                         List.<String[]>of(new String[] {"X-HgArg-1", "key=0"}), null);
                 RawHttp.Response two = RawHttp.send(fx.port(), "GET", "/?cmd=lookup",
                         List.of(new String[] {"X-HgArg-1", "key=0"}, new String[] {"X-HgArg-1", "key=1"}), null);
-                // 서블릿 getHeader 는 첫 머리를 준다(두 컨테이너 모두): 첫 값으로 답한다
+                // The servlet getHeader returns the first header on both containers, so the server answers with the first value
                 assertThat(two.text()).isEqualTo(one.text()).startsWith("1 ");
                 assertThat(fx.app.failures).isEmpty();
             } finally {
@@ -355,9 +358,9 @@ class TwireExchangeTest {
         }
     }
 
-    // ------------------------------------------------------------------ 긴 이름과 UTF-8 아닌 이름의 wire 경로
+    // ------------------------------------------------------------------ wire path for long names and non-UTF-8 names
 
-    /** 셸의 {@code printf} 로 임의 바이트가 든 이름을 hg 인자로 넘긴다({@code $1} 은 printf 서식). */
+    /** Passes a name containing arbitrary bytes to hg as an argument through the shell's {@code printf} ({@code $1} is the printf format). */
     private static S06Scenes.Run named(Path work, String printf, List<String> args) throws Exception {
         List<String> a = new ArrayList<>(List.of("-c", "ulimit -v 4000000; n=$(printf \"$1\"); shift; exec " + BIN + " \"$@\" \"$n\"", "x", printf));
         a.addAll(args);
@@ -369,8 +372,8 @@ class TwireExchangeTest {
         assumeThat(Files.isExecutable(Path.of(BIN))).isTrue();
         Map<String, String> names = new LinkedHashMap<>();
         names.put("long", "n".repeat(60_000));
-        // UTF-8 아닌 바이트의 이름은 UTF-8 환경의 hg 7.2 push 가 클라이언트에서 거절하므로(decoding near) 여러 바이트 글자의 긴 이름을 쓴다.
-        // UTF-8 아닌 바이트는 NonUtf8NamesClientExchangeTest 와 NonUtf8BookmarkNamesBundle2Test 가 본다
+        // In a UTF-8 environment the hg 7.2 client itself rejects a push whose name has non-UTF-8 bytes ("decoding near"), so a long name made of multi-byte characters is used here.
+        // Names with non-UTF-8 bytes are covered by NonUtf8NamesClientExchangeTest and NonUtf8BookmarkNamesBundle2Test
         names.put("multibyte", "\\303\\251".repeat(3000));
         for (Map.Entry<String, String> name : names.entrySet()) {
             for (boolean ssh : new boolean[] {false, true}) {
@@ -384,7 +387,7 @@ class TwireExchangeTest {
                         try (Hg server = Hg.open(srv); Served s = serve(server, work, ssh)) {
                             List<String> push = new ArrayList<>(s.cfg());
                             if (legacy) {
-                                // pushkey 명령 길. pushkey 파트(devel.legacy.exchange=bookmarks)는 255바이트를 넘는 이름에서 hg 클라이언트가 죽는다
+                                // The pushkey command route: with the pushkey part (devel.legacy.exchange=bookmarks) the hg client crashes on names longer than 255 bytes, so bundle1 is forced instead
                                 push.addAll(List.of("--config", "devel.legacy.exchange=bundle1"));
                             }
                             push.addAll(List.of("-R", c.toString(), "push", s.url(), "-B"));

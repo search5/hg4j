@@ -24,8 +24,8 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code surelyLarger} 가 참이면 실제 전체 조각은 정말 한도보다 크다. 한도를 실제 조각 크기로 주었을 때 거짓이면 그보다 큰
- * 한도에서도 거짓이므로 이 한 값이 가장 센 확인이다. 압축률이 중간에 크게 바뀌는 글(앞은 무작위, 뒤는 반복 등)을 섞는다.
+ * If {@code surelyLarger} is true, the real whole piece is really larger than the limit. If it is false when the limit equals the real piece size, it is
+ * false for every larger limit too, so that single value is the strongest check. The inputs mix texts whose compression ratio changes sharply midway (random first, repeated later, and so on).
  */
 class SurelyLargerSoundnessTest {
     private static byte[] part(Random r, int len) {

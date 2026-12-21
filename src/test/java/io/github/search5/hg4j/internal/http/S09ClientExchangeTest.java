@@ -35,11 +35,16 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * (환경 변수 {@code S09_HG=<hg 실행 파일>} 로 클라이언트를 Rust 판으로 바꿀 수 있다.)
- * 실제 hg 클라이언트(표준 7.2; largefiles 와 lfs 확장을 켠 것)가 우리 서버(HTTP: {@code MiniContainer}, SSH: {@code SshBridge})에
- * largefile 과 LFS 파일을 push 하고 clone, pull 로 내려받는 교환 시험(S09 12절: "실제 두 판 클라이언트의 clone/push/pull(HTTP), SSH
- * push(lfs.url 지정), largefiles push/clone(HTTP, SSH)"). 클라이언트 출력에 오류와 역추적이 없고 서버 저장소에 객체가 놓이는지 본다.
- * SSH 로는 LFS 객체가 가지 않으므로(L-39) SSH 의 LFS 는 같은 저장소를 HTTP 로도 열어 {@code lfs.url} 로 준다.
+ * Exchange tests that drive a real hg client (the standard 7.2 build with the largefiles and lfs extensions enabled)
+ * against this server (HTTP through {@code MiniContainer}, SSH through {@code SshBridge}): largefiles and LFS files
+ * are pushed, then cloned and pulled back (S09 section 12: clone/push/pull over HTTP, SSH push with {@code lfs.url},
+ * largefiles push/clone over HTTP and SSH).
+ *
+ * <p>Each scenario checks that the client output contains no error or traceback and that the objects land in the
+ * server repository. LFS objects do not travel over SSH (L-39), so the SSH LFS cases also open the same repository
+ * over HTTP and hand that address to the client as {@code lfs.url}.
+ *
+ * <p>The environment variable {@code S09_HG=<path to hg>} switches the client to the Rust build.
  */
 class S09ClientExchangeTest {
     private static final String SERVER_RC = "[web]\nallow-push = *\npush_ssl = false\n[format]\nuse-persistent-nodemap = false\n"
@@ -66,7 +71,7 @@ class S09ClientExchangeTest {
         return b;
     }
 
-    /** 서버 저장소: 실제 hg 로 init 하고 hgrc 를 쓴다. */
+    /** Creates the server repository with a real {@code hg init} and writes its hgrc. */
     private static Path serverRepo(Path work, String extraRc) throws Exception {
         Path repo = work.resolve("srv");
         ok(S06Scenes.hg(S06Scenes.HG, work, null, List.of("--config", "format.use-persistent-nodemap=false", "init", repo.toString()), 60), "init");
@@ -217,7 +222,7 @@ class S09ClientExchangeTest {
                 ok(hg(home, b, cfg, "-R", b.toString(), "pull", "-u", url), "pull -u");
                 assertThat(Files.readAllBytes(b.resolve("data.bin"))).as("pull 로 받은 LFS 파일").isEqualTo(v2);
 
-                // 복사 정보가 있는 LFS 개정과 \1\n 으로 시작하는 내용: node 를 객체 내용과 머리에서 다시 계산해도 받는다
+                // A LFS revision carrying copy metadata, and content starting with \1\n: the server still accepts it when the node is recomputed from the object content and header
                 ok(hg(home, a, cfg, "-R", a.toString(), "copy", "data.bin", "copied.bin"), "copy");
                 byte[] odd = new byte[400];
                 java.util.Arrays.fill(odd, (byte) 'z');
@@ -248,7 +253,7 @@ class S09ClientExchangeTest {
         lfsRoundTrip(true);
     }
 
-    /** 객체를 올리지 않고(lfs.url=null://) LFS 개정만 push 한다: 서버는 거절하고 LFS 처리를 끄면 받는다(L-43, D-7). */
+    /** Pushes only the LFS revision without uploading the object ({@code lfs.url=null://}): the server rejects it, but accepts it once LFS handling is switched off (L-43, D-7). */
     private static void missingObjectPush(boolean overHttp, LfsServing serving, boolean expectAccepted) throws Exception {
         assumeThat(Files.isExecutable(Path.of(S06Scenes.HG))).isTrue();
         Path work = SafeFiles.newTempDir("s09miss-");
@@ -291,7 +296,7 @@ class S09ClientExchangeTest {
         missingObjectPush(false, LfsServing.DISABLED, true);
     }
 
-    /** 사용자 캐시를 켠 서버: 캐시에만 있는 객체를 가리키는 push 는 받아들이고 객체를 저장소에 링크한다(L-43, G-6). */
+    /** With the user cache enabled on the server, a push that references an object present only in the cache is accepted and the object is linked into the repository (L-43, G-6). */
     @Test
     void aPushWhoseObjectsAreOnlyInTheEnabledUserCacheIsAcceptedAndLinked() throws Exception {
         assumeThat(Files.isExecutable(Path.of(S06Scenes.HG))).isTrue();
@@ -331,9 +336,11 @@ class S09ClientExchangeTest {
     }
 
     /**
-     * 모순 후보 C2(S09 L-5 대 L-43): 캐시에 같은 길이의 손상 객체(이름과 내용이 다름)만 있을 때 push 는 거절되고, 손상 객체가 저장소에
-     * (하드 링크로) 남지 않는다. L-43 의 "객체 해시를 다시 계산하지 않는다" 는 PUT 으로 놓인 저장소의 객체를 말하며 캐시에서 가져오는
-     * 객체는 저장소에 들이기 전에 해시를 확인한다(L-5: 캐시의 객체는 저장소의 객체와 같게 취급).
+     * Conflict candidate C2 (S09 L-5 versus L-43): when the cache holds only a corrupt object of the same length (its
+     * name and content disagree), the push is rejected and the corrupt object is not left in the repository as a hard
+     * link. The "object hash is not recomputed" rule of L-43 covers objects already stored in the repository through
+     * PUT; an object taken from the cache has its hash verified before it enters the repository (L-5: cached objects
+     * are treated like repository objects).
      */
     @Test
     void aCorruptObjectOnlyInTheUserCacheIsNeitherAcceptedNorLinked() throws Exception {
@@ -366,7 +373,7 @@ class S09ClientExchangeTest {
         }
     }
 
-    /** 객체가 빠진 저장소(8.5): 서버는 changeset 교환에는 응하고 batch 는 404 로 알리며 upload 로 채울 수 있다. */
+    /** A repository with missing objects (8.5): the server still serves changeset exchange, answers batch with 404, and the objects can be filled in by upload. */
     @Test
     void aRepositoryWithMissingObjectsStillServesChangesetsAndAcceptsTheMissingUpload() throws Exception {
         assumeThat(Files.isExecutable(Path.of(S06Scenes.HG))).isTrue();
@@ -404,7 +411,7 @@ class S09ClientExchangeTest {
         }
     }
 
-    /** 포인터의 oid 만 같은 길이의 다른 객체로 바꾼 개정은 node 와 맞지 않으므로 거절한다(L-43 의 마지막 항목; 정답 없음). */
+    /** A revision whose pointer oid was swapped for another object of the same length no longer matches its node and is rejected (last item of L-43; there is no reference answer). */
     @Test
     void aRevisionWhoseObjectDoesNotMatchItsNodeIsRejected() throws Exception {
         assumeThat(Files.isExecutable(Path.of(S06Scenes.HG))).isTrue();
@@ -415,7 +422,7 @@ class S09ClientExchangeTest {
             byte[] x = random(200, 41);
             byte[] y = random(200, 42);
             try (Hg hg = Hg.open(srv); Remote web = http(hg, policy(), LfsServing.FOLLOW_CONFIG)) {
-                // 압축하지 않은 저장(zlib 수준 0)이어야 포인터 글의 oid 를 제자리에서 바꿀 수 있다
+                // The revlog must be stored uncompressed (zlib level 0) so the oid in the pointer text can be patched in place
                 List<String> cfg = List.of("--config", "lfs.url=null://", "--config", "storage.revlog.zlib.level=0");
                 Path a = work.resolve("a");
                 ok(hg(home, work, cfg, "init", "--config", "format.revlog-compression=zlib", a.toString()), "init a");
@@ -430,7 +437,7 @@ class S09ClientExchangeTest {
                 assertThat(at).as("포인터 글이 압축 없이 저장됨").isPositive();
                 System.arraycopy(to, 0, raw, at, to.length);
                 Files.write(index, raw);
-                // 바꾼 객체를 서버에 올려 둔다(존재와 길이 검사는 통과한다)
+                // Upload the swapped object to the server so the existence and length checks pass
                 assertThat(RawHttp.send(web.port(), "PUT", "/.hg/lfs/objects/" + S09Support.oid(y), List.of(), y).status()).isEqualTo(201);
                 S06Scenes.Run r = hg(home, a, cfg, "-R", a.toString(), "push", web.url());
                 assertThat(r.code()).as(r.out() + r.err()).isNotZero();
@@ -455,7 +462,7 @@ class S09ClientExchangeTest {
         return -1;
     }
 
-    /** 남은 journal 이 있는 저장소: 객체 PUT 과 batch 는 되지만 changeset 을 받는 push 는 거절된다(L-6). */
+    /** A repository with a leftover journal: object PUT and batch still work, but a push that would accept changesets is rejected (L-6). */
     @Test
     void withALeftoverJournalObjectsAreAcceptedButTheChangesetPushIsRefused() throws Exception {
         assumeThat(Files.isExecutable(Path.of(S06Scenes.HG))).isTrue();

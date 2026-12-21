@@ -27,14 +27,14 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-01(S08 3절 R-12, R-13a, {@code ui.remotecmd}): remotecmd 값이 비었거나 공백이나 셸 메타 문자나 줄바꿈이나
- * 작은따옴표를 품을 때 원격에서 실행할 명령 줄을 실제 hg 7.2 가 가짜 {@code ssh} 에 넘기는 마지막 인자와 견준다.
+ * Read-rule candidate R3b2-01 (S08 section 3, R-12, R-13a, {@code ui.remotecmd}): when the remotecmd value is empty or contains spaces,
+ * shell metacharacters, newlines or single quotes, compares the command line we run on the remote with the last argument real hg 7.2 passes to a fake {@code ssh}.
  */
 class RemoteCmdShapesHgTest {
     private static final String[] VALUES = {"hg", "", " ", " hg ", "hg;touch x", "a b", "hg\n", "'x'", "/usr/bin/hg --debug", "hg\t", "\"hg\"",
             "$HOME/hg", "hg && id", "-hg", "hé"};
 
-    /** 우리가 다르게 가기로 한 값(이유). */
+    /** Values where we deliberately differ from hg, with the reason. */
     private static final Map<String, String> DIFFERENT = Map.of("hg\n", "hg 는 끝 개행을 인용 없이 통과시킨다(정규식 끝 앵커 때문으로 보임, 관찰): 개행은 명령 구분자라 우리는 인용");
 
     @Test

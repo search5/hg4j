@@ -45,7 +45,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S09 L-48, L-52, L-58, L-62, G-7: {@code Hg.fetchObjects()} 의 로컬 쪽(원본 저장소, 접속 없이 목록만, 이름 형식 검사). */
+/** S09 L-48, L-52, L-58, L-62, G-7: the local side of {@code Hg.fetchObjects()} (source repository, listing only without connecting, name format checks). */
 class S09FetchObjectsLocalTest {
     private Path work;
     private Path src;
@@ -59,7 +59,7 @@ class S09FetchObjectsLocalTest {
         Files.move(a.resolve("large"), work.resolve("large-src"));
         SafeFiles.deleteTree(a);
         src = work.resolve("src");
-        // 목적지: 같은 이력, 객체만 없다
+        // destination: the same history, only the objects are missing
         Path b = Vectors.bundle("S09", "repos.tar.xz").freshCopy("lfs");
         Files.move(b.resolve("lfs"), work.resolve("dst"));
         SafeFiles.deleteTree(b);
@@ -164,7 +164,7 @@ class S09FetchObjectsLocalTest {
                 assertThat(u.changeset()).isNotNull();
                 assertThat(u.size()).isGreaterThanOrEqualTo(0);
             }
-            // 받지 못한 것은 저장소에 남지 않는다
+            // what could not be received does not remain in the repository
             assertThat(files(objects(dst))).hasSize(srcFiles.size() - 2);
             assertThat(files(objects(dst)).stream().map(p -> p.getFileName().toString())).noneMatch(n -> n.startsWith("tmp-"));
         }
@@ -187,7 +187,7 @@ class S09FetchObjectsLocalTest {
         try (Hg s = Hg.open(src); Hg d = Hg.open(dst)) {
             NodeId rev1 = d.resolve().setSelector(new RevisionSelector.Rev(1)).call();
             FetchObjectsResult r = d.fetchObjects().setSourceRepository(s).setChangesets(List.of(rev1)).call();
-            // 개정 1 이 바꾼 LFS 파일은 copy.txt, moved.bin 의 두 객체 (copy.txt 는 t.txt 와 같은 객체일 수 있다)
+            // the LFS files changed by revision 1 are the two objects copy.txt and moved.bin (copy.txt may be the same object as t.txt)
             List<LfsFile> changed = d.lfsFiles().setRevision(rev1).setCheckObjects(true).call();
             assertThat(changed).allSatisfy(f -> assertThat(f.objectState()).isEqualTo(LfsObjectState.PRESENT));
             assertThat(r.fetchedCount()).isEqualTo(changed.stream().map(LfsFile::oid).distinct().count());
@@ -227,7 +227,7 @@ class S09FetchObjectsLocalTest {
     @Test
     void needsASourceUnlessListOnly() throws Exception {
         try (Hg d = Hg.open(dst)) {
-            // 필수 인자(원본) 누락은 프로그램 오류(설계 HgCommand: IllegalArgumentException)
+            // a missing required argument (the source) is a programming error (design HgCommand: IllegalArgumentException)
             assertThatThrownBy(() -> d.fetchObjects().call()).isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -265,7 +265,7 @@ class S09FetchObjectsLocalTest {
             FetchObjectsResult r = d.fetchObjects().setSourceRepository(s).call();
             assertThat(r.unfetchedObjects()).extracting(UnfetchedObject::id).contains(secretOid);
             assertThat(files(objects(dst)).stream().map(p -> p.getParent().getFileName() + p.getFileName().toString())).doesNotContain(secretOid);
-            // 비밀 범위의 핸들은 원본으로 받지 않는다(setSourceRepository: 기본 범위의 핸들이어야 한다)
+            // a handle with a secret scope is not accepted as the source (setSourceRepository requires a handle of the default scope)
             assertThatThrownBy(() -> d.fetchObjects().setSourceRepository(s.includingSecret()).call())
                     .isInstanceOfSatisfying(HgRejectedException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.USAGE));
             assertThat(files(objects(dst))).doesNotContain(objects(dst).resolve(secretOid.substring(0, 2)).resolve(secretOid.substring(2)));

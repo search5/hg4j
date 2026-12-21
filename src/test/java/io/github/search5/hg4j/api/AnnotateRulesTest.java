@@ -54,8 +54,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * annotate 의 규칙(S11 14절 AN-1~AN-5, AN-9, AN-12, AN-15, AN-17~AN-20)과 공개 계약: 줄마다의 값, 이름 바꿈과 복사 따라가기, 이진 파일, 오류 종류, 명령
- * 계약, 한도, 취소와 마감, 쓰지 않음, 보이는 범위. 실제 hg 와의 대조(기원 판정과 병합)는 {@link AnnotateHgTest}.
+ * annotate rules (S11 section 14, AN-1 to AN-5, AN-9, AN-12, AN-15, AN-17 to AN-20) and the public contract: per-line values, following renames and copies, binary files, error kinds,
+ * the command contract, limits, cancellation and deadlines, no writes, and visible ranges. The comparison against a real hg (origin decisions and merges) is in {@link AnnotateHgTest}.
  */
 class AnnotateRulesTest {
     private static OpenOptions options(HgLimits limits) {
@@ -109,7 +109,7 @@ class AnnotateRulesTest {
             assertThat(f.isBinary()).isFalse();
             assertThat(f.lineCount()).isEqualTo(4);
             assertThat(new String(f.contents(), StandardCharsets.UTF_8)).isEqualTo("one\nTWO\nthree\nfour");
-            assertThat(new String(f.lineBytes(3), StandardCharsets.UTF_8)).isEqualTo("four"); // 끝 개행이 없는 줄은 그대로(AN-4)
+            assertThat(new String(f.lineBytes(3), StandardCharsets.UTF_8)).isEqualTo("four"); // a line without a trailing newline is returned as is (AN-4)
             assertThat(new String(f.lineBytes(0), StandardCharsets.UTF_8)).isEqualTo("one\n");
             assertThat(f.origin(0).node()).isEqualTo(r0);
             assertThat(f.origin(1).node()).isEqualTo(r1);
@@ -124,7 +124,7 @@ class AnnotateRulesTest {
             assertThat(f.origin(0).path()).isEqualTo(RepoPath.of("f.txt"));
             assertThat(f.originLine(1)).isEqualTo(2);
             assertThat(f.originLine(3)).isEqualTo(4);
-            assertThat(f.origin(0)).isSameAs(f.origin(2)); // 같은 changeset 은 객체 하나를 나눈다
+            assertThat(f.origin(0)).isSameAs(f.origin(2)); // lines from the same changeset share one origin object
             List<AnnotatedLine> lines = f.lines();
             assertThat(lines).hasSize(4);
             assertThat(lines.get(1).index()).isEqualTo(1);
@@ -137,11 +137,11 @@ class AnnotateRulesTest {
             assertThatThrownBy(() -> f.lineBytes(4)).isInstanceOf(IndexOutOfBoundsException.class);
             assertThatThrownBy(() -> f.origin(-1)).isInstanceOf(IndexOutOfBoundsException.class);
             assertThatThrownBy(() -> f.originLine(4)).isInstanceOf(IndexOutOfBoundsException.class);
-            // 개정 0 에서는 그 개정까지의 내용(AN-12)
+            // at revision 0 the result reflects the content up to that revision (AN-12)
             AnnotatedFile old = hg.annotate().setRevision(r0).setPath("f.txt").call();
             assertThat(old.lineCount()).isEqualTo(3);
             assertThat(old.origin(1).node()).isEqualTo(r0);
-            // 사용 뒤에도(저장소를 닫은 뒤에도) 결과는 읽힌다
+            // the result stays readable after use, even after the repository is closed
             hg.close();
             assertThat(f.origin(1).author()).isEqualTo("홍길동 <h@x.org>");
         });
@@ -157,7 +157,7 @@ class AnnotateRulesTest {
                     new FileChange.Copy("g.txt", "h.txt", FileContent.of("one\ntwo\nfive\nsix\n".getBytes(StandardCharsets.UTF_8)), null));
             AnnotatedFile g = hg.annotate().setRevision(r2).setPath("g.txt").call();
             assertThat(g.origin(0).node()).isEqualTo(r0);
-            assertThat(g.origin(0).path()).isEqualTo(RepoPath.of("f.txt")); // 이름 바꾸기 전 경로(AN-9)
+            assertThat(g.origin(0).path()).isEqualTo(RepoPath.of("f.txt")); // the path before the rename (AN-9)
             assertThat(g.origin(2).node()).isEqualTo(r1);
             assertThat(g.origin(2).path()).isEqualTo(RepoPath.of("g.txt"));
             AnnotatedFile h = hg.annotate().setRevision(r2).setPath("h.txt").call();
@@ -173,7 +173,7 @@ class AnnotateRulesTest {
                 assertThat(h2.origin(i).path()).isEqualTo(RepoPath.of("h.txt"));
                 assertThat(h2.originLine(i)).isEqualTo(i + 1);
             }
-            // 이름을 바꾸기 전 개정에서 새 이름은 없다(AN-3)
+            // the new name does not exist at the revision before the rename (AN-3)
             assertThatThrownBy(() -> hg.annotate().setRevision(r0).setPath("g.txt").call()).isInstanceOfSatisfying(HgLookupException.class,
                     e -> assertThat(e.kind()).isEqualTo(HgErrorKind.UNKNOWN));
         });
@@ -216,18 +216,18 @@ class AnnotateRulesTest {
             assertThatThrownBy(() -> hg.annotate().setRevision(new RevisionSelector.Any("null")).setPath("d/x.txt").call())
                     .isInstanceOfSatisfying(HgLookupException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.UNKNOWN));
             assertThat(hg.annotate().setRevision(new RevisionSelector.Any("tip")).setPath("d/x.txt").call().lineCount()).isEqualTo(1);
-            // 필수 입력 누락과 한 번만 실행
+            // missing required input, and single execution
             assertThatThrownBy(() -> hg.annotate().setPath("y.txt").call()).isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> hg.annotate().setRevision(r0).call()).isInstanceOf(IllegalArgumentException.class);
             AnnotateCommand once = hg.annotate().setRevision(r0).setPath("y.txt");
             once.call();
             assertThatThrownBy(once::call).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() -> once.setPath("d/x.txt")).isInstanceOf(IllegalStateException.class);
-            // 입력이 모자라 실패한 명령은 채워서 다시 쓸 수 있다
+            // a command that failed for missing input can be completed and reused
             AnnotateCommand fill = hg.annotate().setRevision(r0);
             assertThatThrownBy(fill::call).isInstanceOf(IllegalArgumentException.class);
             assertThat(fill.setPath("y.txt").call().lineCount()).isEqualTo(1);
-            // 원래 바이트 경로
+            // the original byte path
             assertThat(hg.annotate().setRevision(r0).setPath(RepoPath.of("y.txt")).call().lineCount()).isEqualTo(1);
         });
     }
@@ -245,7 +245,7 @@ class AnnotateRulesTest {
                 assertThatThrownBy(() -> hg.annotate().setRevision(r0).setPath(p).call()).as(p)
                         .isInstanceOfSatisfying(HgLimitException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.RESOURCE));
             }
-            // 이력의 앞선 개정이 한도를 넘어도 같은 오류(그 개정을 읽어야 기원을 알 수 있다)
+            // the same error when an earlier revision in the history exceeds the limit (that revision must be read to find the origin)
             NodeId r1 = commit(hg, new ParentSpec.Node(r0), A, when(2, 0), put("many.txt", "1\n2\n"));
             NodeId r2 = commit(hg, new ParentSpec.Node(r1), A, when(3, 0), put("many.txt", "1\n3\n"));
             assertThatThrownBy(() -> hg.annotate().setRevision(r2).setPath("many.txt").call())
@@ -284,7 +284,7 @@ class AnnotateRulesTest {
             assertThatThrownBy(() -> hg.annotate().setRevision(tip).setPath("f.txt").setProgressMonitor(immediately).call())
                     .isInstanceOfSatisfying(HgCancelledException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.CANCELLED));
             assertThat(ends.get()).isEqualTo(begins.get());
-            // 이력을 거슬러 가는 도중에 취소
+            // cancellation while walking back through the history
             AtomicInteger polls = new AtomicInteger();
             HgProgressMonitor later = () -> polls.incrementAndGet() > 30;
             assertThatThrownBy(() -> hg.annotate().setRevision(tip).setPath("f.txt").setProgressMonitor(later).call())
@@ -292,7 +292,7 @@ class AnnotateRulesTest {
             assertThat(polls.get()).isGreaterThan(30);
             assertThatThrownBy(() -> hg.annotate().setRevision(tip).setPath("f.txt").setTimeout(Duration.ofNanos(1)).call())
                     .isInstanceOfSatisfying(HgCancelledException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.TIMEOUT));
-            // 스레드 인터럽트
+            // thread interrupt
             Thread.currentThread().interrupt();
             try {
                 assertThatThrownBy(() -> hg.annotate().setRevision(tip).setPath("f.txt").call())
@@ -300,7 +300,7 @@ class AnnotateRulesTest {
             } finally {
                 Thread.interrupted();
             }
-            // 취소 뒤에도 같은 핸들이 쓰인다
+            // the same handle remains usable after cancellation
             assertThat(hg.annotate().setRevision(tip).setPath("f.txt").call().lineCount()).isEqualTo(200);
         });
     }

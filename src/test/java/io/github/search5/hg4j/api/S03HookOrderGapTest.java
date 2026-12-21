@@ -40,8 +40,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 H-26b(구현 시험 항목): 커밋과 태그에서 잠금 훅이 {@code precommit}, {@code pretag} 앞, 거절하는 {@code precommit} 에서도 잠금 훅이 돌았음,
- * 메모리 병합과 graft 와 squash 에서 {@code precommit}, {@code commit} 이 돌지 않음. 그리고 H-24: {@code rollback -n} 은 잠금 훅 두 개를 돈다.
+ * S03 H-26b (implementation test item): in commit and tag, the lock hooks run before {@code precommit} and {@code pretag}, and also run when {@code precommit} rejects;
+ * in in-memory merge, graft and squash, {@code precommit} and {@code commit} do not run. And H-24: {@code rollback -n} runs two lock hooks.
  */
 class S03HookOrderGapTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -97,26 +97,26 @@ class S03HookOrderGapTest {
             Files.writeString(repo.resolve(".hg/hgrc"), hooksRc(""));
             try (Hg hg = Hg.open(repo, options())) {
                 take(repo);
-                // 커밋
+                // commit
                 NodeId c = commit(hg, new ParentSpec.Node(base), "c", put("c", "c\n"));
                 List<String> commitLog = take(repo);
                 assertThat(commitLog.subList(0, 3)).containsExactly("prewlock", "prelock", "precommit");
                 assertThat(commitLog.indexOf("pretxnopen")).isGreaterThan(commitLog.indexOf("precommit"));
                 assertThat(commitLog).containsOnlyOnce("prewlock", "prelock", "precommit", "pretxnopen", "pretxncommit", "pretxnclose", "txnclose", "commit");
-                // 태그
+                // tag
                 hg.tag().setNames(List.of("v1")).setTarget(base).setParent(new ParentSpec.Node(c)).setUser(USER).setMessage("tag").setDate(WHEN).call();
                 List<String> tagLog = take(repo);
                 assertThat(tagLog.subList(0, 2)).containsExactly("prewlock", "prelock");
                 assertThat(tagLog).contains("pretag", "precommit");
                 assertThat(tagLog.indexOf("pretag")).isGreaterThan(1);
                 assertThat(tagLog.indexOf("pretxnopen")).isGreaterThan(tagLog.indexOf("precommit"));
-                // 병합(메모리 병합): precommit 과 commit 이 없다
+                // merge (in-memory): no precommit or commit
                 MergeOutcome m = hg.merge().setP1(x).setP2(y).setUser(USER).setMessage("m").setDate(WHEN).call();
                 assertThat(m).isInstanceOf(MergeOutcome.Created.class);
                 List<String> mergeLog = take(repo);
                 assertThat(mergeLog.subList(0, 3)).containsExactly("prewlock", "prelock", "pretxnopen");
                 assertThat(mergeLog).doesNotContain("precommit", "commit", "pretag", "tag");
-                // graft: precommit, commit 없음
+                // graft: no precommit or commit
                 var graft = hg.graft().setDestination(x).setSources(List.of(y)).setUser(USER).setDate(WHEN).call();
                 assertThat(graft).isInstanceOf(io.github.search5.hg4j.model.GraftOutcome.Applied.class);
                 List<String> graftLog = take(repo);

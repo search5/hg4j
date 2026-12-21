@@ -31,8 +31,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * 서버 정책 {@code HgServerPolicy.hooks()} 와 환경 {@code HgEnvironment.hooks} 의 합치기 규칙을 직접 본다(00 3.3, HgHooks 문서).
- * 같은 이름이면 요청(정책) 쪽이 이기고, 정책에 없는 이름은 환경 것이 불리며, 이름 없는 훅은 환경 다음에 정책 순서로 돌고, 앞이 거절하면 뒤는 돌지 않는다.
+ * Directly checks the rules for merging the server policy {@code HgServerPolicy.hooks()} with the environment {@code
+ * HgEnvironment.hooks} (00 3.3, HgHooks documentation). For the same name the request (policy) side wins; names absent
+ * from the policy are taken from the environment; unnamed hooks run in environment order and then policy order; and if
+ * an earlier hook rejects, the later ones do not run.
  */
 class ServerPolicyHooksMergeTest {
     private static final String NODE = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";

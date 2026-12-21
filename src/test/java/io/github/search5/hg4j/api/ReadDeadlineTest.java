@@ -40,9 +40,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S11 H-8b(뒤): 조회 명령의 마감(setTimeout). 이름 바꾸기 사슬 저장소(3000 개정, 100 개정마다 이름 바꾸기)에서 확인 지점마다
- * 느리게 만들어(주입 자리 {@code stop.poll}, {@code query.trace}) 마감이 반드시 지나게 하고, TIMEOUT 과 부분 결과 없음, 넉넉한 마감과
- * 마감 없음의 결과 동일, 인터럽트의 CANCELLED 를 본다. 주입 자리가 JVM 전체의 값이라 직렬이다.
+ * S11 H-8b (later part): the deadline ({@code setTimeout}) of query commands. On a rename-chain repository (3000 revisions, a rename every 100 revisions), every checkpoint is
+ * slowed (injection points {@code stop.poll} and {@code query.trace}) so that the deadline is certain to pass, and the test asserts TIMEOUT with no partial result, identical results for a generous deadline and for
+ * no deadline, and CANCELLED on interrupt. It runs serially because the injection point is a JVM-wide value.
  */
 @Tag("serial")
 class ReadDeadlineTest {
@@ -80,7 +80,7 @@ class ReadDeadlineTest {
         HeapInjection.at = name -> {
             if (name.equals("stop.poll") || name.equals("query.trace")) {
                 try {
-                    Thread.sleep(40); // 확인 지점마다 느려져 30ms 마감이 반드시 지난다
+                    Thread.sleep(40); // slows every checkpoint so the 30 ms deadline is certain to pass
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -216,7 +216,7 @@ class ReadDeadlineTest {
     void aSetInterruptCancelsAndKeepsTheMark() throws Exception {
         try (Hg hg = open()) {
             NodeId tip = tip(hg);
-            // 호출 도중 취소한 것과 같다: 확인 지점에서 스레드를 인터럽트한다(읽기 전에 건 표시는 파일 채널이 먼저 IO 로 알린다)
+            // equivalent to cancelling in the middle of a call: interrupt the thread at a checkpoint (a flag set before reading is reported by the file channel as an IO error first)
             HeapInjection.at = name -> {
                 if (name.equals("stop.poll")) {
                     Thread.currentThread().interrupt();

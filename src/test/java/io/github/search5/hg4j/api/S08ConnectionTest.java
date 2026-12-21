@@ -50,8 +50,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 병합 뒤 연결 정리 시험: (가) clone bundle 자동 점검이 모든 쓰기 명령의 성공 뒤 한 곳에서 불리고 꺼져 있으면 아무 일도 없으며 점검 실패가
- * 쓰기를 바꾸지 않는다, (나) pull 이 lfs 요구를 처음 더하면 열린 핸들의 요구 집합이 갱신된다.
+ * Post-merge connection cleanup test: (a) the automatic clone bundle check is called from one place after every successful write command, does nothing when disabled, and a failing check
+ * does not change the write; (b) when a pull adds the lfs requirement for the first time, the requirement set of the open handle is updated.
  */
 class S08ConnectionTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -118,7 +118,7 @@ class S08ConnectionTest {
         try (Hg h = open(repo, publisher, e -> { })) {
             CommitResult c = first(h);
             assertThat(firstPublish.await(20, TimeUnit.SECONDS)).as("commit 뒤 점검").isTrue();
-            // 이어 쓰는 다른 쓰기 명령도 성공한다(점검은 따로 돌고 결과를 바꾸지 않는다)
+            // other write commands that follow also succeed (the check runs separately and does not change the result)
             h.phase().setRevisions(List.of(c.node())).setPhase(Phase.PUBLIC).call();
             h.bookmark().setName("release").setTarget(c.node()).call();
             assertThat(h.verify().call().ok()).isTrue();
@@ -137,8 +137,8 @@ class S08ConnectionTest {
     }
 
     /**
-     * S05 G-13(SP-i 확인 2026-12-06): 콜백도 {@code serve-inline} 설정도 없으면 쓰기 뒤 점검(G-5 나)은 동기 점검과 같은 규칙으로
-     * inline 만 제공한다(실제 hg 는 이 경우 아무것도 만들지 않는다; 의도적 차이).
+     * S05 G-13: with neither a callback nor the {@code serve-inline} setting, the post-write check (G-5 b) provides only inline bundles, under the same rules as the
+     * synchronous check (real hg builds nothing in this case; an intentional difference).
      */
     @Test
     void withoutACallbackTheCheckAfterAWriteServesInline() throws Exception {
@@ -158,7 +158,7 @@ class S08ConnectionTest {
 
     @Test
     void aFailingCheckOnlyRaisesAWarningEventAndLeavesTheWriteAlone() throws Exception {
-        // 알 수 없는 자리 표시자: 점검은 USAGE 로 실패한다
+        // an unknown placeholder: the check fails with USAGE
         Path repo = newRepo("auto-generate.on-change=true\nurl-template=https://cdn.example/{other}\n");
         List<HgEvent> events = new CopyOnWriteArrayList<>();
         CountDownLatch warned = new CountDownLatch(1);

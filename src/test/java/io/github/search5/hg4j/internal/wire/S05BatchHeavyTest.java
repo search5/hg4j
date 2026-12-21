@@ -22,8 +22,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * S05 W-39a(재감사 2차 ② 공백, T-2; heavy, -Xmx256m): {@code branchmap ;} 를 많이 이어 붙인 {@code batch} 의 답이 32 MiB 를 넘으면 `fail` 로 끝나고 서버가
- * 계속 답한다. 쓰기가 앞에 든 {@code batch} 에서는 이미 실행한 pushkey 의 결과를 유지한다.
+ * S05 W-39a (audit gap, T-2; heavy, -Xmx256m): when the answer of a {@code batch} made of many chained {@code branchmap ;} exceeds
+ * 32 MiB it ends with {@code fail} and the server keeps answering. In a {@code batch} that starts with a write, the result of the
+ * pushkey already executed is kept.
  */
 @Tag("heavy")
 class S05BatchHeavyTest {

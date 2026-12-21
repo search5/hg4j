@@ -22,7 +22,7 @@ import io.github.search5.hg4j.internal.error.RepoFormatException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S03 8.1: 정의와 순서(H-1~H-4), 정답 multi-priority 의 순서. */
+/** S03 8.1: hook definitions and their order (H-1 to H-4), including the order recorded in the multi-priority reference scene. */
 class HookDefinitionsTest {
     private static List<String> names(HookFixture f, String type, String... rc) throws Exception {
         return HookDefinitions.forType(f.config(rc), type).stream().map(HookDefinition::name).toList();
@@ -98,7 +98,7 @@ class HookDefinitionsTest {
         }
     }
 
-    /** R3-13, 실제 hg 7.2 관찰: run-with-plain 은 소문자 auto 이거나 논리값이고, 그 밖의 값(AUTO 포함)은 "is not a boolean" 설정 오류다. */
+    /** R3-13, observed with hg 7.2: {@code run-with-plain} must be lowercase {@code auto} or a boolean; any other value (including {@code AUTO}) is a configuration error "is not a boolean". */
     @Test
     void R3_13_run_with_plain_은_auto_또는_논리값이다() throws Exception {
         try (HookFixture f = new HookFixture()) {
@@ -122,10 +122,10 @@ class HookDefinitionsTest {
     }
 
     /**
-     * R3-13, 실제 hg 7.2 관찰(pretxncommit 으로 확인): 접미사가 빈 {@code pretxncommit.} 는 훅이고 앞 점 {@code .pretxncommit} 와
-     * 대소문자가 다른 {@code PretxnCommit} 은 훅이 아니다(오류도 없다). 같은 종류는 파일 순서이고 {@code priority.<전체 이름>} 이
-     * 클수록 먼저다. {@code priority.a} 처럼 전체 이름이 아닌 것과 {@code run-with-plain.<이름>} 은 아무 효과가 없다. 정수가 아닌
-     * priority 는 설정 오류.
+     * R3-13, observed with hg 7.2 (using pretxncommit): {@code pretxncommit.} with an empty suffix is a hook, while {@code .pretxncommit} with a leading dot and
+     * {@code PretxnCommit} with different case are not hooks (and raise no error). Hooks of one kind run in file order, and a larger {@code priority.<full name>}
+     * runs earlier. A key such as {@code priority.a} that is not a full hook name, and {@code run-with-plain.<name>}, have no effect. A non-integer
+     * priority is a configuration error.
      */
     @Test
     void R3_13_훅_이름의_비정상_모양은_실제_hg_와_같이_다룬다() throws Exception {

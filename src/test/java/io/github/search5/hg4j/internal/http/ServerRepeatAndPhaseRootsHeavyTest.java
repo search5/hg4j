@@ -42,8 +42,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 웹 커밋의 동시 요청, 서버 요청을 되풀이한 뒤의 힙, 대량 phaseroots 저장소의 서버 응답(-Xmx256m).
- * phaseroots 줄 수는 {@code -Dphaseroots.count}(기본 20000)로 늘린다.
+ * Heavy tests run with {@code -Xmx256m}: concurrent web commits, heap usage after repeated server requests, and server
+ * responses for a repository with a very large {@code phaseroots} file. The number of {@code phaseroots} lines is
+ * raised with {@code -Dphaseroots.count} (default 20000).
  */
 @Tag("heavy")
 class ServerRepeatAndPhaseRootsHeavyTest {

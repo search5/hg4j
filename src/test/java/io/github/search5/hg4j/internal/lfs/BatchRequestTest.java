@@ -23,7 +23,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
-/** LFS batch 본문 해석(S09 L-30)의 단위 시험: 값의 모양, 깊이 경계, 크기 상한, 어떤 입력도 던지는 것은 {@code Rejected} 뿐이다. */
+/** Unit tests for parsing an LFS batch body (S09 L-30): value shapes, the nesting-depth boundary and the size limit; whatever the input, the only exception thrown is {@code Rejected}. */
 class BatchRequestTest {
     private static final String OID = "a".repeat(64);
 
@@ -54,7 +54,7 @@ class BatchRequestTest {
 
     @Test
     void nestingIsLimitedToSixtyFourLevels() throws Exception {
-        // 최상위 객체가 깊이 1, 그 안의 ref 값이 깊이 2 부터
+        // The top-level object is depth 1, so the value of its ref member starts at depth 2
         String ok = "{\"operation\":\"download\",\"ref\":" + "[".repeat(63) + "]".repeat(63) + "}";
         String deep = "{\"operation\":\"download\",\"ref\":" + "[".repeat(64) + "]".repeat(64) + "}";
         assertThat(rejected(ok, 1 << 20)).isZero();
@@ -76,7 +76,7 @@ class BatchRequestTest {
                 "{\"operation\":\"download\",\"x\":tru}", "{\"operation\":\"download\",\"x\":\"a\\q\"}", "{\"operation\":\"download\",\"x\":\"a\nb\"}",
                 "{\"operation\":\"download\",\"x\":-}", "{\"operation\":\"download\",\"x\":1.}", "{\"operation\":\"download\",\"x\":1e}",
                 "{\"operation\":\"download\"}}"};
-        // S09 L-30(2026-12-08): -0 은 0 이다
+        // S09 L-30: -0 is accepted as 0
         assertThat(rejected("{\"operation\":\"download\",\"objects\":[{\"oid\":\"" + OID + "\",\"size\":-0}]}", 1 << 20)).isZero();
         for (String b : bad) {
             assertThat(rejected(b, 1 << 20)).as(b).isEqualTo(400);
@@ -85,7 +85,7 @@ class BatchRequestTest {
                 .isInstanceOf(BatchRequest.Rejected.class);
     }
 
-    /** R3-24: size 의 숫자 꼴과 BOM 은 거절하고, 이스케이프로 쓴 oid 는 값이 같으면 받으며, 중복 키는 뒤의 값이 이긴다(JSON 해석기의 통례). */
+    /** R3-24: malformed number forms for size and a BOM are rejected, an oid written with escapes is accepted when its value is the same, and for a duplicate key the later value wins (the usual JSON parser behavior). */
     @Test
     void sizeFormsBomEscapesAndDuplicateKeys() throws Exception {
         String pre = "{\"operation\":\"download\",\"objects\":[{\"oid\":\"" + OID + "\",\"size\":";

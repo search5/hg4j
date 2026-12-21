@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SEC(S08 R-30): {@code Host} 머리를 허용한 JVM 에서 객체와 bundle 주소의 요청, 그 redirect, IPv6 글, proxy 길이 보내는
- * {@code Host}. 속성은 JVM 시작 옵션이라 별도 JVM 의 {@link #main} 이 요청을 보내고 받은 머리를 적는다.
+ * SEC (S08 R-30): with the {@code Host} header allowed on the JVM, the {@code Host} sent by requests to object and bundle URLs, their
+ * redirects, IPv6 literals, and the proxy path. The property is a JVM startup option, so {@link #main} in a separate JVM sends the requests and records the headers it received.
  */
 @Tag("serial")
 class SecHostHeaderPathsTest {

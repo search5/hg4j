@@ -51,9 +51,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 D-15, 공개 API 설계의 {@code HookPoint.PRE_TRANSACTION}: 응용이 등록했으면 저장소를 바꾸는 모든
- * 쓰기 명령(커밋, 태그, 병합, squash, graft, bookmark, phase, fncache 다시 만들기, rollback, recover, 로컬 pull, 로컬 unbundle)이 잠금 훅과 트랜잭션보다
- * 먼저, 요청마다 한 번 부른다. 거절하면(false, 예외) 잠금 훅도 트랜잭션도 열지 않고 저장소는 그대로이며 오류 종류는 HOOK 이다.
+ * S03 D-15, the public-API {@code HookPoint.PRE_TRANSACTION}: when the application has registered it, every
+ * command that writes to the repository (commit, tag, merge, squash, graft, bookmark, phase, fncache rebuild, rollback, recover, local pull, local unbundle)
+ * invokes it once per request, before the lock hooks and before the transaction opens. A rejection (returning false, or throwing) opens neither lock hooks nor a transaction, leaves the repository unchanged, and fails with error kind HOOK.
  */
 class PreTransactionCommandsTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -61,7 +61,7 @@ class PreTransactionCommandsTest {
     private static final String LOG_HOOKS = "[hooks]\nprewlock = echo prewlock >> .hg/hooklog\nprelock = echo prelock >> .hg/hooklog\n"
             + "pretxnopen = echo pretxnopen >> .hg/hooklog\n";
 
-    /** 한 장면: 준비된 저장소 위에서 armed 뒤에 한 쓰기를 하나 한다. */
+    /** One scene: performs a single write on a prepared repository once the hook is armed. */
     private static final class Fixture implements AutoCloseable {
         final Path work = SafeFiles.newTempDir("ptx");
         final AtomicBoolean armed = new AtomicBoolean();
@@ -102,7 +102,7 @@ class PreTransactionCommandsTest {
             a = put("a");
             b = hg.commit().setParent(new ParentSpec.Node(base)).setUser(USER).setMessage("b").setDate(WHEN)
                     .addChange(new FileChange.Put("b", FileContent.of("b\n".getBytes(StandardCharsets.UTF_8)), null)).call().node();
-            // 로컬 pull 과 unbundle 의 원본
+            // the source for the local pull and unbundle
             source = work.resolve("src");
             try (Hg s = Hg.init().setDirectory(source).setOptions(OpenOptions.defaults().environment(
                     HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build())).call()) {
@@ -111,7 +111,7 @@ class PreTransactionCommandsTest {
                 bundle = work.resolve("s.hg");
                 s.bundle().setOutput(bundle).setAll(true).call();
             }
-            // 준비 때 남은 훅 기록은 지운다
+            // discard the hook records left over from setup
             Files.deleteIfExists(repo.resolve(".hg/hooklog"));
         }
 
@@ -120,7 +120,7 @@ class PreTransactionCommandsTest {
                     .addChange(new FileChange.Put(name, FileContent.of((name + "\n").getBytes(StandardCharsets.UTF_8)), null)).call().node();
         }
 
-        /** {@code .hg} 아래 캐시, 잠금, 설정, 훅 기록을 뺀 파일 전체의 해시. */
+        /** Hash of every file except caches, locks, configuration and hook records under {@code .hg}. */
         String state() throws Exception {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             Path top = repo.resolve(".hg");
@@ -156,7 +156,7 @@ class PreTransactionCommandsTest {
             try {
                 r.run();
             } catch (Exception e) {
-                PreTransactionCommandsTest.<RuntimeException>sneaky(e); // 공개 API 의 검사 예외를 그대로 던진다
+                PreTransactionCommandsTest.<RuntimeException>sneaky(e); // rethrows the public API's checked exception unchanged
             }
         };
     }
@@ -202,7 +202,7 @@ class PreTransactionCommandsTest {
                 assertThat(f.calls).as(op.name()).containsExactly(op.kind().name());
                 assertThat(f.orderProblems).as(op.name()).isEmpty();
                 assertThat(f.repo.resolve(".hg/hooklog")).as(op.name() + " 잠금 훅은 그 뒤에 돈다").exists();
-                // 로컬 phase 명령만 hg 처럼 저장소 잠금만 얻어 prelock 한 개로 시작한다(S03 H-26c)
+                // like hg, local phase commands take only the repository lock, so they start with a single prelock (S03 H-26c)
                 if (op.kind() == OperationKind.PHASE) {
                     assertThat(Files.readAllLines(f.repo.resolve(".hg/hooklog"))).as(op.name()).startsWith("prelock").doesNotContain("prewlock");
                 } else {

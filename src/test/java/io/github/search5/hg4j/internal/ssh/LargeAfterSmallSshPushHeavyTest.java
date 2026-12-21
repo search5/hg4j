@@ -35,8 +35,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SSH push 받기 길: 새 파일의 작은 개정과 32 MiB 를 넘는 개정 둘을 담은 bundle 을 SSH {@code unbundle} 로 받은
- * 저장소를 실제 hg 가 verify 로 읽고 마지막 개정의 글이 같다.
+ * Receiving path of an SSH push: a bundle holding a small first revision of a new file followed by two revisions over
+ * 32 MiB is received through SSH {@code unbundle}; real hg's {@code verify} must then read the repository and the
+ * content of the last revision must match.
  */
 @Tag("heavy")
 class LargeAfterSmallSshPushHeavyTest {

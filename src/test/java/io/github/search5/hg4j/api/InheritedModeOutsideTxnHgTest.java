@@ -38,7 +38,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 A-36a: 트랜잭션 밖에서 만드는 파일의 권한(nodemap, undo 사본은 store 를 따르고 LFS 객체는 umask 만; 있는 파일은 지킨다). */
+/** S02 A-36a: permissions of files created outside a transaction (nodemap and undo copies follow the store, LFS objects get only the umask; existing files keep their mode). */
 class InheritedModeOutsideTxnHgTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -68,7 +68,7 @@ class InheritedModeOutsideTxnHgTest {
                     "storage.revlog.persistent-nodemap.slow-path=allow", "init", repo.toString());
             assertThat(init.rc()).as(init.out()).isZero();
             Files.writeString(repo.resolve(".hg/hgrc"), "[extensions]\nlfs=\n[lfs]\ntrack=path:big\n");
-            // umask 만 적용된 값(이 JVM 이 새로 만드는 파일과 폴더)
+            // a value with only the umask applied (files and directories newly created by this JVM)
             Files.setAttribute(repo.resolve(".hg"), "unix:mode", 0750);
             Files.setAttribute(repo.resolve(".hg/store"), "unix:mode", 0770);
             Path store = repo.resolve(".hg/store");

@@ -22,7 +22,7 @@ import java.io.ByteArrayInputStream;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-/** StreamDelta 가 만든 delta 를 바탕에 적용하면 새 글이 되어야 한다(새 글이 바탕보다 짧아 먼저 끝나는 경우 포함). */
+/** Applying the delta that {@link StreamDelta} produces to the base text must give back the new text, including when the new text is shorter and ends first. No {@code hg} binary is needed. */
 class StreamDeltaTest {
     private static byte[] apply(byte[] a, byte[] b) throws Exception {
         StreamDelta sd = new StreamDelta(new ByteArrayInputStream(b));
@@ -30,6 +30,7 @@ class StreamDeltaTest {
         return DeltaCodec.apply(a, sd.finish());
     }
 
+    /** When the new text ends first, the identical trailing bytes still survive in the delta. */
     @Test
     void 새_글이_먼저_끝날_때_끝의_같은_바이트가_남는다() throws Exception {
         byte[] a = "l\u00008\nl\u00008\nq\u00007\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
@@ -37,6 +38,7 @@ class StreamDeltaTest {
         assertThat(apply(a, b)).isEqualTo(b);
     }
 
+    /** Random pairs of texts that shrink or grow round-trip through the delta. */
     @Test
     void 무작위_짧아지고_길어지는_글의_delta_를_적용하면_새_글() throws Exception {
         Random r = new Random(3);

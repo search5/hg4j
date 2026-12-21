@@ -27,7 +27,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 F-90a: {@code .hg/shared} 의 줄 모양(어느 줄이 글자 그대로 {@code bookmarks} 이면 나눠 쓴다). */
+/** S01 F-90a: shapes of lines in {@code .hg/shared} (a line that is literally {@code bookmarks} selects the split bookmark storage). */
 class SharedFileLineShapesHgTest {
     @Test
     void onlyALineThatIsExactlyBookmarksShares() throws Exception {

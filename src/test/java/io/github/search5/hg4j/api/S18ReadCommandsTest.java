@@ -46,7 +46,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** S18 U3: 범위를 따르는 읽기 명령(RT-16~RT-25, RT-61 일부, RT-62, RT-68, RT-71). */
+/** S18 U3: read commands that follow the handle scope (RT-16 to RT-25, part of RT-61, RT-62, RT-68, RT-71). */
 class S18ReadCommandsTest {
     private static Path root;
 
@@ -173,7 +173,7 @@ class S18ReadCommandsTest {
                             .setDestination(Files.createTempDirectory(root, "arch")).call());
                 }
             }
-            // 보이는 개정 3 의 .hg_archival.txt 는 범위와 무관
+            // the .hg_archival.txt of visible revision 3 is the same in every scope
             String ref = null;
             for (HgScope sc : S18Support.ALL) {
                 try (Hg h = hg("r", sc)) {
@@ -207,7 +207,7 @@ class S18ReadCommandsTest {
             assertThat(d.summary().files()).isEqualTo(1);
             assertThat(d.summary().added()).isEqualTo(1);
             assertThat(d.summary().removed()).isEqualTo(1);
-            // RT-20: 한쪽이라도 가려진 개정이면 B 에서만
+            // RT-20: if either side is a hidden revision, the call succeeds only in B
             NodeId n18 = S18Support.node(all, 18);
             assertThat(list(all.status().setFrom(n2).setTo(n18).call())).isNotEmpty();
             try (Hg s = hg("r", S)) {
@@ -356,7 +356,7 @@ class S18ReadCommandsTest {
             try (Hg b = S18Support.open(tmp, "r3", B)) {
                 b.warmBranchCache().call();
             }
-            // 캐시 파일의 가지 이름은 16진으로 적히므로 가려진 가지 hb 는 "b 6862 ", 보이는 가지 default 는 "b 64656661756c74 " 줄이다
+            // branch names in the cache file are written in hex, so the hidden branch hb appears as a "b 6862 " line and the visible branch default as "b 64656661756c74 "
             int checked = 0;
             try (Stream<Path> files = Files.walk(tmp.resolve("r3/.hg/cache"))) {
                 for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {

@@ -38,8 +38,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-59: changelog 의 모든 개정은 전체 글(base == rev)이다. 실제 hg 7.2 는 같은 커밋 40개의 changelog 를 전부 전체 글(snapshot 100%)로
- * 저장한다(`hg debugrevlog -c`). 결함 후보: 이 라이브러리가 만든 changelog 에는 앞 개정에 대한 delta 로 저장된 개정이 섞인다.
+ * S01 F-59: every changelog revision is a full text (base == rev). Real hg 7.2 stores the changelog of the same 40 commits entirely as full texts
+ * (100% snapshots, see {@code hg debugrevlog -c}). Suspected defect: a changelog written by this library mixes in revisions stored as a delta
+ * against the previous revision.
  */
 class ChangelogFullTextTest {
     @Test
@@ -66,7 +67,7 @@ class ChangelogFullTextTest {
             }
             assertThat(deltas).as("delta 로 저장된 changelog 개정").isEmpty();
             if (TestHg.available()) {
-                // 실제 hg 가 이 저장소를 읽는다: verify 통과, 전체 글이 아닌 개정(delta) 0
+                // Real hg reads this repository: verify passes and there are 0 revisions that are not full texts (deltas)
                 assertThat(TestHg.run(repo, "verify").rc()).as("hg verify").isZero();
                 TestHg.Out d = TestHg.run(repo, "debugrevlog", "-c");
                 assertThat(d.out()).containsPattern("snapshot\\s+:\\s+60 \\(100\\.00%\\)");

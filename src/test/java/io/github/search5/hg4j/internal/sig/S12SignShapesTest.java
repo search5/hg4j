@@ -51,8 +51,8 @@ import org.bouncycastle.bcpg.ArmoredOutputStream;
 import org.junit.jupiter.api.Test;
 
 /**
- * S12 서명 만들기의 빈틈(R3b2-27, 30, 31)과 동시성: 서명 수단이 준 바이트의 모양, 부모 {@code .hgsigs} 의 끝과 표시와 폴더, 지역 서명 파일의
- * symlink, 같은 부모 위의 여러 서명 커밋, 동시 지역 서명.
+ * Gaps in S12 signing (R3b2-27, 30, 31) and concurrency: the shape of the bytes the signer returns, the end, flags and directory form of the parent {@code .hgsigs}, a
+ * symlink for the local signature file, several signing commits on the same parent, and concurrent local signing.
  */
 class S12SignShapesTest {
     private static final HgUser USER = new HgUser("s <s@example.test>");
@@ -106,7 +106,7 @@ class S12SignShapesTest {
                             .setUser(USER).setDate(WHEN).setSignatures(List.of(accepted.get(i))).call();
                     String line = new String(cat(lab, ri, res.node().toHex(), ".hgsigs"), StandardCharsets.ISO_8859_1);
                     assertThat(line).as("case " + i).isEqualTo(lab.node0 + " 0 " + SigLab.b64(accepted.get(i)) + "\n");
-                    // 읽기: 첫 서명을 판정하고 뒤는 보지 않는다(서명 packet 이 둘이면 둘 다)
+                    // reading: judges the first signature and ignores the rest (if there are two signature packets, both)
                     List<SignatureEntry> read = lab.lib(ri, Instant.now(), List.of(key.pub()));
                     assertThat(read).as("case " + i).hasSize(i == 4 ? 2 : 1);
                     assertThat(read.get(0).status().name()).as("case " + i).isEqualTo(want[i]);
@@ -114,7 +114,7 @@ class S12SignShapesTest {
             }
             try (Hg hg = open(r)) {
                 NodeId parent = tip(lab, r);
-                // 서명 packet 이 아니거나 앞이 서명이 아니면 아무것도 쓰지 않고 SIGNATURE
+                // if it is not a signature packet or what precedes is not a signature, nothing is written and the result is SIGNATURE
                 NodeId before = tip(lab, r);
                 List<byte[]> refused = new ArrayList<>(List.of(new byte[0], new byte[] {1, 2, 3, 4}, concat(new byte[] {7}, good),
                         armor(good, "  "), key.pub()));
@@ -164,7 +164,7 @@ class S12SignShapesTest {
                 }
                 assertThat(lab.hgOut(r, null, "verify", "-q")).as(c[0].toString()).isBlank();
             }
-            // 실행 표시는 유지한다(S-7)
+            // the executable flag is kept (S-7)
             Path rx = lab.newRepo("exec");
             try (Hg hg = open(rx)) {
                 NodeId parent = commitSigs(hg, tip(lab, rx), "a 0 x\n".getBytes(StandardCharsets.US_ASCII), FileMode.EXECUTABLE);
@@ -175,7 +175,7 @@ class S12SignShapesTest {
         }
     }
 
-    /** S12 M-6: 서명 목록 읽기는 서명 커밋(쓰기)과 겹쳐도 실패하지 않고, 읽힌 줄은 모두 온전한 서명이다. */
+    /** S12 M-6: reading the signature list does not fail even when it overlaps a signing commit (a write), and every line read is a complete signature. */
     @Test
     void readingSignaturesWhileSignCommitsLandIsSafe() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -251,12 +251,12 @@ class S12SignShapesTest {
                 pool.shutdown();
                 assertThat(nodes).doesNotHaveDuplicates();
                 assertThat(lab.hgOut(r, null, "verify", "-q")).isBlank();
-                // 서명 대상이 같아 내용이 같은 셋은 filelog 개정 하나로 합쳐지고, 내용이 다른 두 묶음(3개씩)은 head 가 둘이다. 읽기는 둘 다 읽는다(R-1)
+                // three signatures with the same target and the same content merge into one filelog revision, while the two groups of different content (three each) leave two heads. Reading reads both (R-1)
                 List<SignatureEntry> read = lab.lib(r, Instant.now(), List.of(key.pub()));
                 assertThat(read).hasSize(2);
                 assertThat(read).extracting(SignatureEntry::targetNode).containsExactlyInAnyOrder(lab.node0, lab.node1);
                 assertThat(read).allMatch(e -> e.status() == SignatureEntry.Status.GOOD);
-                // 같은 bookmark 에 같은 기대로 동시에 서명하면 하나만 성공한다(S14 C-23)
+                // signing concurrently the same bookmark with the same expectation lets only one succeed (S14 C-23)
                 var first = hg.sign().setParent(new ParentSpec.Node(parent)).setTargets(List.of(NodeId.fromHex(lab.node1)))
                         .setUser(USER).setDate(WHEN).setBookmark("main", new BookmarkExpectation.Absent()).setSignatures(List.of(sig1)).call();
                 ExecutorService pool2 = Executors.newFixedThreadPool(n);
@@ -316,7 +316,7 @@ class S12SignShapesTest {
                 String local = Files.readString(r.resolve(".hg/localsigs"), StandardCharsets.ISO_8859_1);
                 String line = lab.node0 + " 0 " + SigLab.b64(sig) + "\n";
                 assertThat(local).isEqualTo(line.repeat(2 * n));
-                // symlink 면 거절하고 밖의 파일은 그대로(hg 는 따라가서 밖에 쓴다)
+                // a symlink is rejected and the file outside is left as is (hg follows it and writes outside)
                 Path outside = lab.root.resolve("outside");
                 Files.writeString(outside, "keep\n");
                 Files.delete(r.resolve(".hg/localsigs"));
@@ -325,7 +325,7 @@ class S12SignShapesTest {
                         .setSignatures(List.of(sig)).call()).isInstanceOfSatisfying(HgRejectedException.class,
                                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.SYMLINK));
                 assertThat(Files.readString(outside)).isEqualTo("keep\n");
-                // 앞 내용이 \r 로 끝나면 줄바꿈을 먼저 넣는다(hg 는 그대로 이어 붙여 두 줄을 망친다)
+                // if the previous content ends with \r a newline is inserted first (hg appends as is and ruins two lines)
                 Files.delete(r.resolve(".hg/localsigs"));
                 Files.writeString(r.resolve(".hg/localsigs"), "abc\r", StandardCharsets.ISO_8859_1);
                 hg.sign().setLocal(true).setTargets(List.of(NodeId.fromHex(lab.node0))).setSignatures(List.of(sig)).call();
@@ -344,7 +344,7 @@ class S12SignShapesTest {
             try (Hg hg = open(r)) {
                 NodeId parent = hg.commit().setParent(new ParentSpec.Node(tip(lab, r))).setUser(USER).setMessage("dir").setDate(WHEN)
                         .addChange(new FileChange.Put(".hgsigs/x", FileContent.of(new byte[] {'x'}), null)).call().node();
-                // 폴더 .hgsigs 가 있는 부모: 파일과 폴더가 이름을 나눌 수 없어 거절하고 아무것도 쓰지 않는다(S14 T-6f 와 같다)
+                // a parent that has a directory .hgsigs: a file and a directory cannot share the name, so it is rejected and nothing is written (same as S14 T-6f)
                 assertThatThrownBy(() -> hg.sign().setParent(new ParentSpec.Node(parent)).setTargets(List.of(NodeId.fromHex(lab.node0)))
                         .setUser(USER).setDate(WHEN).setSignatures(List.of(sig)).call()).isInstanceOf(HgRejectedException.class)
                                 .hasMessageContaining("share a name");

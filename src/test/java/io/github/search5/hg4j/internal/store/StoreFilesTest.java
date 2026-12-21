@@ -29,7 +29,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 9절, F-67, F-65a: filelog 목록(fncache 가 없는 배치는 이력에서), LFS 객체 위치. */
+/** S01 section 9, F-67, F-65a: the filelog list (taken from history in layouts without fncache) and LFS object locations. */
 class StoreFilesTest {
     private static Set<String> onDisk(RepoLayout l) throws IOException {
         Set<String> out = new TreeSet<>();
@@ -95,7 +95,7 @@ class StoreFilesTest {
             assertThat(StoreFiles.lfsObject(l, oid)).isEqualTo(l.storeDir().resolve("lfs/objects/a3/" + oid.substring(2)));
             RepoLayout flat = RepoLayout.open(dir2.resolve("nostore-S"));
             assertThat(StoreFiles.lfsObject(flat, oid)).isEqualTo(flat.hgDir().resolve("lfs/objects/a3/" + oid.substring(2)));
-            // share 는 원본의 store 아래(F-91)
+            // a share uses the source's store (F-91)
             RepoLayout share = RepoLayout.open(dir2.resolve("share-abs-S"));
             assertThat(StoreFiles.lfsObject(share, oid)).isEqualTo(
                     dir2.resolve("share-src-S/.hg/store/lfs/objects/a3/" + oid.substring(2)));

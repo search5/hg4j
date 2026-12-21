@@ -26,7 +26,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** S03 3절 정답 values.jsonl.xz 1583건(C-16~C-19). 한 시험이 묶음 하나를 판정한다. */
+/** The 1583 reference cases of S03 section 3, values.jsonl.xz (C-16 to C-19). Each test judges one group. */
 class ConfigValuesVectorTest {
     private static final BigInteger LONG_MIN = BigInteger.valueOf(Long.MIN_VALUE);
     private static final BigInteger LONG_MAX = BigInteger.valueOf(Long.MAX_VALUE);
@@ -45,7 +45,7 @@ class ConfigValuesVectorTest {
         Object apply(String raw) throws RepoFormatException;
     }
 
-    /** 오류 글은 ASCII 원문일 때만 정답과 글자까지 비교한다(비 ASCII 원문은 hg 가 바이트 단위로 적어 비교하지 않는다). */
+    /** The error message is compared with the reference down to the characters only when the source text is ASCII (hg writes non-ASCII source byte by byte, so those are not compared). */
     private static List<String> judge(String type, Parse p, boolean allowHugeReject) throws Exception {
         List<String> wrong = new ArrayList<>();
         for (Map<String, Object> r : rows(type)) {

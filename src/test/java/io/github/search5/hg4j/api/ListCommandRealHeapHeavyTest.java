@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 목록 명령(tags, branches, changesets, status)의 실제 힙 부족: 작은 힙의 별도 JVM 에서 돌리면 성공하거나 자원 오류
- * (RESOURCE)로 끝나고 {@code OutOfMemoryError} 가 응용에 나가지 않는다.
+ * Real heap exhaustion for the list commands (tags, branches, changesets, status): run in a separate JVM with a small heap, each command either succeeds or
+ * ends with a resource error (RESOURCE), and no {@code OutOfMemoryError} reaches the application.
  */
 @Tag("heavy")
 class ListCommandRealHeapHeavyTest {
@@ -52,7 +52,7 @@ class ListCommandRealHeapHeavyTest {
                 dag.append(" <").append(2).append(" @brwitharatherlongname").append(i).append(" +1");
             }
             assertThat(TestHg.run(repo, "debugbuilddag", dag.toString()).rc()).isZero();
-            // 파일 20만 개 개정과 태그 20만 줄
+            // a revision with 200,000 files and 200,000 tag lines
             assertThat(TestHg.run(repo, "update", "-q", "-C", "-r", "tip").rc()).isZero();
             String node = TestHg.run(repo, "log", "-r", "0", "-T", "{node}").out().trim();
             StringBuilder tags = new StringBuilder();
@@ -91,7 +91,7 @@ class ListCommandRealHeapHeavyTest {
         }
     }
 
-    /** 별도 JVM: 인자는 저장소와 명령. 결과나 자원 오류면 종료 0. */
+    /** Separate JVM: the arguments are the repository and the command. Exits 0 on a result or a resource error. */
     public static void main(String[] args) throws Exception {
         String result;
         try (Hg hg = Hg.open(Path.of(args[0]))) {

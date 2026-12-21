@@ -37,8 +37,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S11 H-8b: 복사 원본을 따라가는 단계 수에는 상한이 없다. 대신 취소(스레드 인터럽트)와 자원 부족은 조용히 원본을 버리지 않고
- * 명확한 예외로 끝난다. 주입 자리가 JVM 전체의 값이라 직렬이다. 이름 바꾸기 3000 개정 x 29번 사슬(파일 개정 3000개를 지나야 끝)로 본다.
+ * S11 H-8b: the number of steps taken while tracing a copy source has no upper limit. Cancellation (thread interrupt) and resource
+ * exhaustion end with a clear exception instead of silently dropping the source. Serial because the injection point is JVM-wide. The
+ * scenario is a rename chain over 3000 revisions (case 29) that must pass through 3000 file revisions to finish.
  */
 @Tag("serial")
 class TraceChainSmallTest {
@@ -87,7 +88,7 @@ class TraceChainSmallTest {
                 AtomicInteger seen = new AtomicInteger();
                 HeapInjection.at = name -> {
                     if (name.equals("query.trace") && seen.incrementAndGet() == 2) {
-                        Thread.currentThread().interrupt(); // 호출한 쪽이 취소한 것과 같다
+                        Thread.currentThread().interrupt(); // the same as the caller cancelling
                     }
                     return false;
                 };
@@ -103,7 +104,7 @@ class TraceChainSmallTest {
         }
     }
 
-    /** S11 H-8b: 마감을 정하면 지났을 때 TIMEOUT 으로 끝나고 부분 결과가 없으며, 마감이 없거나 넉넉하면 그대로다. */
+    /** S11 H-8b: when a deadline is set, the call ends with TIMEOUT once it passes and returns no partial result; with no deadline or a generous one, the result is unchanged. */
     @Test
     void aDeadlineEndsTheTraceWithATimeoutAndALongOneChangesNothing() throws Exception {
         assumeTrue(TestHg.available());
@@ -114,7 +115,7 @@ class TraceChainSmallTest {
                 HeapInjection.at = name -> {
                     if (name.equals("query.trace")) {
                         try {
-                            Thread.sleep(40); // 단계 점검마다 느려져 마감이 반드시 지난다
+                            Thread.sleep(40); // every step check is slowed so the deadline is certain to pass
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
                         }
@@ -138,7 +139,7 @@ class TraceChainSmallTest {
                 }
                 assertThat(status(hg)).as("마감 뒤에도 같은 핸들이 정상").hasSize(2);
                 assertThatThrownBy(() -> hg.status().setTimeout(java.time.Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);
-                // 마감 값은 호출을 끝낸 뒤 이 스레드에 남지 않는다
+                // the deadline value does not linger on this thread after the call returns
                 HeapInjection.at = name -> name.equals("query.trace") && sleepOnce();
                 assertThat(status(hg)).hasSize(2);
             }

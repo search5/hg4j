@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** fncache 다시 만들기의 훅(S15 A-3)과 거절(A-5, V-4)을 공개 API 로 본다. */
+/** Verifies through the public API the hooks of an fncache rebuild (S15 A-3) and its rejection (A-5, V-4). */
 class RebuildFncacheHooksTest {
     private static OpenOptions options() {
         return OpenOptions.defaults().environment(HgEnvironment.builder()

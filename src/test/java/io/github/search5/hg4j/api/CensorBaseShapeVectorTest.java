@@ -39,7 +39,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S04 E-37b({@code vectors/S04/censor-base.json}): 검열 개정을 바탕으로 한 delta 의 모양별 결과. */
+/** S04 E-37b ({@code vectors/S04/censor-base.json}): the outcome for each shape of a delta whose base is a censored revision. */
 @Tag("slow")
 class CensorBaseShapeVectorTest {
     private static final HexFormat HEX = HexFormat.of();
@@ -187,8 +187,8 @@ class CensorBaseShapeVectorTest {
     }
 
     /**
-     * S04 E-37b: delta 가 커서 파일로 흘리는 길(8 MiB 초과)의 두 거절 글과, {@code censor.policy=ignore}. 실제 hg 의
-     * {@code unbundle} 과 견준다.
+     * S04 E-37b: the two rejection messages of the path where a large delta (over 8 MiB) is spooled to a file, and {@code censor.policy=ignore}.
+     * Compared with the {@code unbundle} of a real hg.
      */
     @Test
     void e37bLargeDeltaAgainstACensoredBase() throws Exception {

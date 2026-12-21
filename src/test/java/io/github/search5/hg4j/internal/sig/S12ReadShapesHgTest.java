@@ -31,7 +31,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S12 서명 줄과 armor 모양을 실제 hg(sigs)와 나란히 본다(블랙박스, 임시 GNUPGHOME). 표시가 있는 차이는 알려진 차이다. */
+/** S12 signature line and armor shapes compared side by side with real hg (sigs) (black box, temporary GNUPGHOME). Differences that carry a marker are known differences. */
 @Tag("serial")
 class S12ReadShapesHgTest {
     @Test

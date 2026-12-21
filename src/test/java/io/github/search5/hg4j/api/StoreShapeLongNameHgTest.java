@@ -44,8 +44,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * 옛 revlog 모양(generaldelta, sparse-revlog 없음, 분리 저장), store 배치마다의 긴 이름 한계, persistent-nodemap 저장소의 share 에
- * 쓴 결과를 같은 입력의 실제 hg 와 견준다.
+ * Compares what hg4j writes with real hg on the same input for: the legacy revlog shape (generaldelta, no sparse-revlog, split
+ * storage), the long-name limit of each store layout, and share of a persistent-nodemap repository.
  */
 class StoreShapeLongNameHgTest {
     private static final List<String> LONG_NAMES = List.of("U".repeat(200), "a".repeat(250), "d/" + "B".repeat(130),
@@ -74,7 +74,7 @@ class StoreShapeLongNameHgTest {
         return out.out();
     }
 
-    /** 긴 이름의 파일들과, 128 KiB 를 넘어 분리 저장이 되는 파일 {@code big} 의 개정 셋. */
+    /** Revisions for files with long names and for {@code big}, which exceeds 128 KiB and is stored split from its index. */
     private Path source() throws Exception {
         Path src = tmp.resolve("src");
         hg(tmp, "init", src.toString());
@@ -160,7 +160,7 @@ class StoreShapeLongNameHgTest {
         });
 
         if (!hgAccepts) {
-            // 이름이 파일 시스템 한계를 넘는 배치: 전체를 되돌리고 저장소는 비어 있고 깨끗하다
+            // Layout where the name exceeds the file system limit: everything is rolled back, and the repository is empty and clean
             assertThat(config).isEqualTo("format.usefncache=false");
             assertThat(failure).isInstanceOf(HgException.class);
             assertThat(failure.getMessage()).doesNotContain(tmp.toString());
@@ -182,7 +182,7 @@ class StoreShapeLongNameHgTest {
         }
     }
 
-    /** 10403: {@code usestore=false} 에서 색인 이름이 255바이트를 넘는 파일 하나. 받기는 전부 거절되고 아무것도 남지 않는다. */
+    /** 10403: {@code usestore=false} with one file whose index name exceeds 255 bytes. The pull is refused entirely and nothing is left behind. */
     @org.junit.jupiter.api.Test
     void aNameTooLongForAStorelessRepositoryLeavesNothingBehind() throws Exception {
         Path src = tmp.resolve("src");
@@ -247,7 +247,7 @@ class StoreShapeLongNameHgTest {
         assertThat(share.resolve(".hg/store")).doesNotExist();
     }
 
-    /** 10403: 판 0 revlog 저장소({@code revlogv1} 요구 없음)에 받기와 커밋. */
+    /** 10403: pull and commit on a version 0 revlog repository (no {@code revlogv1} requirement). */
     @org.junit.jupiter.api.Test
     void receivingIntoAVersion0RepositoryMatchesHg() throws Exception {
         Path src = source();
@@ -277,7 +277,7 @@ class StoreShapeLongNameHgTest {
         hg(ours, "verify", "-q");
     }
 
-    /** 10403: 긴 이름의 저장 파일 이름과 fncache 를 Rust 판 hg 가 받은 것과도 견주고, 이쪽 저장소를 Rust 판이 검증한다. */
+    /** 10403: compares the stored file names and fncache of long names with what the Rust hg received, and the Rust hg verifies this repository. */
     @org.junit.jupiter.api.Test
     void longNamesMatchTheRustBuild() throws Exception {
         assumeThat(TestHg.rustAvailable()).isTrue();

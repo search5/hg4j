@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** fork 의 객체 목록 훑기와 marker 옮기기도 취소를 본다(S08 R-99b). */
+/** The object-list scan and the marker copy of a fork also honour cancellation (S08 R-99b). */
 class ForkCancelPointsTest {
     @Test
     void theObjectScanAndTheMarkerCopyStopWhenCancelled() throws Exception {

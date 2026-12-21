@@ -36,10 +36,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V20: 병합이 부르는 훅의 순서와 환경을 같은 장면의 실제 hg 와 견준다. 게시 선택이 없는 병합은 hg 의 {@code merge} 뒤
- * {@code commit} 한 트랜잭션과 훅 줄 전체가 같아야 한다. 게시 선택이 낀 병합은 hg 에서 별개의 트랜잭션 둘(commit, phase)이므로, 이 서버의 한
- * 트랜잭션이 부르는 phase 훅이 hg 의 둘째 트랜잭션(phase)의 훅에서 새 changeset 의 줄을 뺀 것과 같은지(같은 순서, 같은 옛 phase 와 새 phase,
- * 같은 PHASES_MOVED)를 본다. 트랜잭션 이름(TXNNAME)은 다르다(hg: 첫 트랜잭션 commit 과 둘째 phase, 여기: commit 하나).
+ * V20: compares the order and environment of the hooks a merge calls with a real hg on the same scene. A merge without a publish
+ * choice must produce the same hook lines, as a whole, as hg's {@code merge} followed by one {@code commit} transaction. A merge with a publish choice is
+ * two separate transactions in hg (commit, phase), so the test checks that the phase hooks of this server's single transaction equal
+ * those of hg's second transaction (phase) minus the line for the new changeset (same order, same old and new phase, same PHASES_MOVED).
+ * The transaction name (TXNNAME) differs (hg: commit for the first and phase for the second; here: commit only).
  */
 class MergeHookPhaseHgTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -58,7 +59,7 @@ class MergeHookPhaseHgTest {
         return out.strip();
     }
 
-    /** 개정 0 base(공개 아님), 1 left, 2 right; rightOpt 는 right 를 만들 때 붙일 옵션(--secret), config 는 .hg/hgrc 에 적을 글. */
+    /** Revision 0 is base (not public), 1 left, 2 right; rightOpt is the option added when creating right (--secret), and config is the text written to .hg/hgrc. */
     private static Path build(Path work, String name, String rightOpt, String config) throws Exception {
         Path r = Files.createDirectories(work.resolve(name));
         sh(r, "hg init .\necho a > a; hg commit -Am base -d '0 0' >/dev/null\necho b > b; hg commit -Am left -d '0 0' >/dev/null\n"
@@ -123,19 +124,19 @@ class MergeHookPhaseHgTest {
         Path b = build(work, name + "-api", rightOpt, config);
         String node = apiMerge(b, true);
         String newShort = node.substring(0, 8);
-        // hg 의 둘째 트랜잭션(phase)에서 새 changeset 의 phase 줄만 뺀 것이 이 서버의 phase 훅과 같다
+        // hg's second transaction (phase) minus the phase line of the new changeset equals this server's phase hooks
         List<String> hgPhase = lines(a).stream().filter(l -> l.contains("-phase ")).filter(l -> !l.contains("HG_NODE=" + newShort)).toList();
         List<String> ours = lines(b).stream().filter(l -> l.contains("-phase ")).map(l -> l.replace("HG_TXNNAME=commit", "HG_TXNNAME=phase")).toList();
         assertThat(ours).as(name + " phase 훅").isEqualTo(hgPhase);
         assertThat(ours).as(name).isNotEmpty();
-        // 순서: pretxnopen, pretxncommit, pretxnclose-phase..., pretxnclose, txnclose-phase..., txnclose
+        // order: pretxnopen, pretxncommit, pretxnclose-phase..., pretxnclose, txnclose-phase..., txnclose
         List<String> names = lines(b).stream().map(l -> l.split(" ")[0]).toList();
         assertThat(names.get(0)).isEqualTo("pretxnopen");
         assertThat(names.get(1)).isEqualTo("pretxncommit");
         assertThat(names.get(names.size() - 1)).isEqualTo("txnclose");
         assertThat(names.indexOf("pretxnclose")).isGreaterThan(names.lastIndexOf("pretxnclose-phase"));
         assertThat(names.indexOf("txnclose-phase")).isGreaterThan(names.indexOf("pretxnclose"));
-        // 새 changeset 은 public 으로 끝나 phase 훅이 없고, 결과 phase 는 hg 의 둘째 트랜잭션 뒤와 같다
+        // the new changeset ends up public, so there is no phase hook for it, and the resulting phases equal those after hg's second transaction
         assertThat(sh(b, "hg log -T '{rev}:{phase} '")).isEqualTo(sh(a, "hg log -T '{rev}:{phase} '"));
         assertThat(sh(b, "hg verify -q; echo rc=$?")).endsWith("rc=0");
         assertThat(lines(b).stream().filter(l -> l.startsWith("pretxnclose "))).allMatch(l -> l.contains("HG_PHASES_MOVED=1"));

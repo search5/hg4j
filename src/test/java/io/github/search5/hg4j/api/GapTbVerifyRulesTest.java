@@ -36,7 +36,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** 238.1 의 시험 공백: S15 3.2 항목 7 과 D-6(verify 는 사용자 캐시를 보지 않음), V-8a(형식마다 같은 검사). */
+/** Test coverage gaps in verify rules: S15 3.2 item 7 and D-6 (verify does not consult the user cache), V-8a (the same checks for every format). */
 class GapTbVerifyRulesTest {
     @TempDir
     Path work;
@@ -121,7 +121,7 @@ class GapTbVerifyRulesTest {
         }
     }
 
-    /** S15 3.2 항목 6: 작업 사본 부모가 changelog 에 없으면 dirstate-v2 에서도 경고다. */
+    /** S15 3.2 item 6: a working-copy parent missing from the changelog is a warning in dirstate-v2 as well. */
     @Test
     void anUnknownWorkingParentInDirstateV2IsAWarning() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -141,7 +141,7 @@ class GapTbVerifyRulesTest {
         assertThat(r.warningCount()).as(r.problems().toString()).isEqualTo(1);
     }
 
-    /** 정보 비트(복사 머리의 0x0800)가 켜진 개정에서도 복사 원본 검사(항목 4)를 한다. */
+    /** The copy-source check (item 4) also runs for a revision whose info bit (0x0800 for a copy header) is set. */
     @Test
     void theCopySourceIsCheckedOnADeltaInfoRepositoryToo() throws Exception {
         assumeThat(TestHg.available()).isTrue();

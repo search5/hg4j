@@ -41,8 +41,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 큰 객체(JVM -Xmx256m, S09 Q-1): 384 MiB 객체를 놓기, 확인, 흘려 읽기(cat), 크기, 객체 상태, 로컬 가져오기가 힙을 객체 크기만큼
- * 쓰지 않는다. 손상된 큰 객체는 끝에서 오류를 낸다.
+ * Large objects (JVM -Xmx256m, S09 Q-1): putting, verifying, streaming reads ({@code cat}), size, object state and local
+ * adoption of a 384 MiB object do not use heap in proportion to the object size. A damaged large object fails at the end of the stream.
  */
 @Tag("heavy")
 class S09HeavyTest {
@@ -97,7 +97,7 @@ class S09HeavyTest {
         Path srcRepo = LfsFixture.pointerRepo(tmp, "src", pointer);
         Path dstRepo = LfsFixture.pointerRepo(tmp, "dst", pointer);
 
-        // 놓기: 임시 파일에 흘려 쓰고 검증 뒤 이름 바꾸기
+        // put: stream into a temporary file, verify, then rename
         LfsObjectDir src = LfsObjectDir.of(RepoLayout.open(srcRepo));
         try (InputStream in = LfsFixture.generated(LEN, 11)) {
             assertThat(src.put(oid, in, LEN, -1).created()).isTrue();
@@ -105,13 +105,13 @@ class S09HeavyTest {
         assertThat(src.check(oid)).isEqualTo(ObjectState.OK);
         assertThat(src.length(oid)).isEqualTo(LEN);
 
-        // 공통 읽기 길
+        // the shared read path
         try (InputStream in = LfsContent.open(src, oid, LEN)) {
             assertThat(sha256Of(in)).isEqualTo(oid);
         }
 
         try (Hg hg = Hg.open(srcRepo)) {
-            // 조회: 흘려 읽기와 크기(포인터의 크기, 본문을 읽지 않는다)
+            // lookup: streaming read and size (taken from the pointer, the body is not read)
             Sink sink = new Sink();
             long n = hg.cat().setRevision(new RevisionSelector.Rev(0)).setPath("a").copyTo(sink);
             assertThat(n).isEqualTo(LEN);
@@ -123,7 +123,7 @@ class S09HeavyTest {
                         assertThat(f.size()).isEqualTo(LEN);
                     });
 
-            // 로컬 가져오기: 원본을 흘려 확인한 뒤 하드 링크(복사하지 않는다)
+            // local adoption: the source is verified by streaming, then hard-linked (not copied)
             try (Hg dst = Hg.open(dstRepo)) {
                 FetchObjectsResult r = dst.fetchObjects().setSourceRepository(hg).call();
                 assertThat(r.fetchedCount()).isEqualTo(1);
@@ -135,7 +135,7 @@ class S09HeavyTest {
         assertThat(dst.check(oid)).isEqualTo(ObjectState.OK);
         assertThat((Integer) Files.getAttribute(dst.path(oid), "unix:nlink")).isEqualTo(2);
 
-        // 손상: 마지막 바이트 하나가 다르면 흘린 뒤 끝에서 오류(성공으로 끝나지 않는다). 하드 링크이므로 같은 파일 하나를 고친다.
+        // damage: if only the last byte differs, the stream ends with an error rather than success. Hard links share one file, so editing it once changes both.
         try (RandomAccessFile f = new RandomAccessFile(src.path(oid).toFile(), "rw")) {
             f.seek(LEN - 1);
             int last = f.read();

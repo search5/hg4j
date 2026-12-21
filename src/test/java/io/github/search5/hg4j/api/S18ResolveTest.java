@@ -39,7 +39,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** S18 U2: 범위별 이름 풀이, tip, 번호(RT-5~RT-15, RT-26~RT-30, RT-66). 정답은 vectors/S18/observed-resolve.txt 등의 hg 7.2 관찰. */
+/** S18 U2: scope-dependent name resolution, tip and revision numbers (RT-5 to RT-15, RT-26 to RT-30, RT-66). Expected answers are the hg 7.2 observations in vectors/S18/observed-resolve.txt and related files. */
 class S18ResolveTest {
     private static Path root;
 
@@ -302,7 +302,7 @@ class S18ResolveTest {
             for (int r = 33; r <= 39; r++) {
                 s[r] = S18Support.node(all, r).toShortHex(12);
             }
-            // 번호: {개정, V 글, S 글}; 글 null 이면 풀림
+            // number rows: {revision, message in V, message in S}; a null message means the revision resolves
             Object[][] num = {
                 {33, "was rewritten as: " + s[34], "was rewritten as: " + s[34]},
                 {35, "is pruned", "was rewritten as: " + s[36]},
@@ -320,14 +320,14 @@ class S18ResolveTest {
                     String reason = (String) row[k + 1];
                     String kindNum = reason == null ? "OK" : "HIDDEN";
                     expect("r4", sc, new Rev(ri), kindNum, reason == null ? null : hint("hidden revision '" + ri + "' " + reason));
-                    // 40자: secret 이면서 V 에서 보이지 않는 것은 UNKNOWN
+                    // full 40-character node: a secret revision that is not visible in V is UNKNOWN
                     String kind40 = reason == null ? "OK" : (k == 0 && (r == 33 || r == 36 || r == 38)) ? "UNKNOWN" : "HIDDEN";
                     expect("r4", sc, new Node(n), kind40, null);
                 }
                 expect("r4", B, new Rev(ri), "OK", null);
                 expect("r4", B, new Node(n), "OK", null);
             }
-            // S 에서 가려진 secret 33, 38 은 40자도 HIDDEN
+            // secret revisions 33 and 38, hidden in S, are HIDDEN even by full node
             expect("r4", S, new Node(S18Support.node(all, 33)), "HIDDEN", null);
         }
     }
@@ -367,7 +367,7 @@ class S18ResolveTest {
 
     @Test
     void rt1xArchivedBranchAndTagVisibleNameKinds() throws Exception {
-        // r7 의 hb 는 archived head 만 가진 branch: V, S 에서 없고 B 에서만 풀림(HD-25)
+        // hb in r7 is a branch with only archived heads: unknown in V and S, resolvable only in B (HD-25)
         expect("r7", V, new Name("hb"), "UNKNOWN", null);
         expect("r7", S, new Name("hb"), "UNKNOWN", null);
         expectRev("r7", B, new Name("hb"), 33);

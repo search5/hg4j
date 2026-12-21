@@ -29,9 +29,12 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S10 B-38(읽기 규칙, 실제 hg 관찰): 줄 앞뒤 공백({@code \r} 포함)을 떼고, 빈 줄은 건너뛰고, 첫 칸 하나로 node 와 이름을 나눈다. 이름의
- * 앞 공백은 그대로 남고(뒤 공백은 줄 앞뒤 공백을 뗄 때 함께 떨어진다) 같은 이름이 둘이면 뒤의 것. node 가 40자 16진이 아니거나 이름이 없으면 건너뛴다. 보이는 changelog 에 없는 node 는 조용히
- * 버리고 null node 는 남긴다. 이름 검사는 하지 않는다({@code :}, {@code tip}, {@code 5} 도 읽는다).
+ * S10 B-38 (read rules, observed from a real hg): leading and trailing whitespace of a line (including {@code \r}) is
+ * stripped, blank lines are skipped, and the line is split into node and name at the first single space. Leading whitespace of
+ * the name is kept (trailing whitespace goes away together with the whitespace stripped from the line ends), and when a name
+ * appears twice the later line wins. A line whose node is not 40 hex digits, or which has no name, is skipped. A node that is
+ * not in the visible changelog is silently dropped, while the null node is kept. Names are not validated ({@code :},
+ * {@code tip} and {@code 5} are read as well).
  */
 class BookmarksFileReadRulesTest {
     private static final HexFormat HEX = HexFormat.of();

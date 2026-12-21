@@ -34,9 +34,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 13절: persistent nodemap 형식을 실제 hg 7.2 와 Rust 7.2.4 가 만든 저장소로 대조한다. changelog 와 (inline 이 아닌)
- * manifest 의 도킷 필드, trie 의 논리 모양(블록 번호와 무관한 접힌 모양)을 {@code debugnodemap --metadata}, {@code --dump-new} 와 견주고,
- * 이 라이브러리가 쓴 nodemap 을 두 hg 의 {@code debugnodemap --check} 와 {@code verify} 가 받아들이는지 본다.
+ * S01 section 13: cross-checks the persistent nodemap format against repositories made by real hg 7.2 and Rust 7.2.4. Compares the docket fields of the
+ * changelog and of the (non-inline) manifest, and the logical shape of the trie (the folded shape independent of block numbers) with
+ * {@code debugnodemap --metadata} and {@code --dump-new}, and checks that the nodemap written by this library is accepted by
+ * {@code debugnodemap --check} and {@code verify} of both hg implementations.
  */
 @Tag("slow")
 class NodemapHgDifferentialTest {
@@ -55,7 +56,7 @@ class NodemapHgDifferentialTest {
         return TestHg.runWith(hg, cwd, args(hg, rest));
     }
 
-    /** 블록 번호와 무관한 trie 의 접힌 모양: 빈 칸 {@code .}, 잎 {@code L<개정>}, 자식 {@code (…)}. 뿌리는 마지막 블록. */
+    /** The folded shape of the trie, independent of block numbers: empty slot {@code .}, leaf {@code L<revision>}, children {@code (...)}. The root is the last block. */
     static String canon(byte[] data, int dataLen) {
         ByteBuffer b = ByteBuffer.wrap(data);
         StringBuilder sb = new StringBuilder();

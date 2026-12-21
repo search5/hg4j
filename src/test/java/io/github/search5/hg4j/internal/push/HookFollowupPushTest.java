@@ -30,13 +30,13 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** 훅 후속(S03 J-3, H-17a, 8.4 의 순서; S07 R-105)의 구현 시험. */
+/** Implementation tests for the hook follow-ups (S03 J-3, H-17a, the order in 8.4; S07 R-105). */
 class HookFollowupPushTest {
     private static List<String> lines(Path f) throws Exception {
         return Files.exists(f) ? Files.readAllLines(f) : List.of();
     }
 
-    // ---- 8.4: pretxnchangegroup 이 changegroup 파트 뒤, 다음 bookmark 파트의 prepushkey 앞
+    // ---- 8.4: pretxnchangegroup runs after the changegroup part and before prepushkey of the next bookmark part
     @Test
     void pretxnchangegroupRunsBeforeThePrepushkeyOfALaterBookmarkPart() throws Exception {
         String hooks = "[hooks]\npretxnchangegroup.t = echo pretxnchangegroup >> order.log\n"
@@ -51,7 +51,7 @@ class HookFollowupPushTest {
         }
     }
 
-    // ---- J-3: prepushkey(Java)가 도는 때에 repository() 는 같은 요청의 새 changeset 을 본다
+    // ---- J-3: when the (Java) prepushkey runs, repository() sees the new changeset of the same request
     @Test
     void javaPrepushkeySeesTheChangesetReceivedInTheSameRequest() throws Exception {
         List<NodeId> tips = new ArrayList<>();
@@ -84,7 +84,7 @@ class HookFollowupPushTest {
         }
     }
 
-    // ---- J-3: 닫기 전 시점의 java: 훅(pretxnchangegroup)도 새 changeset 을 본다, 닫은 뒤 시점(txnclose)은 반영된 상태
+    // ---- J-3: a java: hook before closing (pretxnchangegroup) also sees the new changeset; the point after closing (txnclose) sees the applied state
     @Test
     void javaNamedHooksSeeThePendingStateBeforeCloseAndTheClosedStateAfter() throws Exception {
         List<String> seen = new ArrayList<>();
@@ -106,7 +106,7 @@ class HookFollowupPushTest {
         }
     }
 
-    // ---- H-17a, R-105: 훅 출력이 16MiB 를 넘으면 요청을 거절하고 저장소는 그대로
+    // ---- H-17a, R-105: when hook output exceeds 16 MiB the request is rejected and the repository stays unchanged
     @Test
     void hookOutputOverSixteenMiBRejectsTheRequestAndLeavesTheRepositoryUntouched() throws Exception {
         String hooks = "[hooks]\npretxnclose.big = head -c 17000000 /dev/zero | tr '\\\\0' 'x'\n";
@@ -125,18 +125,18 @@ class HookFollowupPushTest {
         }
     }
 
-    // ---- B-29, R3b1-05: 사후 훅 출력이 한도를 넘어 잘리면 응답 끝에 잘렸다는 알림 한 줄, 정확히 16MiB 는 그대로
+    // ---- B-29, R3b1-05: when post-hook output is truncated at the limit, the response ends with one line saying so; exactly 16 MiB is kept as is
     private static String postHookOutput(String hookCommand) throws Exception {
         try (SceneFixture fx = SceneFixture.of("rc-ff", "[hooks]\ntxnclose.big = " + hookCommand + "\n")) {
             PushResponse r = fx.receiver().unbundle(fx.request(0));
             assertThat(r.rejected()).as("사후 훅은 거절하지 못한다").isFalse();
             java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
             r.writeTo(o);
-            // bundle2 응답의 output 파트 payload(조각 틀을 벗긴 글)
+            // payload of the output parts of the bundle2 response (with chunk framing stripped)
             try (var br = io.github.search5.hg4j.internal.exchange.BundleReader.open(
                     new java.io.ByteArrayInputStream(o.toByteArray()), io.github.search5.hg4j.internal.exchange.ExchangeLimits.defaults())) {
                 io.github.search5.hg4j.internal.exchange.Part p;
-                StringBuilder all = new StringBuilder(); // S07 R-71a: 출력은 파트별 output 과 파트 밖의 output 으로 나뉜다
+                StringBuilder all = new StringBuilder(); // S07 R-71a: output is divided into per-part output and output outside parts
                 while ((p = br.nextPart()) != null) {
                     if (p.kind().equals("output")) {
                         all.append(new String(p.payload().readAllBytes(), StandardCharsets.ISO_8859_1));
@@ -159,7 +159,7 @@ class HookFollowupPushTest {
         assertThat(out.length()).isEqualTo((16 << 20) + (out.charAt((16 << 20) - 1) == '\n' ? 0 : 1) + TRUNCATION_NOTICE.length());
     }
 
-    /** 훅이 아닌 안내 줄들의 바이트 수(한도는 응답에 실리는 출력 전체의 합이다). */
+    /** The number of bytes of the notice lines that are not hook output (the limit applies to the sum of all output carried in the response). */
     private static int baseOutputBytes() throws Exception {
         return postHookOutput("true").length();
     }

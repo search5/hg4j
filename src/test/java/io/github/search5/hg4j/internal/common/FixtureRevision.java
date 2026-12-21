@@ -28,7 +28,7 @@ import java.util.Map;
 import vectors.Hex;
 import vectors.Json;
 
-/** 시험 자원의 manifest(경로, 표시, 내용)로 만든 개정. 개정 이름은 번호와 {@code null} 만 푼다. */
+/** A revision built from a manifest in the test resources (path, flag, content). Revision names resolve only to numbers and to {@code null}. */
 final class FixtureRevision implements Filesets.Revision {
     static final FixtureRevision EMPTY = new FixtureRevision(new LinkedHashMap<>(), Map.of(), null, Map.of());
 
@@ -57,7 +57,7 @@ final class FixtureRevision implements Filesets.Revision {
         return out;
     }
 
-    /** 저장소 {@code fileset}: 개정 0 과 1. */
+    /** The {@code fileset} repository: revisions 0 and 1. */
     static Map<String, FixtureRevision> filesetRepo(Map<String, Object> fx) {
         Map<String, FixtureRevision> names = new HashMap<>();
         FixtureRevision r0 = new FixtureRevision(entries(fx.get("0")), Map.of(), EMPTY, names);
@@ -72,7 +72,7 @@ final class FixtureRevision implements Filesets.Revision {
         return names;
     }
 
-    /** 저장소 {@code patterns}: 개정 0 하나. */
+    /** The {@code patterns} repository: the single revision 0. */
     static FixtureRevision patternsRepo(Object list) {
         Map<String, FixtureRevision> names = new HashMap<>();
         FixtureRevision r0 = new FixtureRevision(entries(list), Map.of(), EMPTY, names);

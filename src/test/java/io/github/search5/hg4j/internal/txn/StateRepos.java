@@ -28,7 +28,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S02 정답의 상태(상대 경로 -> 내용 해시, null 은 죽은 소유자의 잠금 링크)를 폴더로 만들고 비교하는 도구. */
+/** Tool that builds folders from the S02 reference states (relative path to content hash, null for a lock link of a dead owner) and compares them. */
 final class StateRepos {
     private StateRepos() {}
 
@@ -51,7 +51,7 @@ final class StateRepos {
         return m.substring(0, m.lastIndexOf(':') + 1) + deadPid();
     }
 
-    /** {@code .hg} 아래에 상태를 쓴 새 저장소 폴더(루트). */
+    /** A new repository folder (the root) with the state written under {@code .hg}. */
     static Path make(Map<String, Object> state, String lockOwner) throws IOException {
         Path root = SafeFiles.newTempDir("st");
         Files.createDirectories(root.resolve(".hg/store"));
@@ -117,7 +117,7 @@ final class StateRepos {
         return String.join("", lines).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
     }
 
-    /** 되돌리기가 책임지는 파일의 내용(빈 파일은 없는 것, fncache 는 줄 순서 무시). 값은 16진수 대신 ISO-8859-1 글. */
+    /** Contents of files a rollback is responsible for (an empty file counts as absent, fncache line order is ignored). Values are ISO-8859-1 text rather than hex. */
     static Map<String, String> contents(Path root) throws IOException {
         Map<String, String> out = new TreeMap<>();
         for (String rel : files(root)) {
@@ -164,7 +164,7 @@ final class StateRepos {
         return out.size() > 6 ? out.subList(0, 6) : out;
     }
 
-    /** 색인의 완전한 항목만 읽은 changelog node 목록(없으면 null). */
+    /** Changelog node list read from only the complete index entries (null if there is none). */
     static List<String> changelogNodes(Path root) throws IOException {
         Path p = root.resolve(".hg/store/00changelog.i");
         if (!Files.exists(p)) {

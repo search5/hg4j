@@ -56,7 +56,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 명세 S08, S09 의 문장과 코드의 전수 대조(AUD-B2b)에서 찾은 어긋남. 시험마다 규칙 번호를 적는다. */
+/** Deviations found by the exhaustive comparison of the S08 and S09 specification sentences with the code (AUD-B2b). Each test names the rule number it covers. */
 class AuditS08S09Test {
     private static final HgUser USER = new HgUser("t <t@e>");
     private static final OffsetDateTime WHEN = OffsetDateTime.parse("2020-01-01T00:00:00Z");
@@ -100,7 +100,7 @@ class AuditS08S09Test {
         hg(repo, "commit", "-m", file);
     }
 
-    /** a(default) - b(feat) - c(feat, 닫음 없음), b - d(feat), a - e(default); bookmark bm0 은 a. */
+    /** History a(default) - b(feat) - c(feat, not closed), b - d(feat), a - e(default); bookmark bm0 points to a. */
     private Path branched() throws Exception {
         Path r = init("src");
         commit(r, "a");
@@ -136,7 +136,7 @@ class AuditS08S09Test {
         }
     }
 
-    // ---- R-10, R-53: 조각의 branch 는 그 branch 의 모든 head, -r 의 branch 는 끝 하나, -b 는 branch 만
+    // ---- R-10, R-53: a branch in a URL fragment selects all heads of that branch, a branch given to -r selects only its tip, and -b takes branches only
     @Test
     void aBranchFragmentTakesAllHeadsButARevisionTakesTheTip() throws Exception {
         Path src = branched();
@@ -150,14 +150,14 @@ class AuditS08S09Test {
                         .describedAs("%s -b bm0", source).isInstanceOf(HgLookupException.class)
                         .hasMessageContaining("unknown branch");
             }
-            // R-10: URL 의 빈 조각은 틀린 주소이고 맨 경로의 빈 조각은 전부다(hg 7.2 관찰)
+            // R-10: an empty fragment in a URL is an invalid address, while an empty fragment on a plain path means everything (observed on hg 7.2)
             assertThatThrownBy(() -> pulled("http://127.0.0.1:" + serve.port + "/#", c -> c))
                     .isInstanceOf(HgException.class).hasMessageContaining("does not appear to be an hg repository");
             assertThat(pulled(src + "#", c -> c)).isEqualTo(5);
         }
     }
 
-    // ---- R-65: 실패한 bundle 이 있던 출력 파일을 지우지 않는다. R-64: secret 만 있는 branch 는 없는 branch 다
+    // ---- R-65: a failed bundle does not delete an output file that already existed. R-64: a branch that has only secret changesets is an unknown branch
     @Test
     void aFailedBundleKeepsTheExistingFileAndASecretBranchIsUnknown() throws Exception {
         Path src = branched();
@@ -173,7 +173,7 @@ class AuditS08S09Test {
         assertThat(out).hasContent("previous");
     }
 
-    // ---- R-70: 머리의 오류 글
+    // ---- R-70: error text for a wrong header
     @Test
     void unbundleNamesTheKindOfAWrongHeader() throws Exception {
         Path dst = work.resolve("dst");
@@ -189,7 +189,7 @@ class AuditS08S09Test {
         }
     }
 
-    // ---- R-75a: changegroup 이 없어도 모르는 node 의 phase-heads 는 거절한다
+    // ---- R-75a: phase-heads naming an unknown node are rejected even when there is no changegroup
     @Test
     void phaseHeadsWithoutAChangegroupStillRejectAnUnknownNode() throws Exception {
         Path dst = work.resolve("dst");
@@ -208,7 +208,7 @@ class AuditS08S09Test {
         }
     }
 
-    // ---- R-31, R-31a, R-24: 상대 redirect 는 이름 host 를 그대로 두고, Location 없는 302 의 글
+    // ---- R-31, R-31a, R-24: a relative redirect keeps the named host, and the message for a 302 without Location
     @Test
     void aRelativeRedirectKeepsTheNamedHostAndItsCredentials() throws Exception {
         List<String> seen = new CopyOnWriteArrayList<>();
@@ -241,7 +241,7 @@ class AuditS08S09Test {
         assertThat(seen).hasSize(2).last().asString().startsWith("Basic ");
     }
 
-    // ---- R-90b, R-116: LFS batch 응답은 원격 응답 상한을 따른다. L-51: User-Agent 는 하나
+    // ---- R-90b, R-116: the LFS batch response obeys the remote response limit. L-51: exactly one User-Agent header
     @Test
     void theLfsBatchAnswerFollowsTheRemoteResponseLimit() throws Exception {
         Path src = init("lfs");
@@ -271,7 +271,7 @@ class AuditS08S09Test {
         assertThat(agents).containsExactly(List.of("hg4j-lfs-client"));
     }
 
-    // ---- G-2a: standin 은 ASCII 공백만 뗀다(NUL 은 공백이 아니다)
+    // ---- G-2a: only ASCII whitespace is stripped from a standin (NUL is not whitespace)
     @Test
     void aStandinWithOtherControlBytesNamesNoObject() throws Exception {
         Path src = init("std");
@@ -287,7 +287,7 @@ class AuditS08S09Test {
         }
     }
 
-    // ---- S09 8절, G-17: LFS 개정인 standin 이 가리키는 secret 전용 largefile 도 숨긴다
+    // ---- S09 section 8, G-17: a secret-only largefile referenced by a standin in an LFS revision is hidden as well
     @Test
     void aSecretLargefileBehindAnLfsStandinStaysHidden() throws Exception {
         Path src = init("both");
@@ -328,7 +328,7 @@ class AuditS08S09Test {
         }
     }
 
-    // ---- G-10(S13 L-6): 같은 standin 이면 파일 개정이 달라도 충돌이 아니다
+    // ---- G-10 (S13 L-6): identical standin text is not a conflict even if the file revisions differ
     @Test
     void theSameStandinTextFromDifferentHistoriesDoesNotConflict() throws Exception {
         Path r = init("m");
@@ -341,7 +341,7 @@ class AuditS08S09Test {
         assertThat(merge(r, x, node(r))).isInstanceOf(MergeOutcome.Created.class);
     }
 
-    // ---- L-18b: 병합이 새 파일 개정을 만들 때도 8 MiB 를 넘는 .hglfs 는 거절한다
+    // ---- L-18b: an .hglfs larger than 8 MiB is rejected even when a merge creates the new file revision
     @Test
     void aMergeRefusesAnOversizedHglfs() throws Exception {
         Path r = init("m");

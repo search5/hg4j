@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 import vectors.DiffText;
 import vectors.Vectors;
 
-/** 큰 입력(JVM -Xmx256m): 384 MiB 파일의 흐름 읽기, 큰 줄과 큰 hunk 의 diff. 힙은 파일 크기에 비례하지 않아야 한다. */
+/** Large inputs under JVM {@code -Xmx256m}: streaming a 384 MiB file, and diffs with huge lines and huge hunks. Heap use must not grow with the file size. */
 @Tag("heavy")
 class S11HeavyTest {
     private static final HexFormat HEX = HexFormat.of();
@@ -78,7 +78,7 @@ class S11HeavyTest {
             List<?> a = (List<?>) row.get("a");
             String opts = (String) a.get(2);
             if (!(opts.equals("n") || opts.equals("g,n") || opts.equals("g") || opts.equals("-")) || !"-".equals(a.get(3))) {
-                continue; // 이 시험은 기본 옵션 행만 본다(전체는 S11DiffVectorTest)
+                continue; // this test only looks at rows with default options (S11DiffVectorTest covers all of them)
             }
             boolean git = opts.contains("g");
             boolean nodates = opts.contains("n");
@@ -89,7 +89,7 @@ class S11HeavyTest {
             Iterator<Differ.Item> it = d.items();
             long total = 0;
             while (it.hasNext()) {
-                byte[] text = it.next().text; // 한 파일의 글만 쥔다
+                byte[] text = it.next().text; // hold the text of one file only
                 normalized.write(DiffText.norm(text));
                 total += text.length;
             }
@@ -113,7 +113,7 @@ class S11HeavyTest {
             try (OutputStream o = java.nio.file.Files.newOutputStream(out)) {
                 Archiver.write(q, rev, new Archiver.Request("tgz", "a", List.of(), List.of(), true), o);
             }
-            // 흘려 읽으며 tar 머리를 해석해 큰 구성원의 SHA-1 과 크기를 구한다(전체를 메모리에 올리지 않는다)
+            // Stream through the archive, parsing tar headers, to compute the SHA-1 and size of the large member without loading it all into memory
             try (java.io.InputStream in = new java.util.zip.GZIPInputStream(java.nio.file.Files.newInputStream(out), 1 << 16)) {
                 boolean seen = false;
                 byte[] h = new byte[512];
@@ -144,8 +144,8 @@ class S11HeavyTest {
 
     @Test
     void realHeapExhaustionInOneFileBecomesTooLargeHeapNotAnOutOfMemoryError() throws Exception {
-        // DF-33: 상한을 없앤 설정(Config.of 는 상한 없음)으로 384 MiB 파일 하나를 통째로 비교하면 -Xmx256m 에서 힙이 실제로 모자란다.
-        // OutOfMemoryError 가 나가지 않고 그 파일이 "너무 큼"(HEAP)이어야 하며, 그 뒤 JVM 이 계속 쓸 수 있다
+        // DF-33: with limits removed (Config.of sets none), comparing one 384 MiB file as a whole really exhausts the heap under -Xmx256m.
+        // No OutOfMemoryError may escape; the file must be reported as "too large" (HEAP), and the JVM must remain usable afterwards
         Path repo = Vectors.bundle("S11", "repos.tar.xz").master().resolve("big");
         RepoState st = RepoState.of(OpenRepo.open(repo, HgEnvironment.builder().build()));
         Query q = Query.of(st, io.github.search5.hg4j.HgScope.VISIBLE);

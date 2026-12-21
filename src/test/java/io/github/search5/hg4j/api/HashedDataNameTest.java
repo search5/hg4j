@@ -30,8 +30,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 저장소 경로를 아는 읽기는 해시 이름(S01 F-14)의 데이터 파일을 경로에서 바로 계산한다. fncache 를 훑어 찾으면 파일마다 목록 전체를 해시해
- * 긴 이름이 많은 저장소의 bundle, clone, diff 가 파일 수의 제곱이 된다. fncache 를 지워도 읽히는 것으로 확인한다.
+ * A read that knows the repository path computes the data file of a hashed name (S01 F-14) directly from the path. Searching fncache
+ * would hash the entire list once per file, making bundle, clone and diff on a repository with many long names quadratic in the file count.
+ * The test deletes fncache and checks that the data is still read.
  */
 class HashedDataNameTest {
     @Test
@@ -39,7 +40,7 @@ class HashedDataNameTest {
         Path work = SafeFiles.newTempDir("hashed-d");
         try {
             String path = "d".repeat(100) + "/" + "f".repeat(100);
-            byte[] content = new byte[400_000]; // 색인과 데이터가 나뉘는 크기(압축되지 않는 내용)
+            byte[] content = new byte[400_000]; // large enough for the index and data to be split (incompressible content)
             new Random(3).nextBytes(content);
             try (Hg hg = Hg.init().setDirectory(work.resolve("r")).call()) {
                 hg.commit().setParent(new ParentSpec.Root()).setUser(new HgUser("a")).setMessage("m")

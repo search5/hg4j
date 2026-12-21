@@ -29,11 +29,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * S07 R-101a: 다른 프로세스가 받고 있는 push 임시 파일은 지우지 않는다. 받는 쪽이 그 파일을 다시 열어 읽고 닫으면 POSIX 파일 잠금이
- * 풀리므로(실제 OpenSSH sshd 처럼 접속마다 서버 프로세스가 다를 때 동시 push 가 서로의 파일을 지웠다), 읽은 뒤의 상태를 본다.
+ * S07 R-101a: a push temporary file that another process is receiving is not deleted. When the receiver reopens, reads and closes that file the POSIX file lock
+ * is released (with a real OpenSSH sshd, where each connection has a different server process, concurrent pushes deleted each other's files), so the state after the read is what is checked.
  */
 class PushSpoolOtherProcessTest {
-    /** 자식 JVM: 임시 파일을 열고 쓰고 읽은 뒤 경로를 알리고 표준 입력이 닫힐 때까지 기다린다. */
+    /** Child JVM: opens, writes and reads a temporary file, reports its path, then waits until standard input is closed. */
     public static final class Receiver {
         public static void main(String[] args) throws Exception {
             try (Recovery.PushSpool s = Recovery.openPushSpool(RepoLayout.open(Path.of(args[0])))) {
@@ -67,7 +67,7 @@ class PushSpoolOtherProcessTest {
             Path spool = Path.of(new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8)).readLine());
             Recovery.removeStalePushSpools(RepoLayout.open(dir));
             assertThat(spool).exists();
-            p.destroyForcibly().waitFor(); // 죽은 프로세스의 것은 지운다
+            p.destroyForcibly().waitFor(); // the dead process's file is deleted
             Recovery.removeStalePushSpools(RepoLayout.open(dir));
             assertThat(spoolFiles(dir)).isEmpty();
         } finally {

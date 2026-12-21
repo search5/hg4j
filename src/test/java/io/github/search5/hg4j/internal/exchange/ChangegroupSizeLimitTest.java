@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.ByteArrayOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** S04 13절: 조각 길이(i32)에 담을 수 없는 개정은 아무것도 쓰기 전에 크기 한도 오류이다(공개 API 의 {@code LIMIT_EXCEEDED}). */
+/** S04 section 13: a revision too large for the i32 chunk length fails with a size-limit error (public API {@code LIMIT_EXCEEDED}) before anything is written. */
 class ChangegroupSizeLimitTest {
     @Test
     void aRevisionThatDoesNotFitInAChunkIsALimitErrorAndWritesNothing() throws Exception {

@@ -41,11 +41,11 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * S16 Z-6: 저장할 때의 압축 수준 설정 {@code storage.revlog.zlib.level}(0~9, 기본 6), {@code storage.revlog.zstd.level}(0~22, 기본 3)을 읽는다.
- * 실제 hg 7.2 의 관찰(정답 녹화 {@code gapa-revlog-levels.jsonl.xz}): 범위를 벗어난 값은 쓰기에서
- * {@code abort: invalid value for `storage.revlog.zlib.level` config: 10}, 정수가 아니면 {@code is not a valid integer} 로 거절하고, 저장
- * 방식과 관계없이 두 키를 모두 검사한다. 압축 결과의 바이트는 라이브러리 판에 따라 다를 수 있어 같은지 보지 않고 수준이 높을수록 크기가 줄어드는
- * 방향과 hg 의 크기에서 크게 벗어나지 않음만 본다.
+ * S16 Z-6: reads the write-time compression level settings {@code storage.revlog.zlib.level} (0 to 9, default 6) and {@code storage.revlog.zstd.level} (0 to 22, default 3).
+ * Real hg 7.2 observation (recording {@code gapa-revlog-levels.jsonl.xz}): on write, an out-of-range value is rejected with
+ * {@code abort: invalid value for `storage.revlog.zlib.level` config: 10} and a non-integer with {@code is not a valid integer}; both keys are checked
+ * regardless of the storage method. The compressed bytes may differ between library builds, so they are not compared for equality; the test checks only that a higher level
+ * shrinks the size and that the size stays close to hg's.
  */
 class RevlogCompressionLevelHgTest {
     private static final String HG = "/usr/bin/hg";
@@ -100,7 +100,7 @@ class RevlogCompressionLevelHgTest {
         OpenOptions o = OpenOptions.defaults().environment(HgEnvironment.builder()
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
         RepositoryFormat f = RepositoryFormat.builder().revlogCompression(fmt.equals("zlib") ? RevlogCompression.ZLIB : RevlogCompression.ZSTD).build();
-        Hg.init().setDirectory(repo).setOptions(o).setFormat(f).call().close(); // 저장소의 hgrc 에 수준을 적는다(hg 대본과 같다)
+        Hg.init().setDirectory(repo).setOptions(o).setFormat(f).call().close(); // writes the level into the repository's hgrc (same as the hg script)
         Files.writeString(repo.resolve(".hg/hgrc"), "[storage]\n" + key + " = " + value + "\n");
         try (Hg h = Hg.open(repo, o)) {
             h.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("1").setDate(WHEN)
@@ -161,7 +161,7 @@ class RevlogCompressionLevelHgTest {
 
     @Test
     void 수준을_읽어도_다른_수준으로_쓴_저장소를_읽는다() throws Exception {
-        // 저장 형식은 그대로여서 어느 수준으로 쓴 조각이든 같은 글로 읽힌다
+        // the storage format is unchanged, so a chunk written at any level reads back as the same text
         Path work = SafeFiles.newTempDir("gapa-levels2");
         try {
             for (String level : new String[] {"0", "1", "9"}) {

@@ -40,11 +40,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 실제 서블릿 컨테이너(Jetty 12, Tomcat 11)가 응답을 커밋한 뒤 쓰기 도중 {@code OutOfMemoryError} 를 어떻게 내보내는지.
- * 작은 {@code -Xmx}(64 MiB)의 별도 JVM({@link LfsRealHeapTest} 와 같은 방식)에서 실제 컨테이너 위에 서버를 올리고 (1) 응답을 만들다 힙이
- * 모자라면(책갈피 90만 개의 {@code listkeys}) 커밋 전이므로 503 + {@code Retry-After: 1} + {@code 0\nserver busy\n}, (2) 서블릿이
- * 본문을 일부 내보내고 커밋한 뒤 힙이 고갈되거나({@code OutOfMemoryError}; 다른 요청이 힙을 다 쓴 것과 같은 장면) 입출력 오류({@code IOException})로 중단되면 연결이 끊기거나 본문이 선언보다 짧게
- * 끝나 정상 끝으로 보이지 않고, (3) 어느 경우에도 같은 JVM 이 이어서 정상 요청에 답함을 본다.
+ * How real servlet containers (Jetty 12, Tomcat 11) surface an {@code OutOfMemoryError} that occurs while writing a response after it has been committed.
+ * A separate JVM with a small {@code -Xmx} (64 MiB), as in {@link LfsRealHeapTest}, hosts the server on a real container, and the test checks that (1) if the heap runs out
+ * while building a response (a {@code listkeys} of 900,000 bookmarks) before it is committed, the answer is 503 + {@code Retry-After: 1} + {@code 0\nserver busy\n}, (2) if the servlet
+ * writes part of the body and commits, and then either the heap is exhausted ({@code OutOfMemoryError}, the same situation as another request using up the heap) or it aborts with an I/O error ({@code IOException}), the connection is cut or the body ends shorter than declared,
+ * so it never looks like a normal end, and (3) in every case the same JVM keeps answering normal requests.
  */
 class ContainerRealHeapTest {
     private static final int BOOKMARKS = 900_000;
@@ -60,20 +60,20 @@ class ContainerRealHeapTest {
     }
 
     /**
-     * 본문을 내보낸 뒤 쓰기 도중 힙 고갈을 만난 응답: 연결이 끊겨 예외이거나, 정상 끝 표지 없이(또는 선언보다 짧게) 끝난다. 요청은 연결을
-     * 유지하는(keep-alive) HTTP/1.1 이다: {@code Connection: close} 요청이면 컨테이너가 길이 없는 응답을 연결 끊김으로 끝내므로(Jetty) 잘린
-     * 응답을 클라이언트가 알아볼 수 없다. hg 클라이언트는 연결을 유지하는 요청을 보낸다.
+     * A response that hit heap exhaustion while writing after part of the body was sent: either the connection is cut and an exception results, or the response ends without a normal end marker (or shorter than declared). The request is an HTTP/1.1
+     * keep-alive request: with {@code Connection: close} the container ends a response of unknown length by closing the connection (Jetty), so a truncated
+     * response would be indistinguishable to the client. hg clients send keep-alive requests.
      */
     private static void assertCut(int port, String path) {
         try {
             RawHttp.Response r = keepAliveGet(port, path);
             assertThat(r.truncated()).as(path + " 는 정상 끝으로 보이면 안 된다(" + r.status() + ", " + r.body().length + " 바이트)").isTrue();
         } catch (IOException e) {
-            // 연결이 끊김(재설정 포함): 정상 끝이 아니다
+            // the connection was cut (including a reset): not a normal end
         }
     }
 
-    /** 연결을 유지하는 GET. 컨테이너가 응답을 정상으로 끝내면 연결이 열려 있으므로 잠시 기다린 뒤 받은 것을 푼다. */
+    /** A keep-alive GET. If the container ends the response normally the connection stays open, so it waits briefly and then parses what was received. */
     private static RawHttp.Response keepAliveGet(int port, String path) throws IOException {
         try (java.net.Socket s = new java.net.Socket(java.net.InetAddress.getLoopbackAddress(), port)) {
             s.setSoTimeout(2000);
@@ -86,7 +86,7 @@ class ContainerRealHeapTest {
                     all.write(buf, 0, n);
                 }
             } catch (java.net.SocketTimeoutException done) {
-                // 서버가 연결을 닫지 않고 기다린다: 응답이 끝났거나 멈춘 것
+                // the server keeps the connection open and waits: the response either completed or stalled
             }
             return RawHttp.parse(all.toByteArray());
         }
@@ -113,7 +113,7 @@ class ContainerRealHeapTest {
                     System.getProperty("java.class.path"), ContainerRealHeapTest.class.getName(), kind, repo.toString(), work.toString())
                     .redirectErrorStream(true).start();
             BufferedReader out = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
-            // 컨테이너가 시작하며 찍는 로그 줄(Tomcat 의 init, Jetty 의 SLF4J 경고 등)을 건너뛰고 PORT 줄을 찾는다
+            // skip the log lines the container prints at startup (Tomcat init, the Jetty SLF4J warning and so on) and look for the PORT line
             String first = out.readLine();
             for (int skipped = 0; first != null && !first.startsWith("PORT ") && skipped < 200; skipped++) {
                 first = out.readLine();
@@ -121,7 +121,7 @@ class ContainerRealHeapTest {
             assertThat(first).as("PORT 줄").isNotNull().startsWith("PORT ");
             int port = Integer.parseInt(first.substring(5));
             assertThat(RawHttp.get(port, "/?cmd=heads").status()).as("고갈 전").isEqualTo(200);
-            // (2) 커밋 뒤 고갈: 본문 길이를 모르는 응답(chunked)과 길이를 선언한 응답
+            // (2) exhaustion after commit: a response of unknown length (chunked) and a response with a declared length
             for (int round = 0; round < 3; round++) {
                 assertCut(port, "/__oom_chunked_io");
                 assertThat(RawHttp.get(port, "/?cmd=heads").status()).as("IOException 으로 끊은 뒤(chunked): " + round).isEqualTo(200);
@@ -136,7 +136,7 @@ class ContainerRealHeapTest {
                 assertCut(port, "/__oom_declared");
                 assertThat(RawHttp.get(port, "/?cmd=heads").status()).as("커밋 뒤 고갈(길이 선언) 뒤 같은 JVM 이 정상: " + round).isEqualTo(200);
             }
-            // (1) 커밋 전 고갈: 서버가 만드는 글 응답
+            // (1) exhaustion before commit: a text response built by the server
             Files.move(work.resolve("bookmarks"), repo.resolve(".hg/bookmarks"));
             for (int round = 0; round < 3; round++) {
                 RawHttp.Response r = RawHttp.get(port, "/?cmd=listkeys&namespace=bookmarks");
@@ -144,7 +144,7 @@ class ContainerRealHeapTest {
                 assertThat(r.header("retry-after")).isEqualTo("1");
                 assertThat(r.text()).isEqualTo("0\nserver busy\n");
             }
-            // 열려 있는 핸들이 바뀐 책갈피를 다시 읽으므로 파일이 남아 있는 동안은 다른 명령도 같은 이유로 거절된다: 지우면 같은 JVM 이 정상
+            // the open handle re-reads the changed bookmarks file, so other commands are rejected for the same reason while the file exists; once it is deleted the same JVM works normally
             Files.delete(repo.resolve(".hg/bookmarks"));
             assertThat(RawHttp.get(port, "/?cmd=heads").status()).as("커밋 전 고갈 뒤 같은 JVM 이 정상").isEqualTo(200);
             assertThat(RawHttp.get(port, "/?cmd=listkeys&namespace=bookmarks").status()).isEqualTo(200);
@@ -173,7 +173,7 @@ class ContainerRealHeapTest {
         }
     }
 
-    /** 별도 JVM: 실제 컨테이너 위에 서버를 올려 포트를 알리고 표준 입력이 올 때까지 산다. */
+    /** Runs in a separate JVM: hosts the server on a real container, announces its port, and lives until standard input receives a line. */
     public static void main(String[] args) throws Exception {
         AtomicReference<Throwable> escaped = new AtomicReference<>();
         try (Hg hg = Hg.open(Path.of(args[1]))) {
@@ -192,12 +192,12 @@ class ContainerRealHeapTest {
                         }
                         OutputStream o = res.getOutputStream();
                         o.write(new byte[256 << 10]);
-                        o.flush(); // 여기서 응답이 커밋된다
+                        o.flush(); // the response is committed here
                         if (path.endsWith("_io")) {
-                            // 제품 코드(HttpWire.service)가 커밋된 응답의 오류를 컨테이너로 내보내는 방식: IOException
+                            // the way the production code ({@code HttpWire.service}) reports an error on a committed response to the container: an IOException
                             throw new IOException("response aborted");
                         }
-                        hogHeap(); // 본문을 쓰는 도중 힙 고갈(다른 요청이 힙을 다 쓴 것과 같음): 컨테이너로 OutOfMemoryError 가 나간다
+                        hogHeap(); // heap exhaustion in the middle of writing the body (as if another request had used up the heap): an OutOfMemoryError reaches the container
                         return;
                     }
                     try {

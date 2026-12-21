@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** V22(S14 M-3, 정답 big 의 many-files): 2 GiB 한계 양쪽의 파일 커밋과 파일 20000개 커밋(-Xmx256m). */
+/** V22 (S14 M-3, the many-files case of the reference vector big): commits files just below and just above the 2 GiB limit, and a single commit of 20,000 files, all under {@code -Xmx256m}. Tagged {@code heavy}. */
 @Tag("heavy")
 class V22BigCommitHeavyTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -52,7 +52,7 @@ class V22BigCommitHeavyTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** {@code size} 바이트의 0 을 흘리는 입력(압축이 잘 되어 디스크를 아낀다). */
+    /** Streams {@code size} zero bytes; they compress very well, which saves disk space. */
     private static FileContent zeros(long size) {
         return () -> new InputStream() {
             private long left = size;
@@ -95,7 +95,7 @@ class V22BigCommitHeavyTest {
                 assertThat(second.node()).isNotEqualTo(first);
             }
             if (TestHg.available()) {
-                // 같은 입력을 실제 hg 가 작업 사본에서 커밋하면 같은 changeset node 여야 한다(S14 기준)
+                // Committing the same input with the real hg in a working copy must give the same changeset node (S14 reference)
                 Path ref = work.resolve("ref");
                 Files.createDirectories(ref);
                 assertThat(TestHg.run(ref, "init", ".").rc()).isZero();
@@ -140,7 +140,7 @@ class V22BigCommitHeavyTest {
                         assertThat(s.map(p -> p.getFileName().toString()).filter(x -> x.startsWith("scratch-")).toList()).isEmpty();
                     }
                 }
-                // 직전: 줄지 않는 글에 붙는 u 한 바이트까지 32비트 안에 든다
+                // Just below the limit: even the single {@code u} byte that is prepended to incompressible text still fits in 32 bits
                 var ok = hg.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("big").setDate(WHEN)
                         .addChange(new FileChange.Put("big", zeros(Integer.MAX_VALUE - 1L), null)).call();
                 assertThat(ok.node()).isNotNull();
@@ -154,7 +154,7 @@ class V22BigCommitHeavyTest {
         }
     }
 
-    /** 같은 씨앗의 난수 {@code size} 바이트(줄지 않아 저장 조각에 {@code u} 가 붙는 글). */
+    /** {@code size} bytes of pseudo-random data from a fixed seed; it does not compress, so the stored chunk gets a {@code u} marker. */
     private static FileContent noise(long size) {
         return () -> new InputStream() {
             private final java.util.SplittableRandom random = new java.util.SplittableRandom(8012);
@@ -172,7 +172,7 @@ class V22BigCommitHeavyTest {
                     return -1;
                 }
                 int n = (int) Math.min(len, left);
-                // 8바이트씩 꽉 찬 난수(바이트마다 256가지라 압축되지 않는다)
+                // Fill 8 bytes at a time with random bits (every byte takes all 256 values, so the data does not compress)
                 for (int i = 0; i < n; i += 8) {
                     long v = random.nextLong();
                     for (int k = i; k < Math.min(n, i + 8); k++, v >>>= 8) {
@@ -186,8 +186,8 @@ class V22BigCommitHeavyTest {
     }
 
     /**
-     * 줄지 않는 2 GiB 직전 글은 {@code u} 를 붙여 저장하고 라이브러리 verify 가 통과한다. 실제 hg {@code verify} 는 2 GiB 에서
-     * {@code ulimit -v 4000000} 안에 들지 못해 같은 모양의 1 GiB 글로 견준다.
+     * Incompressible text just below 2 GiB is stored with the {@code u} marker and passes the library's {@code verify}. The real hg
+     * {@code verify} does not fit within {@code ulimit -v 4000000} at 2 GiB, so hg is only run against the same kind of text at 1 GiB.
      */
     @Test
     void 줄지_않는_이_GiB_직전_글도_저장한다() throws Exception {
@@ -202,7 +202,7 @@ class V22BigCommitHeavyTest {
                     assertThat(hg.verify().call().ok()).isTrue();
                 }
                 try (var s = Files.walk(dir.resolve(".hg/store/data"))) {
-                    // 저장 조각이 글보다 작지 않다(압축하지 않고 u 를 붙임)
+                    // The stored chunk is not smaller than the text (stored uncompressed with a {@code u} marker)
                     assertThat(s.filter(Files::isRegularFile).mapToLong(f -> f.toFile().length()).sum()).isGreaterThan(size);
                 }
                 if (size == 1L << 30 && TestHg.available()) {

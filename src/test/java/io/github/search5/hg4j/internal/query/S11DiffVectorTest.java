@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import vectors.DiffText;
 import vectors.Vectors;
 
-/** S11 diff 정답 {@code diff-expected.jsonl.xz}(2672행): diff, diffc, diffx, diffinfo, diffstat, diffstat_text, export. */
+/** S11 diff reference vectors {@code diff-expected.jsonl.xz} (2672 rows): diff, diffc, diffx, diffinfo, diffstat, diffstat_text and export. */
 class S11DiffVectorTest {
     private static final HexFormat HEX = HexFormat.of();
     private static final Map<String, RepoState> STATES = new HashMap<>();
@@ -151,7 +151,7 @@ class S11DiffVectorTest {
                 continue;
             }
             if (op.equals("diffx") && "ffffffffffff".equals(((List<?>) row.get("a")).get(2))) {
-                continue; // 정답이 hg 의 작업 사본 가상 개정(wdir)을 따른 행: 명세 D-2 는 오류(unknown)로 정한다(보고)
+                continue; // the vector follows hg's virtual working-directory revision (wdir) here; spec D-2 defines this case as an error (unknown)
             }
             total++;
             boolean secret = row.get("s") != null && ((Number) row.get("s")).intValue() == 1;
@@ -309,7 +309,7 @@ class S11DiffVectorTest {
 
     @Test
     void statisticsText() throws Exception {
-        // DF-23(선택, 보정 지표): hg diff --stat 글의 바이트 비교(막대 길이, 이름 칸 폭, Bin, 끝줄)
+        // DF-23 (optional calibration metric): byte-for-byte comparison of the text of hg diff --stat (bar length, name column width, Bin, last line)
         run(List.of("diffstat_text"), (row, secret) -> {
             Differ d = twoRev(row, secret, "", 0, 1, 2);
             List<DiffStatText.Entry> entries = new ArrayList<>();
@@ -321,8 +321,8 @@ class S11DiffVectorTest {
             }
             if (config((String) ((List<?>) row.get("a")).get(2)).git()
                     && entries.stream().anyMatch(e -> new String(e.name(), StandardCharsets.ISO_8859_1).contains(" b/"))) {
-                // 알려진 hg 의 이름 해석 버릇: git 형식의 머리 줄 "diff --git a/X b/X" 를 다시 읽어 이름을 정하므로 " b/" 가 든 경로는 이름이
-                // 잘려 나온다(dfpaths 의 "a b/c d/e f" 가 "c d/e f"). 이 라이브러리는 실제 경로를 낸다; 나머지 줄은 같음을 확인한다
+                // Known hg quirk: it re-parses the git-style header line "diff --git a/X b/X" to get the name, so a path that contains " b/"
+                // comes out truncated ("a b/c d/e f" of dfpaths becomes "c d/e f"). This library prints the real path; the remaining lines are checked for equality
                 byte[] mine = DiffStatText.format(entries, StandardCharsets.ISO_8859_1);
                 List<String> got = new ArrayList<>(List.of(new String(mine, StandardCharsets.ISO_8859_1).split("\n")));
                 assertThat(got).as("dfpaths 의 통계 줄 수").hasSize(17);

@@ -33,9 +33,9 @@ import vectors.Hex;
 import vectors.Vectors;
 
 /**
- * 정답 저장소(S16 {@code repos.tar.xz} 의 {@code patterns}, {@code shape-bytes}, {@code fileset})의 manifest 목록.
- * S01 읽기 구현(changelog, manifest, filelog)으로 저장소를 직접 읽어 만든다. 풀어 둔 원본은 읽기만 한다.
- * 모양은 예전 JSON 자원과 같다: 항목은 {@code {path, flag, data}}(경로와 내용은 16진수).
+ * Manifest listings of the reference repositories ({@code patterns}, {@code shape-bytes} and {@code fileset} in S16 {@code repos.tar.xz}).
+ * They are built by reading the unpacked repositories directly with the S01 read implementation (changelog, manifest, filelog); the originals are never modified.
+ * Each entry has the shape {@code {path, flag, data}}, with path and data hex-encoded, as in the earlier JSON resource.
  */
 final class RepoManifests {
     private static Map<String, Object> root;
@@ -60,7 +60,7 @@ final class RepoManifests {
         return root;
     }
 
-    /** 개정 {@code rev}(음수면 tip)의 항목들. {@code copies} 가 있으면 복사 표시를 담는다. */
+    /** The entries of revision {@code rev} (the tip if negative); includes copy markers when {@code copies} is present. */
     private static List<Object> entriesAt(java.nio.file.Path master, String repo, int rev, Map<String, String> copies)
             throws IOException {
         RepoLayout l = RepoLayout.open(master.resolve(repo));
@@ -100,7 +100,7 @@ final class RepoManifests {
         return root();
     }
 
-    /** 저장소 {@code patterns} 또는 {@code shape-bytes} 의 tip 파일 경로들. */
+    /** The tip file paths of the {@code patterns} or {@code shape-bytes} repository. */
     static List<byte[]> files(String repo) throws IOException {
         List<byte[]> out = new ArrayList<>();
         for (Object o : (List<?>) root().get(repo)) {

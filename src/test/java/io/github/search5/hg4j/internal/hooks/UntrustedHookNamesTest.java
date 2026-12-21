@@ -22,9 +22,9 @@ import io.github.search5.hg4j.internal.hooks.HookFixture.Ran;
 import org.junit.jupiter.api.Test;
 
 /**
- * S03 H-22a: 믿지 않는 파일에만 정의된 훅의 이름이 알려지면 실행기는 그 훅을 돌리지 않는다. 사전(거절할 수 있는) 종류는
- * 동작을 {@code untrusted hook <이름> not executed} 로 거절하고 다른 훅도 돌지 않으며, 사후 종류는 경고만 남기고 믿는 파일의 훅은 돈다.
- * 소유자를 바꿀 수 없는 환경에서도 도는 단위 시험이다(실제 소유자 장면은 {@code UntrustedHooksDockerTest}).
+ * S03 H-22a: when the name of a hook defined only in an untrusted file is reported, the runner does not execute that hook. For a pre kind (one that can reject),
+ * the operation is rejected with {@code untrusted hook <name> not executed} and no other hook runs; for a post kind only a warning is recorded and the hooks from trusted files still run.
+ * This is a unit test that also runs where file ownership cannot be changed (the real-ownership scene is {@code UntrustedHooksDockerTest}).
  */
 class UntrustedHookNamesTest {
     @Test

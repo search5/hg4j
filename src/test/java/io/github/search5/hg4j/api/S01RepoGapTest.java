@@ -38,8 +38,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 재감사 2차 ② 보강(S01): F-33 서버는 {@code .hg/wcache} 를 읽지도 쓰지도 않고 {@code .hg/cache} 에는 라이브러리 전용 {@code hg4j-branchcache} 한 파일만 둔다, F-79 init 은 dirstate 를 만들지 않는다,
- * F-81 서버의 쓰기는 dirstate 를 고치지 않는다, F-94 share 를 만들지 않는다.
+ * Follow-up checks for S01: F-33, the server neither reads nor writes {@code .hg/wcache} and keeps only the library-specific file {@code hg4j-branchcache} in {@code .hg/cache}; F-79, init does not create a dirstate;
+ * F-81, server writes do not modify the dirstate; F-94, no share is created.
  */
 class S01RepoGapTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -78,8 +78,8 @@ class S01RepoGapTest {
             try (Hg hg = Hg.init().setDirectory(repo).setOptions(options()).call()) {
                 assertThat(Files.exists(repo.resolve(".hg/dirstate"))).as("F-79 init 은 dirstate 를 만들지 않는다").isFalse();
                 NodeId base = commit(hg, new ParentSpec.Root(), "base", put("a", "a\n"));
-                // 작업 사본이 있는 저장소처럼 dirstate 를 놓아 두고 바이트까지 그대로인지 본다
-                byte[] dirstate = new byte[40 + 17]; // 부모 둘(base, 영) 뒤에 항목 한 줄 모양의 바이트
+                // leave a dirstate as in a repository with a working copy and check that it stays byte-identical
+                byte[] dirstate = new byte[40 + 17]; // bytes shaped like two parents (base, zero) followed by one entry line
                 System.arraycopy(base.toBytes(), 0, dirstate, 0, 20);
                 for (int i = 40; i < dirstate.length; i++) {
                     dirstate[i] = (byte) i;
@@ -93,7 +93,7 @@ class S01RepoGapTest {
                         .setMessage("tag").setDate(WHEN).call();
                 hg.bookmark().setName("bk").setTarget(base).call();
                 hg.phase().setRevisions(List.of(y)).setPhase(Phase.SECRET).setForce(true).call();
-                // 읽기 명령도 캐시를 만들지 않는다
+                // read commands do not create a cache either
                 assertThat(hg.tip().call().isZero()).isFalse();
                 assertThat(hg.tags().call()).isNotNull();
                 assertThat(hg.branches().call()).isNotEmpty();
@@ -105,7 +105,7 @@ class S01RepoGapTest {
                 assertThat(hg.verify().call()).isNotNull();
                 assertThat(Files.readAllBytes(repo.resolve(".hg/dirstate"))).as("F-81 쓰기가 dirstate 를 바꾸지 않는다").isEqualTo(dirstate);
             }
-            // F-33a: 쓰기 경로는 branch 캐시 한 파일만 만들 수 있고, 그 밖의 캐시는 만들지 않는다
+            // F-33a: the write path may create only the one branch cache file and no other cache
             Path cacheDir = repo.resolve(".hg/cache");
             if (Files.exists(cacheDir)) {
                 try (Stream<Path> s = Files.walk(cacheDir)) {

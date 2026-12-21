@@ -37,9 +37,11 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 
 /**
- * S06 정답 {@code scenarios} 중 SSH 세션(82건)을 {@code HgSshServer} 에 입력 바이트로 넣어 견준다(명세 11절: 표준 출력 바이트, 흐름
- * 응답은 앞 4바이트, 오류 채널은 적힌 줄이 들어 있는지, {@code unchanged} 는 {@code .hg} 불변, {@code final} 은 changeset, phase,
- * bookmark). 한 장면만: 환경 변수 {@code S06_ONLY=<이름 일부>}.
+ * Feeds the SSH sessions (82 cases) among the S06 recorded {@code scenarios} to {@code HgSshServer} as input bytes and
+ * compares the results (specification section 11): the standard output bytes; for streamed responses only the first 4
+ * bytes; for the error channel, whether the listed lines are present; for {@code unchanged}, that {@code .hg} is
+ * unchanged; for {@code final}, the changesets, phases and bookmarks. To run a single scene, set the environment
+ * variable {@code S06_ONLY=<part of a scene name>}.
  */
 class S06SshVectorTest {
     @Test

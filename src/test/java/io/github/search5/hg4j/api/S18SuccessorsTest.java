@@ -48,7 +48,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** S18 U6, U7: hg.successors() 와 hg.predecessors() (RT-40~RT-58, RT-65, RT-67, RT-69, RT-70). 정답은 observed-evolve-queries 등의 hg 관찰과 명세 표. */
+/** S18 U6, U7: {@code hg.successors()} and {@code hg.predecessors()} (RT-40 to RT-58, RT-65, RT-67, RT-69, RT-70). Expected answers are the hg observations (observed-evolve-queries and others) and the specification tables. */
 class S18SuccessorsTest {
     private static Path root;
     private static final Map<String, Map<NodeId, Integer>> REVS = new HashMap<>();
@@ -151,7 +151,7 @@ class S18SuccessorsTest {
         assertThat(e3.fate()).isEqualTo(SuccessorFate.REWRITTEN);
         assertThat(finals("e2", e3)).containsExactly(List.of(4));
         assertThat(mk("e2", e3.markers())).containsExactly("3>", "3>4");
-        // 17 은 V, S 에서 대상이 가려져 오류
+        // 17 fails in V and S because its target is hidden
         for (HgScope sc : new HgScope[] {V, S}) {
             assertThatThrownBy(() -> succ("r", sc, 17)).isInstanceOfSatisfying(HgLookupException.class,
                     e -> assertThat(e.kind()).isEqualTo(HgErrorKind.HIDDEN));
@@ -281,7 +281,7 @@ class S18SuccessorsTest {
         assertThat(r7.markers().get(0).successors()).isEmpty();
         assertThat(r7.successorsPartial()).containsExactly(false);
         assertThat(r7.fate()).isEqualTo(SuccessorFate.PRUNED);
-        assertThat(pred("r", B, 32).markers()).hasSize(2); // 없는 precursor 2222... 의 marker 는 빠짐
+        assertThat(pred("r", B, 32).markers()).hasSize(2); // the marker of the nonexistent precursor 2222... is omitted
     }
 
     @Test
@@ -343,7 +343,7 @@ class S18SuccessorsTest {
 
     @Test
     void rt58PinnedSecretsOnR4b() throws Exception {
-        // D-18 (다): V 에서 후속이 secret 이면 진짜 가지치기처럼 PRUNED, 모두 빈 값
+        // D-18 (다): in V, a secret successor makes the result look like a real prune: PRUNED with everything empty
         for (int rev : new int[] {35, 37}) {
             assertThat(line("r4b", succ("r4b", V, rev))).isEqualTo("PRUNED m[] p[] i[] f[] a[]");
         }
@@ -383,7 +383,7 @@ class S18SuccessorsTest {
             S18Obs.bookmark(repo, n9, "pina");
             S18Obs.bookmark(repo, n10, "pinb");
             Map<NodeId, Integer> rv = revs("r");
-            // 분할: x(6) -> (18 secret, 21 보임)
+            // split: x(6) -> (18 secret, 21 visible)
             try (Hg v = S18Support.open(tmp, "r", V)) {
                 SuccessorsResult x = v.successors().setRevision(new Rev(6)).call();
                 assertThat(x.fate()).isEqualTo(SuccessorFate.PRUNED);
@@ -393,7 +393,7 @@ class S18SuccessorsTest {
                 assertThat(x.finalSets()).isEmpty();
                 assertThat(x.all()).isEmpty();
                 assertThat(x.finalSetsOverflow()).isFalse();
-                // 연쇄 중간: a(9) -> b(10), b -> c(18 secret)
+                // mid-chain: a(9) -> b(10), b -> c(18 secret)
                 SuccessorsResult a = v.successors().setRevision(new Rev(9)).call();
                 assertThat(a.fate()).isEqualTo(SuccessorFate.PRUNED);
                 assertThat(mk("r", a.markers())).containsExactly("9>10");
@@ -454,7 +454,7 @@ class S18SuccessorsTest {
                     for (String sec : secrets) {
                         assertThat(text).as(repo + " " + rev).doesNotContain(sec);
                     }
-                    // D-18 (다): PRUNED 이면서 markers 가 빈 결과는 모든 목록이 비어 있다
+                    // D-18 (다): a PRUNED result with no markers has every list empty
                     if (s.fate() == SuccessorFate.PRUNED && s.markers().isEmpty()) {
                         assertThat(s.successorsPartial()).isEmpty();
                         assertThat(s.immediate()).isEmpty();
@@ -494,7 +494,7 @@ class S18SuccessorsTest {
         try {
             Path repo = tmp.resolve("r");
             List<NodeId> n = allNodes(tmp, "r");
-            // (가) 33 개 개정을 한 줄로 이은 연쇄: 0 에서 all 은 32 개
+            // case (가): a single chain through 33 revisions; from revision 0, all has 32 entries
             List<S18Obs.Rec> chain = new ArrayList<>();
             for (int i = 0; i < 32; i++) {
                 chain.add(S18Obs.Rec.of(n.get(i), 6000 + i, n.get(i + 1)));
@@ -513,7 +513,7 @@ class S18SuccessorsTest {
                 assertThatThrownBy(() -> h.predecessors().setRevision(new Rev(32)).setLimit(5).call())
                         .isInstanceOf(HgLimitException.class);
             }
-            // (나) 보이는 marker 1 개와 secret 을 언급한 marker 많이: V 는 PRUNED 빈 결과로 한도 오류 없음, S 는 한도 오류(글에 개수와 node 없음)
+            // case (나): one visible marker plus many markers mentioning a secret: V gives an empty PRUNED result without a limit error, S hits the limit (the message carries neither the count nor a node)
             List<S18Obs.Rec> many = new ArrayList<>();
             many.add(S18Obs.Rec.of(n.get(3), 7000, n.get(4)));
             for (int i = 0; i < 300; i++) {
@@ -530,13 +530,13 @@ class S18SuccessorsTest {
                 assertThatThrownBy(() -> h.successors().setRevision(new Rev(3)).call()).isInstanceOfSatisfying(HgLimitException.class,
                         e -> assertThat(e.getMessage()).doesNotContain("301").doesNotContain(n.get(18).toHex()));
             }
-            // (다) 한 marker 의 successor 합계가 L 의 10 배를 넘음
+            // case (다): the successors of a single marker total more than ten times the limit L
             List<NodeId> succs = new ArrayList<>(n.subList(4, 30));
             S18Obs.replace(repo, List.of(new S18Obs.Rec(n.get(3), succs, 0, 7000)));
             try (Hg h = limited(tmp, "r", B, 2, 1000)) {
                 assertThatThrownBy(() -> h.successors().setRevision(new Rev(3)).call()).isInstanceOf(HgLimitException.class);
             }
-            // (라) 보이지 않는 연쇄: 모르는 node 로 이어진 연쇄의 방문 수가 한도를 넘으면 결과가 비어 있어도 RESOURCE
+            // case (라): an invisible chain: when the visit count of a chain leading through unknown nodes exceeds the limit, the result is RESOURCE even though it is empty
             List<S18Obs.Rec> invisible = new ArrayList<>();
             NodeId prev = n.get(3);
             for (int i = 0; i < 150; i++) {
@@ -554,7 +554,7 @@ class S18SuccessorsTest {
                 assertThat(r.all()).isEmpty();
                 assertThat(r.fate()).isEqualTo(SuccessorFate.PRUNED);
             }
-            // (마) 최종 대체 목록 수 64 와 65
+            // case (마): 64 and 65 final successor sets
             for (int count : new int[] {64, 65}) {
                 List<S18Obs.Rec> pairs = new ArrayList<>();
                 int made = 0;
@@ -575,7 +575,7 @@ class S18SuccessorsTest {
                     assertThat(r.finalSets()).hasSize(count == 65 ? 0 : 64);
                 }
             }
-            // (바) finalSets 원소 합계가 L 을 넘음
+            // case (바): the total number of elements in finalSets exceeds L
             S18Obs.replace(repo, List.of(new S18Obs.Rec(n.get(3), List.of(n.get(4), n.get(5), n.get(6)), 0, 1)));
             try (Hg h = limited(tmp, "r", B, 100, 1000)) {
                 assertThat(h.successors().setRevision(new Rev(3)).call().finalSets()).hasSize(1);

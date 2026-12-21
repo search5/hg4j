@@ -1,4 +1,4 @@
-# 이름, 번호, 노드, 접두어 해석(hidden 변경셋). OUT 에 기록.
+# Resolution of names, revision numbers, nodes and prefixes, including hidden changesets. Results are appended to OUT.
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; fresh
 L='{rev}:{node|short} {phase} {desc|firstline}\n'
 echo "# 가려진 changeset 해석 (hg 7.2, 저장소 r: tools/build.sh, 숨김 개정 2 7 8 11 17 19 25 26 28 29 30 31; 보이는 obsolete 4 5 14 20; secret 18 22)" >> $OUT

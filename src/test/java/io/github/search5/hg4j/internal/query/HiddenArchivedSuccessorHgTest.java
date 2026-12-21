@@ -33,8 +33,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * archived(32)와 internal(96)인 대체 개정의 12자: hg 는 감춰진 그 개정을 대체 목록에 적지 않고(저장소에 없는 node 처럼),
- * bookmark 가 가리켜 보이게 된 것만 적는다. 기본 범위는 secret 처럼 archived, internal 을 항상 뺀다(B-64).
+ * The 12-character short node of a replacement revision that is archived (phase 32) or internal (phase 96): hg does not list such
+ * a hidden revision among the replacements (it treats it like a node that is not in the repository) and lists it only when a
+ * bookmark points at it and makes it visible. The default revision range always excludes archived and internal revisions, just
+ * as it excludes secret ones (B-64). Compared against a real hg, so it needs hg and is tagged {@code slow}.
  */
 @Tag("slow")
 class HiddenArchivedSuccessorHgTest {

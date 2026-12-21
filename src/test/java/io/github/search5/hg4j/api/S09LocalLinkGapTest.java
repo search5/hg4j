@@ -33,7 +33,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S09 L-48, D-8 재감사(2차) ② 공백: 같은 컴퓨터의 저장소 사이 fork 와 로컬 pull 은 옮기는 changeset 의 객체를 원본에서 대상에 하드 링크한다. */
+/** S09 L-48, D-8 gap: a fork and a local pull between repositories on the same computer hard-link the objects of the transferred changesets from the source to the destination. */
 class S09LocalLinkGapTest {
     private static RepoBundle repos;
     private Path work;

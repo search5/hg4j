@@ -29,7 +29,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 재감사 2차 ② 보강(S15): 2.2 usestore 행, I-16 configure 금지 키와 절. */
+/** Spec-gap tests for S15: the {@code usestore} row of 2.2 and the forbidden configure keys and sections of I-16. */
 class S15SpecGapTest {
     private static EffectiveConfig cfg(Map<String, Map<String, String>> sections) {
         return new EffectiveConfig(new ConfigSet(), sections);
@@ -43,10 +43,10 @@ class S15SpecGapTest {
             assertThat(spec.useStore()).isFalse();
             assertThat(spec.bookmarksInStore()).isFalse();
             Path repo = dir.resolve("r");
-            RepoInit.create(repo, spec); // 맞지 않는 조합으로 거절되지 않고 만들어진다
+            RepoInit.create(repo, spec); // the conflicting combination is not rejected; the repository is created
             String req = Files.readString(repo.resolve(".hg/requires"));
             assertThat(req).doesNotContain("bookmarksinstore").doesNotContain("store").doesNotContain("fncache");
-            // 대조: usestore 를 끄지 않으면 bookmarks-in-store 가 켜진다
+            // Contrast: without turning usestore off, bookmarks-in-store stays on
             var on = RepoInit.specFrom(cfg(Map.of("format", Map.of("bookmarks-in-store", "yes"))));
             assertThat(on.bookmarksInStore()).isTrue();
         } finally {
@@ -71,7 +71,7 @@ class S15SpecGapTest {
                         .isInstanceOfSatisfying(RepoFormatException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.USAGE));
             }
             assertThat(Files.exists(rc)).as("거절하면 hgrc 를 만들지 않는다").isFalse();
-            // 금지가 아닌 이웃 키는 쓴다
+            // A neighboring key that is not forbidden is written normally
             assertThat(Configure.write(rc, List.of(new HgrcEditor.Edit("ui", "username", "u")))).containsExactly("ui.username");
             String before = Files.readString(rc);
             assertThatThrownBy(() -> Configure.write(rc, List.of(new HgrcEditor.Edit("ui", "username", "v"), new HgrcEditor.Edit("ui", "editor", "vi"))))

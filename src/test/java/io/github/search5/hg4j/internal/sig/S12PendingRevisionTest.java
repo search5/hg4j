@@ -28,7 +28,7 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S12 M-6: 읽기는 쓰기와 동시에 안전해야 한다. 아직 끝나지 않은 트랜잭션이 filelog 에 덧붙인 개정은 읽지 않는다. */
+/** S12 M-6: reads must be safe concurrently with writes. A revision that a transaction not yet finished appended to a filelog is not read. */
 class S12PendingRevisionTest {
     @Test
     void aFilelogRevisionBeyondTheVisibleChangelogIsNotRead() throws Exception {
@@ -42,7 +42,7 @@ class S12PendingRevisionTest {
             lab.runFull(lab.root, lab.env(null), null, "cp", "-a", a.toString(), b.toString());
             Files.writeString(a.resolve(".hgsigs"), "0".repeat(39) + "2 0 AAAAAAAA\n", StandardOpenOption.APPEND);
             lab.hgOut(a, null, "commit", "-m", "s2", "-d", "1700000003 0");
-            // b 의 changelog 는 그대로이고 filelog 만 앞서 있다(진행 중인 push 나 커밋의 모습)
+            // b's changelog is unchanged and only the filelog is ahead (the look of an in-flight push or commit)
             String index = ".hg/store/data/~2ehgsigs.i";
             Files.copy(a.resolve(index), b.resolve(index), StandardCopyOption.REPLACE_EXISTING);
 

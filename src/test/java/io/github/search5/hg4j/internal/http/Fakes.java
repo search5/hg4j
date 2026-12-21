@@ -37,11 +37,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 시험용 서블릿 요청과 응답 가짜(컨테이너 없이 {@code service} 를 직접 부른다; 서버가 부르면 안 되는 메서드는 {@link AssertionError}). */
+/** Fake servlet request and response for tests; {@code service} is called directly without a container, and any method the server must not call fails with {@link AssertionError}. */
 final class Fakes {
     private Fakes() {}
 
-    /** 요청 가짜. 몸통은 읽은 바이트 수를 센다. */
+    /** Fake request; the body counts how many bytes have been read. */
     static final class Req {
         final String method;
         final String uri;
@@ -140,7 +140,7 @@ final class Fakes {
         }
     }
 
-    /** 응답 가짜: 상태와 머리와 본문을 모으고, 출력 흐름을 갈아 끼울 수 있다. */
+    /** Fake response that records the status, headers and body, and lets the output stream be replaced. */
     static final class Res {
         volatile int status = 200;
         final Map<String, String> headers = new LinkedHashMap<>();
@@ -211,7 +211,7 @@ final class Fakes {
         }
     }
 
-    /** 처음 {@code okBytes} 바이트를 쓴 뒤 {@link IOException} 을 던지는 흐름(끊긴 클라이언트). */
+    /** Stream that throws {@link IOException} after the first {@code okBytes} bytes have been written, simulating a client that hung up. */
     static OutputStream failingAfter(int okBytes) {
         return new OutputStream() {
             int written;

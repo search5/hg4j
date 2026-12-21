@@ -27,8 +27,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * push 받기 길: 실제 hg 가 한 push 로 새 파일의 작은 개정과 32 MiB 를 넘는 개정 둘을 올린 서버 저장소를 실제 hg
- * 가 verify 로 읽는다.
+ * Push receiving path: a real hg pushes, in one push, a small revision of a new file and two revisions over 32 MiB; the resulting server repository is then read by a real hg
+ * with {@code verify}.
  */
 @Tag("heavy")
 class LargeAfterSmallPushHeavyTest {

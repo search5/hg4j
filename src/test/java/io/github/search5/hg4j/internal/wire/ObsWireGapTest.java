@@ -39,7 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /**
- * S17 U1, U4: 감춤이 유선 응답에 바로 반영되는지와 순환, 건너뜀(RT-6, RT-13, RT-45, RT-47, RT-59).
+ * S17 U1, U4: hiding is reflected directly in wire responses, and cycles and skipping behave as expected (RT-6, RT-13, RT-45, RT-47, RT-59).
  */
 class ObsWireGapTest {
     private static final String Z = "0".repeat(40);
@@ -81,7 +81,7 @@ class ObsWireGapTest {
         return new PushReceiver(f.open(), p).unbundle(new UnbundleRequest(new ByteArrayInputStream(bundle))).rejected();
     }
 
-    /** 작업 디렉터리의 부모는 감춤에서 제외되므로 부모를 비운다. */
+    /** The working directory parent is excluded from hiding, so the parent is cleared first. */
     private static void releaseWorkingCopy(WireFixture f) throws Exception {
         assertThat(TestHg.run(f.repo, "-R", f.repo.toString(), "update", "-q", "null").rc()).isZero();
     }

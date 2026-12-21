@@ -23,7 +23,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 A-36a: 응용의 설정 쓰기는 있는 파일의 권한을 지키고 새 파일은 umask 값이다. */
+/** S02 A-36a: writing configuration keeps the permission bits of an existing file, and a newly created file gets the umask-derived mode. */
 class ConfigFileModeTest {
     private static int mode(Path p) throws Exception {
         return (Integer) Files.getAttribute(p, "unix:mode") & 07777;

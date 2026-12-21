@@ -27,8 +27,9 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * NOTICE 의 "Run-time dependencies" 표가 제품 runtimeClasspath(전이 의존 포함)와 이름과 판까지 같은지 검사한다.
- * 의존을 더하거나 판을 올리고 NOTICE 를 고치지 않으면 이 시험이 실패한다. 정보는 build.gradle.kts 가 시험 JVM 에 시스템 속성으로 준다.
+ * Checks that the "Run-time dependencies" table of NOTICE matches the product's runtimeClasspath (including transitive dependencies)
+ * down to names and versions. This test fails if a dependency is added or a version is raised without updating NOTICE.
+ * build.gradle.kts supplies the information to the test JVM as a system property.
  */
 class NoticeDependencyTest {
     private static final Pattern ROW = Pattern.compile("^([A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+)\\s+(\\S+)\\s{2,}\\S.*$");

@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S08 R-42: 답의 {@code output} 파트 글은 {@code remote: } 줄로 알린다. 긴 글은 끝의 64 KiB 만(R-116). */
+/** S08 R-42: text in the {@code output} part of an answer is reported as {@code remote: } lines; long text keeps only the last 64 KiB (R-116). */
 class IntakeOutputPartTest {
     private static List<String> take(byte[] output) throws Exception {
         ByteArrayOutputStream bundle = new ByteArrayOutputStream();

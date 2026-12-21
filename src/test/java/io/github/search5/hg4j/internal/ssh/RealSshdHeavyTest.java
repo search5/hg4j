@@ -32,8 +32,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 실제 OpenSSH sshd 를 거친 큰 파일 하나(V27의 실제 sshd 부분): 압축되지 않는 임의 내용 {@code HG4J_REAL_SSHD_MIB}
- * MiB(기본 256, 1 GiB 는 1024)를 {@code -Xmx256m} 으로 받아 힙에 모이지 않고 내용이 맞는지 본다. {@code HG4J_REAL_SSHD=1} 이 없으면 건너뛴다.
+ * One large file through a real OpenSSH sshd (the real-sshd part of V27): random, incompressible content of {@code
+ * HG4J_REAL_SSHD_MIB} MiB (256 by default, 1024 for 1 GiB) is pulled with {@code -Xmx256m}, and the test checks that it
+ * does not accumulate on the heap and that the content is correct. Skipped unless {@code HG4J_REAL_SSHD=1} is set.
  */
 @Tag("heavy")
 @Tag("serial")
@@ -61,7 +62,8 @@ class RealSshdHeavyTest {
                 assertThat(r.newNodes()).hasSize(1);
             }
             if (System.getenv("HG4J_REAL_SSHD_HGCLIENT") != null) {
-                // 같은 컨테이너, 같은 입력을 실제 hg 클라이언트(ssh 실행 파일)로 받는 시간(비교용 측정)
+                // Optional comparison measurement: the time the real hg client (the ssh executable) needs to pull the
+                // same input from the same container.
                 Path dir2 = work.resolve("local-hg");
                 assertThat(RealSshd.hg(work, "init", dir2.toString()).code()).isZero();
                 Path key = work.resolve("client_key_600");

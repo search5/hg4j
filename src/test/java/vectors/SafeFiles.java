@@ -27,9 +27,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * 시험용 임시 폴더. 모든 임시 폴더는 한 뿌리 아래에만 만들고, 지우기는 그 뿌리 안의 전체 경로만 받는다
- * (상대 경로, 뿌리 밖, 뿌리 자신, ".." 가 든 경로는 거절). 지울 때 심볼릭 링크는 따라가지 않고 링크만 지운다.
- * 뿌리는 JVM 이 끝날 때 지운다.
+ * Temporary folders for tests. Every temporary folder is created under a single root, and deletion accepts only absolute paths
+ * inside that root: relative paths, paths outside the root, the root itself, and paths containing {@code ..} or {@code .} are
+ * rejected. Deletion never follows symbolic links; it removes only the link. The root is deleted when the JVM exits.
  */
 public final class SafeFiles {
     private static final Object LOCK = new Object();
@@ -37,7 +37,7 @@ public final class SafeFiles {
 
     private SafeFiles() {}
 
-    /** 임시 폴더 뿌리(처음 부를 때 {@code java.io.tmpdir} 아래에 만든다). */
+    /** Returns the root of all temporary folders, created under {@code java.io.tmpdir} on the first call. */
     public static Path root() {
         synchronized (LOCK) {
             if (root == null) {
@@ -53,7 +53,7 @@ public final class SafeFiles {
                     try {
                         deleteTree(r, true);
                     } catch (IOException | RuntimeException ignored) {
-                        // 종료 중에는 더 할 수 있는 일이 없다
+                        // nothing more can be done while the JVM is shutting down
                     }
                 }));
             }
@@ -61,12 +61,12 @@ public final class SafeFiles {
         }
     }
 
-    /** 뿌리 아래의 새 빈 폴더. */
+    /** Creates a new empty folder under the root, with the given name prefix. */
     public static Path newTempDir(String prefix) throws IOException {
         return Files.createTempDirectory(root(), prefix);
     }
 
-    /** 뿌리 안의 폴더(또는 파일)를 통째로 지운다. 없으면 아무 일도 하지 않는다. */
+    /** Deletes a folder (or file) inside the root together with its contents; does nothing if it does not exist. */
     public static void deleteTree(Path path) throws IOException {
         deleteTree(path, false);
     }
@@ -99,7 +99,7 @@ public final class SafeFiles {
 
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                Files.delete(file); // 링크는 링크 자체만 지워진다
+                Files.delete(file); // for a symbolic link only the link itself is removed
                 return FileVisitResult.CONTINUE;
             }
 
@@ -114,6 +114,7 @@ public final class SafeFiles {
         });
     }
 
+    /** Adds owner read and write permission (and execute for directories) so that read-only trees can be deleted or overwritten. */
     static void makeOwnerWritable(Path p, boolean dir) throws IOException {
         Set<PosixFilePermission> perms = new HashSet<>(Files.getPosixFilePermissions(p, LinkOption.NOFOLLOW_LINKS));
         perms.add(PosixFilePermission.OWNER_READ);

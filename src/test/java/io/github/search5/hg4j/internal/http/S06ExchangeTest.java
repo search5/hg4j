@@ -33,9 +33,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 실제 hg 클라이언트(표준 7.2)가 우리 서버에 접속하는 교환(S06 11절 시험으로 더할 것): HTTP 와 SSH 각각 {@code --debug --traceback} 로
- * clone, pull(다른 클라이언트의 push 를 받음), push, identify 를 하고 클라이언트 출력에 오류, 경고, 역추적이 없으며 서버 상태가 맞는지
- * 본다. 사용자 판정(HTTP)과 사후 Java 훅도 함께 확인한다.
+ * Exchange in which a real hg client (standard 7.2) connects to our server (S06 section 11 tests): over HTTP and over SSH, each with {@code --debug --traceback}, the client runs
+ * clone, pull (receiving another client's push), push and identify; the test checks that the client output has no errors, warnings or tracebacks and that the server state is correct.
+ * User resolution (HTTP) and post-event Java hooks are verified as well.
  */
 class S06ExchangeTest {
     private static S06Scenes.Run hg(Path dir, Path cwd, String... args) throws Exception {

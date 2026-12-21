@@ -45,7 +45,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S12 공개 API: {@code Signatures.parse}, {@code hg.signatures()}, {@code hg.sigLinesAt()}. */
+/** Public S12 API: {@code Signatures.parse}, {@code hg.signatures()} and {@code hg.sigLinesAt()}. */
 class S12PublicReadApiTest {
     private static final Instant NOW = Instant.ofEpochSecond(1780272000);
     private static final String N = "0123456789abcdef0123456789abcdef01234567";
@@ -98,7 +98,7 @@ class S12PublicReadApiTest {
                     v.get(1).userId(), v.get(2).userId());
             assertThat(v.get(0).targetRevision()).isEqualTo(1);
             assertThat(v).allSatisfy(e -> {
-                // 서명 대상 글은 41바이트("<node>\n"), 서명 시각은 판정 시각 이전
+                // the signed text is 41 bytes ("<node>\n") and the signing time precedes the evaluation time
                 assertThat(e.signingText()).hasSize(41);
                 assertThat(e.signedAt()).isNotNull().isBefore(NOW);
             });
@@ -106,7 +106,7 @@ class S12PublicReadApiTest {
             List<SignatureEntry> one = drain(hg.signatures().setKeys(keys(ALL)).setNow(NOW)
                     .setTarget(node("ff96a10a0e79c4cd30e34b081d023e90758c3511")).call());
             assertThat(one).hasSize(2);
-            // 키가 없으면 전체 항목에서 UNKNOWN_KEY 이고 유효 목록은 비어 있다
+            // without keys every entry in the full listing is UNKNOWN_KEY and the valid listing is empty
             assertThat(drain(hg.signatures().setNow(NOW).call())).isEmpty();
             List<SignatureEntry> all = drain(hg.signatures().setNow(NOW)
                     .setListing(SignaturesCommand.Listing.ALL_ENTRIES).call());
@@ -133,7 +133,7 @@ class S12PublicReadApiTest {
     }
 
     private static byte[] secretNodeOf(Hg hg) throws Exception {
-        // 개정 5 가 secret 이다(.hgsigs 를 담은 secret head)
+        // revision 5 is secret (a secret head that carries .hgsigs)
         return hg.includingSecret().resolve().setSelector(new RevisionSelector.Rev(5)).call().toBytes();
     }
 
@@ -160,17 +160,17 @@ class S12PublicReadApiTest {
         Path root = bundle.freshCopy("dropped", "nosigs", "x-version");
         try {
             try (Hg hg = Hg.open(root.resolve("dropped"))) {
-                // 개정 2 의 .hgsigs 에는 줄이 5개(빈 줄은 번호에 세지 않는다)이고 개정 3 이 그것을 한 줄로 다시 썼다
+                // .hgsigs at revision 2 has five lines (blank lines are not numbered) and revision 3 rewrote it to a single line
                 List<SigLine> at2 = drain(hg.sigLinesAt().setRevision(new RevisionSelector.Rev(2)).call());
                 List<SigLine> at3 = drain(hg.sigLinesAt().setRevision(new RevisionSelector.Rev(3)).call());
                 assertThat(at2).extracting(SigLine::line).containsExactly(1, 2, 3, 4, 5);
                 assertThat(at3).hasSize(1);
                 assertThat(drain(hg.sigLinesAt().setRevision(new RevisionSelector.Rev(1)).call())).isEmpty();
                 assertThat(at2).extracting(SigLine::nodeField).contains("7dff41e292acfb2f75a060d8fdb6c61ca9d9897b");
-                // R-1 은 head 기준이라 지워진 줄의 서명은 나오지 않는다(R-11 과 뜻이 다르다)
+                // R-1 is evaluated at the heads, so signatures on a removed line are not listed (unlike R-11)
                 assertThat(drain(hg.signatures().setKeys(keys(ALL)).setNow(NOW)
                         .setTarget(node("7dff41e292acfb2f75a060d8fdb6c61ca9d9897b")).call())).isEmpty();
-                // R-11(5): 서명 대상 글은 41바이트이고 BouncyCastle 판정이 R-8 의 판정과 같다
+                // R-11(5): the signed text is 41 bytes and the BouncyCastle verdict matches the one from R-8
                 SigLine first = at2.get(0);
                 assertThat(first.signingText()).hasSize(41);
                 PublicKeys pk = PublicKeys.load(keys(ALL), w -> { });

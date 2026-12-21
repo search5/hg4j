@@ -35,9 +35,12 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S10 정답 {@code pull.json.xz}(260장면): 로컬 원본에서 pull 한 뒤 phase 와 bookmark 반영(S10 4.3, 5.4, B-50~B-52). 두 저장소의
- * changeset 은 같고 {@code phaseroots}, {@code bookmarks}, 원본의 {@code hgrc} 만 다르다. 재생기(replay.py)의 판정을 따른다:
- * 결과(ok), 쓰기 뒤 {@code bookmarks}, {@code bookmarks.current}, {@code obsstore} 는 바이트, {@code phaseroots} 는 유효 phase.
+ * Replays the 260 scenes of the S10 reference file {@code pull.json.xz}: pulls from a local source repository and checks how
+ * phases and bookmarks are applied (S10 4.3, 5.4, B-50 to B-52). Source and destination hold the same changesets and differ
+ * only in {@code phaseroots}, {@code bookmarks} and the source {@code hgrc}. Verdicts follow the reference replayer
+ * ({@code replay.py}): the result must be ok, and after the pull {@code bookmarks}, {@code bookmarks.current} and
+ * {@code obsstore} must match byte for byte while {@code phaseroots} is compared as effective phases. Uses the S10
+ * {@code repos.tar.xz} bundle; no {@code hg} binary is needed.
  */
 class S10PullVectorTest {
     private static final HexFormat HEX = HexFormat.of();
@@ -54,7 +57,7 @@ class S10PullVectorTest {
         return new String(HEX.parseHex((String) hex), StandardCharsets.UTF_8);
     }
 
-    // S10 B-27, B-86: 원본의 secret 은 오지 않고, pull 뒤의 상태(obsstore 포함)가 정답과 같다
+    // S10 B-27, B-86: secret changesets of the source are not pulled, and the state after the pull (including obsstore) equals the reference
     @Test
     void pullScenes() throws Exception {
         List<?> scenes = (List<?>) Vectors.json("S10", "pull.json.xz");

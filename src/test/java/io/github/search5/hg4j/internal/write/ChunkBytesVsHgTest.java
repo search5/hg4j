@@ -40,15 +40,15 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 8.5 P-1, P-1a, P-1b(시험 항목): 같은 내용을 한 파일로 커밋했을 때 실제 hg 7.2 가 저장한 첫 조각과 이 라이브러리가 저장한
- * 조각을 바이트까지 견준다. zlib 은 수준 6 의 바이트(P-1a), zstd 는 내용 길이가 1,000,000바이트 이하면 프레임 머리에 내용 길이가
- * 있고 1,000,001바이트 이상이면 없다(P-1b, 프레임 머리 서술자 {@code 60}/{@code a0}/{@code 00}).
+ * S01 8.5 P-1, P-1a, P-1b (test items): commits the same content as one file and compares, byte for byte, the first chunk real hg 7.2 stored
+ * with the chunk this library stored. zlib uses the bytes of level 6 (P-1a); for zstd the frame header carries the content length when the
+ * content is at most 1,000,000 bytes and does not when it is 1,000,001 bytes or more (P-1b, frame header descriptor {@code 60}/{@code a0}/{@code 00}).
  */
 class ChunkBytesVsHgTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
 
-    /** 문서 비슷한 글(압축이 되는 보통 글). */
+    /** Prose-like text (ordinary compressible text). */
     private static byte[] prose(int n) {
         String[] w = {"the", "server", "reads", "a", "revision", "from", "store", "and", "writes", "chunk", "with", "delta",
             "of", "manifest", "changelog", "hash"};
@@ -69,7 +69,7 @@ class ChunkBytesVsHgTest {
         return b;
     }
 
-    /** 새 저장소의 첫 파일 개정의 조각(저장된 그대로). */
+    /** The chunk of the first file revision of a new repository, exactly as stored. */
     private static byte[] firstChunk(Path repo) throws IOException {
         Path i = repo.resolve(".hg/store/data/f.txt.i");
         byte[] idx = Files.readAllBytes(i);

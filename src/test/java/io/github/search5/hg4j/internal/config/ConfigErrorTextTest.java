@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** S03 C-12: 내부 층의 전체 경로를 공개 층의 파일 이름으로 줄이는 규칙. */
+/** S03 C-12: the rule that shortens the full path of the internal layer to the file name in the public layer. */
 class ConfigErrorTextTest {
     @Test
     void theFilePathBecomesItsLastComponent() {
@@ -41,7 +41,7 @@ class ConfigErrorTextTest {
         assertThat(ConfigErrorText.forApplication("lfs.retry is not a valid integer")).isEqualTo("lfs.retry is not a valid integer");
     }
 
-    /** 조회 길({@code query()})이 만드는 것과 같은 생성자는 CONFIG 이면 전체 경로를 싣지 않는다(S03 C-12). */
+    /** The same constructor that the lookup path ({@code query()}) uses does not carry the full path when the kind is CONFIG (S03 C-12). */
     @Test
     void theRepositoryExceptionReducesThePathOfAConfigError() {
         var e = new io.github.search5.hg4j.errors.HgRepositoryException("config error at /srv/r/.hg/hgrc:3: [a[b]",

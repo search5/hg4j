@@ -41,8 +41,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V22(S14 C-17, T-2, D-14): obsolete 개정이 부모나 태그 대상일 때. 감춰진(hidden) 것은 항상 {@code hidden} 으로 거절하고(옵션 없음) 보이는
- * 자손이 있어 감춰지지 않은 obsolete 는 허용한다. 실제 hg 로 obsolete marker 를 만든다(experimental.evolution=createmarkers).
+ * V22 (S14 C-17, T-2, D-14): obsolete revisions used as a commit parent or tag target. A hidden revision is always rejected with
+ * {@code hidden} (there is no option to allow it), while an obsolete revision that is not hidden because it still has a visible
+ * descendant is accepted. The obsolete markers are created with the real hg ({@code experimental.evolution=createmarkers}).
+ * Skipped without hg.
  */
 class V22ObsoleteParentTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -76,47 +78,47 @@ class V22ObsoleteParentTest {
             Files.createDirectories(dir);
             hg(dir, "init", ".");
             String[] n = new String[6];
-            for (int i = 0; i < 3; i++) { // c0 - c1 - c2 한 줄
+            for (int i = 0; i < 3; i++) { // c0 - c1 - c2 in a line
                 Files.writeString(dir.resolve("f" + i), "f" + i + "\n");
                 hg(dir, "add", "f" + i);
                 hg(dir, "commit", "-m", "c" + i, "-u", "t", "-d", "0 0");
                 n[i] = hg(dir, "log", "-r", "tip", "-T", "{node}");
             }
             hg(dir, "update", "-q", "-r", n[0]);
-            Files.writeString(dir.resolve("g3"), "g3\n"); // c3: c0 위의 곁가지(자손 없음)
+            Files.writeString(dir.resolve("g3"), "g3\n"); // c3: a side branch on top of c0 (no descendants)
             hg(dir, "add", "g3");
             hg(dir, "commit", "-m", "c3", "-u", "t", "-d", "0 0");
             n[3] = hg(dir, "log", "-r", "tip", "-T", "{node}");
-            Files.writeString(dir.resolve("g4"), "g4\n"); // c4: c3 를 대신하는 새 개정(c0 위)
+            Files.writeString(dir.resolve("g4"), "g4\n"); // c4: meant to be the replacement of c3 (on top of c0)
             hg(dir, "update", "-q", "-r", n[0]);
             Files.writeString(dir.resolve("h4"), "h4\n");
             hg(dir, "add", "h4");
             hg(dir, "commit", "-m", "c4", "-u", "t", "-d", "0 0");
             n[4] = hg(dir, "log", "-r", "tip", "-T", "{node}");
-            Files.writeString(dir.resolve("h5"), "h5\n"); // c5: c1 을 대신하는 새 개정
+            Files.writeString(dir.resolve("h5"), "h5\n"); // c5: meant to be the replacement of c1
             hg(dir, "update", "-q", "-r", n[0]);
             Files.writeString(dir.resolve("h5"), "h5\n");
             hg(dir, "add", "h5");
             hg(dir, "commit", "-m", "c5", "-u", "t", "-d", "0 0");
             n[5] = hg(dir, "log", "-r", "tip", "-T", "{node}");
             String ev = "experimental.evolution=createmarkers";
-            hg(dir, "--config", ev, "debugobsolete", n[3], n[4]); // c3 -> c4: c3 는 자손이 없어 hidden
-            hg(dir, "--config", ev, "debugobsolete", n[1], n[5]); // c1 -> c5: c1 은 보이는 자손 c2 가 있어 보인다
+            hg(dir, "--config", ev, "debugobsolete", n[3], n[4]); // c3 -> c4: c3 has no descendants, so it becomes hidden
+            hg(dir, "--config", ev, "debugobsolete", n[1], n[5]); // c1 -> c5: c1 has a visible descendant c2, so it stays visible
             assertThat(hg(dir, "log", "-T", "{node}\n").lines().toList()).as("hg 의 보이는 개정").contains(n[1], n[2]).doesNotContain(n[3]);
 
             long before = Files.size(dir.resolve(".hg/store/00changelog.i"));
             try (Hg h = Hg.open(dir, options())) {
-                // hidden 부모
+                // hidden parent
                 kind(() -> h.commit().setParent(new ParentSpec.Node(NodeId.fromHex(n[3]))).setUser(USER).setMessage("m").setDate(WHEN)
                         .addChange(new FileChange.Put("x", text("x"), null)).call(), HgErrorKind.HIDDEN);
                 kind(() -> h.commit().setParent(new ParentSpec.Rev(3)).setUser(USER).setMessage("m").setDate(WHEN)
                         .addChange(new FileChange.Put("x", text("x"), null)).call(), HgErrorKind.HIDDEN);
-                // hidden 태그 대상
+                // hidden tag target
                 kind(() -> h.tag().setParent(new ParentSpec.Node(NodeId.fromHex(n[2]))).setNames(List.of("t")).setTarget(NodeId.fromHex(n[3]))
                         .setUser(USER).setDate(WHEN).call(), HgErrorKind.HIDDEN);
                 assertThat(Files.size(dir.resolve(".hg/store/00changelog.i"))).isEqualTo(before);
                 assertThat(Files.exists(dir.resolve(".hg/store/journal"))).isFalse();
-                // 보이는 obsolete 부모 위의 커밋, 보이는 obsolete 를 대상으로 한 태그
+                // A commit on top of a visible obsolete parent, and a tag whose target is a visible obsolete revision
                 NodeId onObsolete = h.commit().setParent(new ParentSpec.Node(NodeId.fromHex(n[1]))).setUser(USER).setMessage("orphan")
                         .setDate(WHEN).addChange(new FileChange.Put("y", text("y"), null)).call().node();
                 assertThat(onObsolete).isNotNull();
@@ -131,8 +133,9 @@ class V22ObsoleteParentTest {
     }
 
     /**
-     * bookmark 가 가리키는 obsolete, 후계자 여럿(split), 후계자 없는 prune, public 의 obsolete. 받는지 거절하는지는 실제 hg 가
-     * 그 개정을 보이는지와 같다.
+     * Obsolete revisions of several shapes: one pointed at by a bookmark, one with several successors (split), a pruned one without a
+     * successor, and an obsolete public one. Whether a commit on top of it is accepted or rejected must match whether the real hg shows
+     * that revision.
      */
     @Test
     void marker_모양마다_보이는_개정만_부모로_받는다() throws Exception {

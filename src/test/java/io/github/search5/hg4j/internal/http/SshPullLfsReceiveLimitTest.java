@@ -37,7 +37,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** SSH 원본의 pull 이 {@code lfs.url} 로 받는 객체도 받는 총량 상한에 센다(S08 R-114a). */
+/** When pulling from an SSH source, objects fetched through {@code lfs.url} also count toward the total received-bytes limit (S08 R-114a). */
 class SshPullLfsReceiveLimitTest {
     @Test
     void lfsBytesFetchedOverHttpCountAgainstTheReceiveLimit() throws Exception {

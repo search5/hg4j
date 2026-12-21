@@ -24,8 +24,9 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * diff 는 파일마다 앞 개정과 뒤 개정의 manifest 를 번갈아 묻는다(S11 DF-30, 큰 manifest). 번갈아 묻는 두 개정은 다시 풀지 않는다: 풀면 비용이
- * 파일 수 곱하기 manifest 크기가 되어 파일 10만 개의 diff 가 몇 분 안에 끝나지 않는다.
+ * For every file, a diff asks alternately for the manifest of the earlier revision and of the later revision (S11 DF-30, large
+ * manifests). The two alternating revisions must not be decoded again: otherwise the cost becomes the file count times the
+ * manifest size, and a diff over 100,000 files would not finish within minutes.
  */
 class ManifestCacheTest {
     @Test

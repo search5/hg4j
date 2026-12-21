@@ -37,8 +37,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 컨테이너가 아니라 디스크와 시간이 드는 크기 시험(같은 환경 변수로 켠다). 2 GiB 에 닿는 changegroup 개정 조각을
- * {@code -Xmx256m} 으로 받기와 푼 글이 2 GiB 를 넘는 delta 의 거절, 8 GiB 를 넘는 tar 구성원을 GNU tar 가 읽기.
+ * Size tests that cost disk and time rather than containers (enabled with the same environment variable): receiving a changegroup
+ * revision chunk that reaches 2 GiB with {@code -Xmx256m}, refusing a delta whose expanded text exceeds 2 GiB, and GNU tar reading a
+ * tar member larger than 8 GiB.
  */
 @Tag("heavy")
 class BigSizeEnvTest {
@@ -58,7 +59,7 @@ class BigSizeEnvTest {
         return d.digest();
     }
 
-    /** changegroup 01 조각: p1 글의 {@code start}..{@code end} 구간을 {@code data}(또는 0 바이트 {@code zeros} 개)로 바꾸는 hunk 하나. */
+    /** A changegroup 01 chunk: one hunk that replaces the {@code start}..{@code end} range of the p1 text with {@code data} (or {@code zeros} zero bytes). */
     private static void chunk(DataOutputStream out, byte[] node, byte[] p1, byte[] cs, int start, int end, byte[] data, long zeros)
             throws IOException {
         long n = data.length + zeros;
@@ -81,7 +82,7 @@ class BigSizeEnvTest {
         return s.getBytes(StandardCharsets.UTF_8);
     }
 
-    /** {@code big}(0 바이트 {@code first} 개)을 더하는 커밋과, {@code more > 0} 이면 0 바이트를 덧붙이는 둘째 커밋. */
+    /** A commit that adds {@code big} ({@code first} zero bytes) and, if {@code more > 0}, a second commit that appends zero bytes. */
     private static void bundle(Path file, long first, long more) throws Exception {
         byte[] f1 = node(NULL, NULL, new byte[0], first);
         byte[] f2 = more > 0 ? node(f1, NULL, new byte[0], first + more) : null;
@@ -138,7 +139,7 @@ class BigSizeEnvTest {
         DockerEnv.assume();
         Path work = DockerEnv.workDir("big2g");
         try {
-            long size = Integer.MAX_VALUE - 200L; // 조각 길이 칸(i32)에 들어가는 거의 최대
+            long size = Integer.MAX_VALUE - 200L; // nearly the maximum that fits in the chunk length field (i32)
             bundle(work.resolve("b.hg"), size, 0);
             String r = apply(work.resolve("r"), work.resolve("b.hg"));
             System.out.println("BIG 2GiB chunk: " + r);

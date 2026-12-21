@@ -22,15 +22,17 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 시험 전용 기준 구현(메모리 구조를 바꾸기 전 LineMerge 그대로): 차등 시험의 정답 역할만 한다. 원래 설명: 줄 병합(S13 8절). 기준과 각 쪽의 짝짓기는 Bdiff 이고, 기준의 줄이 양쪽 짝짓기에 모두 있는 연속 구간(안정 구간)은 그대로 나가며
- * 안정 구간 사이의 덩어리마다 T-4 로 정한다. 입력은 파일 하나 단위로 바이트 배열에 올린다(M-5: 128 MiB 상한 안).
+ * Test-only reference implementation (LineMerge exactly as it was before the memory layout change): it serves only as the
+ * expected result of the differential test. Original description: line merge (S13 section 8). The pairing between the base
+ * and each side is done by Bdiff; a run of consecutive base lines present in the pairings of both sides (a stable run) is
+ * emitted as is, and each chunk between stable runs is decided by T-4. The input is held as a byte array per file (M-5: within the 128 MiB limit).
  */
 final class LineMergeReference {
     private LineMergeReference() {}
 
     public record Result(byte[] text, boolean conflict) {}
 
-    /** 줄 시작 위치(마지막 칸은 길이). */
+    /** Line start offsets (the last slot is the length). */
     private static int[] starts(byte[] t) {
         int n = 0;
         for (byte x : t) {
@@ -52,7 +54,7 @@ final class LineMergeReference {
         return s;
     }
 
-    /** 안정 구간: 기준 줄 [b1, b2), 이쪽 시작, 저쪽 시작. */
+    /** A stable run: base lines [b1, b2), the start in ours, and the start in theirs. */
     private record Stable(int b1, int b2, int o, int t) {}
 
     private static List<Stable> stable(List<int[]> bo, List<int[]> bt) {
@@ -98,7 +100,7 @@ final class LineMergeReference {
     }
 
     /**
-     * @param union 참이면 충돌 덩어리를 표시 없이 이쪽 다음 저쪽으로 쓴다(H-3, H-5); 결과의 충돌 여부는 거짓
+     * @param union when true, a conflicting chunk is written without markers as ours followed by theirs (H-3, H-5); the conflict flag of the result is false
      */
     public static Result merge(byte[] base, byte[] ours, byte[] theirs, byte[] labelOurs, byte[] labelTheirs, boolean union) {
         int[] zs = starts(base);
@@ -106,7 +108,7 @@ final class LineMergeReference {
         int[] bs = starts(theirs);
         List<Stable> st = stable(nonEmpty(Bdiff.blocks(base, ours)), nonEmpty(Bdiff.blocks(base, theirs)));
         ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(16, ours.length));
-        // 표시 줄의 끝: 이쪽 첫 줄의 끝
+        // end of the marker lines: the line ending of the first line of ours
         byte[] eol = firstEol(ours, as);
         boolean conflict = false;
         int pz = 0;

@@ -36,7 +36,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S14 C-46a (5): {@code .hgeol} 이 8 MiB 를 넘으면 CONFIG 로 거절하고 저장소는 그대로다(정확히 8 MiB 는 받는다). */
+/** S14 C-46a (5): a {@code .hgeol} larger than 8 MiB is rejected as CONFIG and the repository stays unchanged; exactly 8 MiB is accepted. */
 class S14HgeolLimitTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);

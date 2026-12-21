@@ -42,10 +42,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 한 파일의 비교(diff) 안과 한 개정의 delta 사슬을 복원하는 도중에도 마감과 취소가 걸린다. 확인 지점마다
- * 세는 주입 자리({@code stop.poll}, 주입 자리가 JVM 전체의 값이라 직렬)로 (1) 넉넉한 마감에서 확인 지점이 항목 수보다 훨씬 많이 불리고
- * (2) 정해 둔 번째 확인 지점에서 마감이 지나거나 인터럽트되면 그 확인 지점에서 바로 끝나는지(더 부르지 않음) 본다. 느리게 하는 것이 아니라
- * 지정한 번째에서만 멈추므로 확인 지점이 안에 있다는 증거가 된다.
+ * Deadlines and cancellation also take effect in the middle of one file's diff and while rebuilding the delta chain of one revision.
+ * Using an injection point that counts checkpoint polls ({@code stop.poll}; the tests run serially because the injection point is
+ * JVM-wide), it checks that (1) under a generous deadline the checkpoint is polled far more often than there are items, and (2) when
+ * the deadline passes or the thread is interrupted at a chosen poll, the work ends at that poll without polling again. Nothing is
+ * slowed down; the work stops only at the chosen poll, which proves the checkpoints sit inside the work.
  */
 @Tag("serial")
 class StopInsideWorkTest {
@@ -87,7 +88,7 @@ class StopInsideWorkTest {
         return Hg.open(repo, OpenOptions.defaults().environment(TraceChainRepo.env()));
     }
 
-    /** 확인 지점을 센다. {@code stopAt} 번째에서 {@code stop} 을 부른다(0 이면 세기만 한다). */
+    /** Counts checkpoint polls and calls {@code stop} at the {@code stopAt}-th poll (0 only counts). */
     private static void count(int stopAt, Runnable stop) {
         polls.set(0);
         HeapInjection.at = name -> {
@@ -128,9 +129,9 @@ class StopInsideWorkTest {
         return hg.log().setStart(t).call().toBoundedList(n).get(n - 1).node();
     }
 
-    // ---- delta 사슬 ----
+    // ---- delta chain ----
 
-    /** 같은 일을 하는 읽기 셋(글 흘려 읽기, 메모리로 읽기, diff 의 양쪽 글 읽기). */
+    /** Read variants that do the same job (streamed read, in-memory read, reading both sides of a diff). */
     private interface Read {
         void run(Hg hg, NodeId tip, NodeId mid, Duration timeout) throws Exception;
     }
@@ -144,11 +145,11 @@ class StopInsideWorkTest {
 
     private void chainStops(Read read) throws Exception {
         try (Hg hg = open(chainRepo)) {
-            // 마감 없는 조회(log)도 확인 지점을 부르므로 세기 전에 필요한 개정을 모두 찾아 둔다
+            // A lookup without a deadline (log) also polls checkpoints, so find every needed revision before counting
             NodeId tip = tip(hg);
             NodeId mid = hg.log().setStart(tip).call().toBoundedList(CHAIN_REVS).get(CHAIN_REVS - 2).node();
             read.run(hg, tip, mid, LONG);
-            read.run(hg, tip, mid, LONG); // 데우기
+            read.run(hg, tip, mid, LONG); // warm up
             count(0, () -> { });
             read.run(hg, tip, mid, LONG);
             int total = polls.get();
@@ -167,7 +168,7 @@ class StopInsideWorkTest {
             assertThat(polls.get()).isEqualTo(100);
             Thread.interrupted();
             HeapInjection.at = null;
-            read.run(hg, tip, mid, LONG); // 멈춘 뒤에도 같은 핸들이 멀쩡하다
+            read.run(hg, tip, mid, LONG); // the same handle still works after stopping
         }
     }
 
@@ -186,7 +187,7 @@ class StopInsideWorkTest {
         chainStops(DIFF_ACROSS);
     }
 
-    // ---- 한 파일의 비교 ----
+    // ---- diff of one file ----
 
     private static void diffBig(Hg hg, NodeId a, NodeId b, Duration t, OutputStream out) throws Exception {
         hg.diff().setFrom(a).setTo(b).setOptions(DiffOptions.builder().git(true).build()).setTimeout(t).copyTo(out);

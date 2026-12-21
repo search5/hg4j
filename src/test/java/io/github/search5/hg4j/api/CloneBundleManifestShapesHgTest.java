@@ -39,10 +39,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-19(S08 9절, R-85a): 클라이언트가 읽는 clone bundle 목록(manifest) 줄의 모양. 실제 hg 서버의
- * {@code .hg/clonebundles.manifest} 를 사례마다 바꾸고, 정적 서버(시험이 띄운 JDK 서버)가 {@code hg bundle} 로 만든 bundle 을 내준다.
- * 실제 hg 7.2 클라이언트({@code hg clone})와 이 라이브러리의 pull 을 같은 서버에 보내 정적 서버가 받은 요청 경로, 성패, 받은 개정을
- * 견준다. 우리가 더 엄격하거나 다르게 가는 곳은 {@link #DIFFERENT}.
+ * Read-rule candidate R3b2-19 (S08 section 9, R-85a): the shapes of the lines of the clone bundle listing (manifest) that a client reads. The {@code .hg/clonebundles.manifest} of a real hg server
+ * is rewritten per case, and a static server (a JDK server started by the test) serves a bundle made with {@code hg bundle}.
+ * A real hg 7.2 client ({@code hg clone}) and this library's pull are pointed at the same server, and the request paths the static server saw, the outcome, and the received revisions
+ * are compared. Cases where this library is stricter or differs are listed in {@link #DIFFERENT}.
  */
 class CloneBundleManifestShapesHgTest {
     private static Path work;
@@ -103,7 +103,7 @@ class CloneBundleManifestShapesHgTest {
         return "http://127.0.0.1:" + stat.getAddress().getPort() + "/b.hg";
     }
 
-    /** 목록 글: {@code {U}} 는 정적 서버의 bundle 주소로 바뀐다. */
+    /** Listing texts per case: {@code {U}} is replaced by the bundle URL of the static server. */
     private static Map<String, String> cases() {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("spec-ok", "{U} BUNDLESPEC=none-v2\n");
@@ -176,7 +176,7 @@ class CloneBundleManifestShapesHgTest {
         m.put("requiresni-garbage", "{U} BUNDLESPEC=none-v2 REQUIRESNI=maybe\n");
         m.put("requiresni-upper", "{U} BUNDLESPEC=none-v2 REQUIRESNI=TRUE\n");
         m.put("second-line-fallback-order", "http://127.0.0.1:{P}/missing.hg BUNDLESPEC=none-v2\n{U} BUNDLESPEC=none-v2\n");
-        // BUNDLESPEC 의 stream= 값(S04 E-82)
+        // the stream= value of BUNDLESPEC (S04 E-82)
         m.put("stream-empty", "{U} BUNDLESPEC=none-v2;stream=\n");
         m.put("stream-v1", "{U} BUNDLESPEC=none-v2;stream=v1\n");
         m.put("stream-v3", "{U} BUNDLESPEC=none-v2;stream=v3\n");
@@ -188,7 +188,7 @@ class CloneBundleManifestShapesHgTest {
         return m;
     }
 
-    /** 우리가 hg 와 다르게 가는 곳과 이유(원본보다 엄격하거나 명세가 정한 차이). */
+    /** Where this library deliberately differs from hg and why (stricter than the original, or a difference set by the specification). */
     private static final Map<String, String> DIFFERENT = Map.of(
             "stream-v1", "stream 이라 적은 줄은 응용이 stream 을 켜지 않으면 받지 않는다(R-88: 검증할 수 없는 자료); hg 는 값을 보지 않고 받음",
             "stream-v3", "위와 같음",

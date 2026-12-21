@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 큰 입력과 메모리(S06 T-67, 9절; JVM {@code -Xmx256m}): 약 282 MiB(256 조각) 파일이 든 저장소를 실제 hg 클라이언트가 HTTP 와 SSH 로 clone 하고 큰
- * 개정을 push 해도 서버는 응답과 몸통을 힙에 모으지 않고 흘린다. 아주 긴 SSH 명령 줄(300 MiB)은 고정 상한만 담고 버린다.
+ * Large inputs and memory (S06 T-67, section 9; JVM {@code -Xmx256m}): a real hg client clones, over HTTP and SSH, a repository containing a file of about 282 MiB (256 chunks) and pushes a large
+ * revision, and the server streams responses and bodies instead of collecting them in the heap. A very long SSH command line (300 MiB) is kept only up to a fixed limit and the rest is discarded.
  */
 @Tag("heavy")
 class S06HeavyTest {

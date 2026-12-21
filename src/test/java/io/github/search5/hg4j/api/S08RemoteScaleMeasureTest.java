@@ -30,9 +30,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 수십만 개정 원격 pull 의 정확성 확인(V12; 시간과 메모리는 {@code PullBench} 와 {@code /usr/bin/time} 으로 따로 잰다). 환경 변수
- * {@code V12_BIG_REPO} 가 가리키는 큰 저장소(예: E1 의 M300k)를 복제본({@code .scratch})에 두고 {@code hg serve} 로 받아, 빈 저장소에
- * HTTP pull 한 결과가 실제 hg {@code verify} 를 통과하고 tip 이 같은지 본다. 없으면 건너뛴다. 태그 measure 라 기본 시험에서 빠진다.
+ * Correctness check for pulling a repository with hundreds of thousands of revisions over HTTP (V12; time and memory are measured
+ * separately with {@code PullBench} and {@code /usr/bin/time}). The large repository named by the environment variable
+ * {@code V12_BIG_REPO} (for example the M300k repository of E1) is placed in a working copy ({@code .scratch}) and served with
+ * {@code hg serve}; the test pulls it into an empty repository over HTTP and checks that real hg {@code verify} passes and that
+ * the tip matches. The test is skipped when the variable is not set. It carries the measure tag, so it is excluded from the
+ * default test run.
  */
 @Tag("measure")
 class S08RemoteScaleMeasureTest {

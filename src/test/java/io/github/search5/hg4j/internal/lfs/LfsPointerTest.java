@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Hex;
 import vectors.Vectors;
 
-/** S09 4.1 포인터 글(L-7~L-10, L-8a): 정답 {@code local.json.xz} 의 {@code pointers} 31건과 규칙 시험. */
+/** S09 section 4.1 pointer text (L-7 to L-10, L-8a): the 31 {@code pointers} cases of the reference {@code local.json.xz} plus rule tests. */
 class LfsPointerTest {
     private static final String A64 = "a".repeat(64);
     private static final String HEAD = "version https://git-lfs.github.com/spec/v1\n";
@@ -53,7 +53,7 @@ class LfsPointerTest {
                     LfsPointer.parse(text);
                     fails.add("#" + n + " 오류여야 하는데 받아들임");
                 } catch (PointerFormatException e) {
-                    // 기대한 거절
+                    // expected rejection
                 }
                 continue;
             }
@@ -80,8 +80,9 @@ class LfsPointerTest {
     }
 
     /**
-     * 실제 hg 7.2 와 Rust 7.2.4 는 version 줄이 없는 포인터를 정상으로 읽는다({@code files "set:lfs()"}, {@code cat}, {@code verify}
-     * 모두; V196 관찰). 줄이 있으면 값은 정해진 주소여야 하고 다르면 읽을 수 없다. 쓰기는 항상 version 이 첫 줄이다.
+     * Real hg 7.2 and Rust 7.2.4 read a pointer without a version line normally ({@code files "set:lfs()"}, {@code cat} and
+     * {@code verify} alike; observation V196). When the line is present its value must be the fixed address, otherwise the
+     * pointer is unreadable. Writing always puts version on the first line.
      */
     @Test
     void aPointerWithoutAVersionLineIsReadLikeRealHgButAWrongVersionIsNot() throws Exception {

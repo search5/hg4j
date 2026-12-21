@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S13 X-5: 병합은 precommit 과 commit 훅을 부르지 않고 pretxnopen, pretxncommit, pretxnclose, txnclose 순서로 부른다. 거절하면 전부 취소. */
+/** S13 X-5: a merge runs {@code pretxnopen}, {@code pretxncommit}, {@code pretxnclose} and {@code txnclose} in that order and never the {@code precommit} or {@code commit} hooks; a failing hook aborts everything. */
 class MergeHooksTest {
     private static final String RC = "[hooks]\npre-commit = sh .hg/h.sh pre-commit\nprecommit = sh .hg/h.sh precommit\n"
             + "pretxnopen = sh .hg/h.sh pretxnopen\npretxncommit = sh .hg/h.sh pretxncommit\npretxnclose = sh .hg/h.sh pretxnclose\n"
@@ -98,7 +98,7 @@ class MergeHooksTest {
         }
     }
 
-    /** S03 8.4 의 병합 줄: bookmark 이동과 phase 가 함께면 {@code pretxnclose-bookmark} 가 {@code pretxnclose-phase} 앞이다. */
+    /** S03 8.4 merge row: when a bookmark move and a phase change happen together, {@code pretxnclose-bookmark} fires before {@code pretxnclose-phase}. */
     @Test
     void bookmarkHooksComeBeforePhaseHooks() throws Exception {
         S13Golden.Scene s = scene("hk-merge-ok");
@@ -109,7 +109,7 @@ class MergeHooksTest {
         repo = OpenRepo.open(repo.layout().root(), repo.environment());
         MergeLander.Request q = mergeRequest(s);
         q.bookmark = "audb1b".getBytes(StandardCharsets.UTF_8);
-        q.expected = new io.github.search5.hg4j.internal.commit.CommitRequests.BookmarkExpectation.Absent(); // 새 이름은 "없어야 함"을 줄 때만 만든다(S14 C-24)
+        q.expected = new io.github.search5.hg4j.internal.commit.CommitRequests.BookmarkExpectation.Absent(); // an absence expectation is only set for a name that is new (S14 C-24)
         assertThat(MergeLander.run(repo, q).status).isEqualTo(MergeLander.Status.CREATED);
         assertThat(log(repo)).containsExactly("pretxnopen", "pretxncommit", "pretxnclose-bookmark", "pretxnclose-phase", "pretxnclose",
                 "txnclose-bookmark", "txnclose-phase", "txnclose");
@@ -160,7 +160,7 @@ class MergeHooksTest {
         return null;
     }
 
-    /** X-5, X-4: 여러 changeset(graft)은 모두 쓴 뒤 순서대로 pretxncommit 을 부르고 각 훅은 새 changeset 을 모두 본다(HG_PENDING). */
+    /** X-5, X-4: a multi-changeset operation (graft) writes all changesets first, then runs {@code pretxncommit} per changeset; each hook sees every new changeset (HG_PENDING). */
     @Test
     void pretxncommitRunsAfterAllChangesetsAreWritten() throws Exception {
         S13Golden.Scene s = scene("old-R01-plain");
@@ -180,7 +180,7 @@ class MergeHooksTest {
         assertThat(commits).extracting(l -> field(l, "TIP")).as("두 훅 모두 마지막 새 changeset 까지 본다").containsOnly(last);
     }
 
-    /** W-1, W-3, S14 H-4: 게시 선택에서 새 changeset 은 public 이 되므로 phase 훅이 없고 draft 였던 조상마다 draft 에서 public 으로 돈다. */
+    /** W-1, W-3, S14 H-4: with publishing selected the new changeset is public, so it triggers no phase hook, while each draft ancestor moves from draft to public. */
     @Test
     void publishRunsPhaseHooksOnlyForExistingAncestors() throws Exception {
         S13Golden.Scene s = scene("hk-merge-ok");
@@ -205,7 +205,7 @@ class MergeHooksTest {
         assertThat(names.lastIndexOf("txnclose-phase")).isLessThan(names.indexOf("txnclose"));
     }
 
-    /** 게시 선택이 없을 때 새 draft changeset 의 phase 훅: 옛 phase 는 빈 값, 새 phase 는 draft(S14 H-4). */
+    /** Without publishing, the phase hook for the new draft changeset reports an empty old phase and {@code draft} as the new phase (S14 H-4). */
     @Test
     void newDraftChangesetRunsPhaseHooksFromEmptyOldPhase() throws Exception {
         S13Golden.Scene s = scene("hk-merge-ok");

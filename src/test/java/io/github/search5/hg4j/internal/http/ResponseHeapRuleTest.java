@@ -38,8 +38,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 응답을 만들거나 흘려 쓰다 힙이 모자라도 {@code OutOfMemoryError} 가 서블릿, SSH 세션으로 나가지 않고,
- * 잘린 응답은 정상 끝으로 보이지 않으며, 이미 반영된 push 는 실패로 알리지 않는다. 주입 자리는 JVM 전체의 값이라 직렬이다.
+ * When the heap runs out while building or streaming a response, {@code OutOfMemoryError} does not escape to the servlet or the SSH session,
+ * a truncated response does not look like a normal end, and a push that has already been applied is not reported as failed. The injection point is JVM-wide, so the test runs serially.
  */
 @Tag("serial")
 class ResponseHeapRuleTest {
@@ -70,7 +70,7 @@ class ResponseHeapRuleTest {
             try (MiniContainer c = new MiniContainer(guarded(http(fx), escaped))) {
                 HeapInjection.at = "wire.body"::equals;
                 for (String cmd : List.of("heads", "capabilities", "getbundle", "stream_out")) {
-                    // 글 응답도 흐름 응답도 아무것도 보내기 전의 힙 부족이라 503 + Retry-After: 1(S06 T-24d)
+                    // both text and streamed responses run out of heap before anything is sent, so the result is 503 with Retry-After: 1 (S06 T-24d)
                     RawHttp.Response r = RawHttp.get(c.port(), "/?cmd=" + cmd);
                     assertThat(r.status()).as(cmd).isEqualTo(503);
                     assertThat(r.header("retry-after")).as(cmd).isEqualTo("1");
@@ -86,8 +86,8 @@ class ResponseHeapRuleTest {
     }
 
     /**
-     * 글 응답의 본문을 쓰던 중(컨테이너가 일부를 이미 내보낸 뒤) 힙이 모자라면 상태를 바꿀 수 없으므로 503 이 아니라 연결을 끊어 정상 끝으로 보이지
-     * 않게 한다(S06 T-24d). 컨테이너의 쓰기에서 첫 절반을 내보낸 뒤 {@code OutOfMemoryError} 를 던지는 응답으로 흉내 낸다.
+     * If the heap runs out while the body of a text response is being written (after the container has already sent part of it), the status can no longer change, so instead of 503 the connection is dropped so that it does not look like a normal end
+     * (S06 T-24d). This is simulated with a response whose container write sends the first half and then throws {@code OutOfMemoryError}.
      */
     @Test
     void aTextBodyThatRunsOutOfHeapAfterPartOfItWentOutIsCutNotCompleted() throws Exception {
@@ -105,7 +105,7 @@ class ResponseHeapRuleTest {
                     @Override
                     public void write(byte[] b, int off, int len) throws IOException {
                         real.write(b, off, len / 2);
-                        real.flush(); // 앞 절반은 이미 나갔다
+                        real.flush(); // the first half has already gone out
                         throw new OutOfMemoryError("container ran out of memory while writing");
                     }
 
@@ -151,8 +151,8 @@ class ResponseHeapRuleTest {
     }
 
     /**
-     * S06 T-24d: 명령을 처리하다 힙이 모자라 거절할 때는 허가 대기 초과(T-24b)와 같이 503, {@code Retry-After: 1}, 본문
-     * {@code 0\nserver busy\n}(내부 정보 없음)이고, 거절 뒤에도 서버는 다음 요청에 정상으로 답한다.
+     * S06 T-24d: when a command is refused because the heap runs out during processing, the answer is, as for a permit wait timeout (T-24b), 503, {@code Retry-After: 1} and the body
+     * {@code 0\nserver busy\n} (no internal information), and the server answers the next request normally.
      */
     @Test
     void aHeapRefusalIs503WithoutInternalDetailAndTheServerKeepsAnswering() throws Exception {
@@ -173,7 +173,7 @@ class ResponseHeapRuleTest {
         }
     }
 
-    /** 보내기 전에 흐름이 힙 부족으로 실패해도(상태 전) 503 이다. */
+    /** A stream that fails for lack of heap before anything is sent (before the status) also yields 503. */
     @Test
     void aStreamThatRunsOutOfHeapBeforeAnyByteIs503() throws Exception {
         WireResponse oom = WireResponse.of(WireResponse.Kind.STREAM, out -> {
@@ -189,7 +189,7 @@ class ResponseHeapRuleTest {
         }
     }
 
-    /** SSH 는 허가 대기 초과와 같은 {@code abort: server busy} 로 알리고, 다음 요청이 같은 서버에서 정상이다. */
+    /** SSH reports it with {@code abort: server busy}, as for a permit wait timeout, and the next request on the same server works. */
     @Test
     void sshHeapRefusalSaysServerBusyAndTheNextSessionWorks() throws Exception {
         try (ServerFixture fx = ServerFixture.linear()) {
@@ -272,7 +272,7 @@ class ResponseHeapRuleTest {
         }
     }
 
-    /** SSH push 도 반영 뒤의 힙 부족을 실패로 알리지 않는다(S06 T-29c, 12202). */
+    /** An SSH push likewise does not report a heap shortage after the push was applied as a failure (S06 T-29c, 12202). */
     @Test
     void anAppliedSshPushIsNotReportedAsFailed() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -286,7 +286,7 @@ class ResponseHeapRuleTest {
                 assertThat(TestHg.run(client, "ci", "-qAm", at, "-d", "9 0").rc()).isZero();
                 Path file = fx.work.resolve("push" + n++ + ".hg");
                 assertThat(TestHg.run(client, "bundle", "-q", "-t", "none-v2", "--base", ".^", "-r", ".", file.toString()).rc()).isZero();
-                // push 는 replycaps 파트가 있어야 한다: 파일 bundle 의 머리(HG20, 빈 파라미터) 뒤에 끼운다
+                // a push needs a replycaps part: insert it after the header of the file bundle (HG20, empty parameters)
                 byte[] plain = Files.readAllBytes(file);
                 java.io.ByteArrayOutputStream withCaps = new java.io.ByteArrayOutputStream();
                 var w = io.github.search5.hg4j.internal.exchange.Bundle2Writer.create(withCaps,
@@ -320,7 +320,7 @@ class ResponseHeapRuleTest {
             List<String[]> headers = List.of(new String[] {"Accept", type}, new String[] {"Content-Type", type});
             String item = "{\"oid\":\"" + oid + "\",\"size\":20}";
             HeapInjection.at = "lfs.get"::equals;
-            // 힙 부족 거절은 503 + Retry-After: 1(S09 L-34e)
+            // a refusal for lack of heap is 503 with Retry-After: 1 (S09 L-34e)
             RawHttp.Response got = RawHttp.send(fx.port(), "GET", "/.hg/lfs/objects/" + oid, List.<String[]>of(), new byte[0]);
             assertThat(got.status()).isEqualTo(503);
             assertThat(got.header("retry-after")).isEqualTo("1");

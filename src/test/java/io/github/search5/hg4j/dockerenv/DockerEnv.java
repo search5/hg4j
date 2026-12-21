@@ -32,9 +32,10 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 컨테이너로 만드는 환경 시험의 도구(ENV 묶음). 환경 변수 {@code HG4J_DOCKER_ENV=1} 과 docker 가 있을 때만 돈다. 특권, 추가 capability,
- * 호스트 루트나 홈의 마운트는 쓰지 않는다. 마운트는 이 작업 폴더의 {@code build/docker-env} 아래만이다. 만드는 컨테이너, 볼륨, 이미지의
- * 이름은 {@code hg4j-env-} 로 시작하고 닫을 때 지운다.
+ * Tooling for environment tests built on containers (the ENV group). They run only when the environment variable {@code
+ * HG4J_DOCKER_ENV=1} is set and docker is available. No privileged mode, extra capabilities, or mounts of the host root or home are
+ * used; mounts are limited to {@code build/docker-env} under this working folder. Names of the containers, volumes and images it
+ * creates start with {@code hg4j-env-} and are removed on close.
  */
 public final class DockerEnv {
     private DockerEnv() {}
@@ -53,7 +54,7 @@ public final class DockerEnv {
         assumeThat(Files.isExecutable(Path.of("/usr/bin/docker"))).as("docker 없음").isTrue();
     }
 
-    /** 마운트해도 되는 유일한 곳. */
+    /** The only place that may be mounted. */
     public static Path root() throws IOException {
         Path p = Path.of("build/docker-env").toAbsolutePath();
         Files.createDirectories(p);
@@ -64,7 +65,7 @@ public final class DockerEnv {
         return Files.createTempDirectory(root(), name + "-");
     }
 
-    /** 이 도구가 만든 작업 폴더({@link #root()} 아래)만 지운다. 심볼릭 링크는 따라가지 않는다. */
+    /** Deletes only working folders made by this tool (under {@link #root()}). Symbolic links are not followed. */
     public static void delete(Path dir) throws IOException {
         if (!dir.toAbsolutePath().normalize().startsWith(root()) || dir.equals(root())) {
             throw new IllegalArgumentException("작업 폴더 밖: " + dir);
@@ -120,7 +121,7 @@ public final class DockerEnv {
         return run(900, c);
     }
 
-    /** 호스트의 실제 hg(블랙박스, ulimit 4GB, 빈 설정). */
+    /** The real hg on the host (black box, ulimit 4GB, empty configuration). */
     public static Run hg(Path home, String... args) throws IOException, InterruptedException {
         return hgRc(home, "", args);
     }
@@ -134,7 +135,7 @@ public final class DockerEnv {
 
     private static String classpath;
 
-    /** 시험 JVM 의 classpath(우리 클래스와 의존 jar)를 {@code build/docker-env/cp} 에 한 번 복사하고 컨테이너 안({@code /cp})의 글을 돌려준다. */
+    /** Copies the test JVM's classpath (our classes and dependency jars) once into {@code build/docker-env/cp} and returns the classpath string as seen inside the container ({@code /cp}). */
     public static synchronized String classpath() throws IOException {
         if (classpath != null) {
             return classpath;
@@ -176,11 +177,11 @@ public final class DockerEnv {
         });
     }
 
-    /** 배경에서 도는 컨테이너 하나. */
+    /** One container running in the background. */
     public static final class Box implements AutoCloseable {
         public final String name = "hg4j-env-" + Long.toHexString(System.nanoTime());
 
-        /** {@code options} 는 {@code docker run} 의 추가 인자, {@code command} 는 컨테이너 명령(비면 {@code sleep 3600}). */
+        /** {@code options} are extra arguments to {@code docker run}; {@code command} is the container command (when empty, {@code sleep 3600}). */
         public Box(String image, List<String> options, String... command) throws IOException, InterruptedException {
             List<String> c = new ArrayList<>(List.of("docker", "run", "-d", "--name", name));
             c.addAll(options);
@@ -210,7 +211,7 @@ public final class DockerEnv {
             return docker("logs", name).all();
         }
 
-        /** 로그에 {@code text} 가 나올 때까지(최대 60초) 기다린다. */
+        /** Waits until {@code text} appears in the log (up to 60 seconds). */
         public void await(String text) throws IOException, InterruptedException {
             for (int i = 0; i < 300; i++) {
                 if (logs().contains(text)) {
@@ -231,7 +232,7 @@ public final class DockerEnv {
         }
     }
 
-    /** 컨테이너 안에서 {@link EnvProbe} 를 돌릴 때의 {@code docker run} 인자(classpath 는 읽기 전용). */
+    /** The {@code docker run} arguments for running {@link EnvProbe} inside a container (the classpath is read-only). */
     public static List<String> cpMount() throws IOException {
         classpath();
         return List.of("-v", root().resolve("cp") + ":/cp:ro");

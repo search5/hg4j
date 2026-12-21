@@ -36,11 +36,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * S02 7.2 A-65, A-76 / R3-10: {@code undo.desc} 가 깨졌을 때의 rollback. 실제 hg 7.2 관찰: 한 줄뿐, 빈 파일, 첫 줄이 숫자가 아님, 음수이면
- * hg 는 예외로 죽고 저장소는 그대로이며, 줄 수가 모자라지 않으면(둘째 줄이 비어도, 셋째 줄 이후가 있어도, 이름이 UTF-8 이 아니어도) 되돌리고,
- * 첫 줄의 숫자가 실제보다 커도 되돌린 뒤의 tip 은 실제 changelog 에서 구한다(hg 는 글의 숫자에서 1 을 뺀 값을 알리는 것을 관찰). 이
- * 라이브러리는 예외로 죽지 않고 항상 undo 를 적용하며(undo 자체는 온전하다) 이름만 모르는 값(빈 글)으로 알린다; 알리는 tip 은 언제나 실제
- * changelog 에서 구한다.
+ * S02 7.2 A-65, A-76 / R3-10: rollback when {@code undo.desc} is corrupt. Observed on real hg 7.2: with a single line, an empty file,
+ * a first line that is not a number, or a negative number, hg dies with an exception and leaves the repository unchanged; when enough
+ * lines are present (even if the second line is empty, there are lines after the third, or the name is not UTF-8) it rolls back; and
+ * if the number on the first line is larger than the real value, the tip after the rollback is taken from the real changelog (hg was
+ * observed to report the number in the text minus 1). This library never dies with an exception and always applies the undo (the undo
+ * itself is intact), and reports only the name as an unknown value (empty text); the reported tip is always taken from the real
+ * changelog.
  */
 class UndoDescShapesTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");

@@ -23,7 +23,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 
-/** S18 시험 도구: obsstore(version 1)에 marker 를 직접 더하거나 새로 쓴다(hg 가 만들지 못하는 장면용). */
+/** S18 test helper: appends markers to, or rewrites, an obsstore (version 1) directly, for scenes that hg itself cannot produce. */
 final class S18Obs {
     record Rec(NodeId precursor, List<NodeId> successors, int flags, double time) {
         static Rec of(NodeId p, double time, NodeId... s) {
@@ -40,7 +40,7 @@ final class S18Obs {
         d.writeShort(0);
         d.writeShort(r.flags());
         d.writeByte(r.successors().size());
-        d.writeByte(3); // 부모를 기록하지 않음
+        d.writeByte(3); // parents are not recorded
         d.writeByte(0);
         d.write(r.precursor().toBytes());
         for (NodeId s : r.successors()) {
@@ -53,7 +53,7 @@ final class S18Obs {
         return out.toByteArray();
     }
 
-    /** 있는 obsstore 뒤에 더한다(없으면 새로 만든다). */
+    /** Appends the markers to the existing obsstore, creating it first if it is missing. */
     static void append(Path repo, List<Rec> recs) throws Exception {
         Path f = repo.resolve(".hg/store/obsstore");
         boolean fresh = !Files.exists(f) || Files.size(f) < 1;
@@ -67,13 +67,13 @@ final class S18Obs {
         }
     }
 
-    /** obsstore 를 주어진 marker 로 바꿔 쓴다. */
+    /** Replaces the obsstore with exactly the given markers. */
     static void replace(Path repo, List<Rec> recs) throws Exception {
         Files.deleteIfExists(repo.resolve(".hg/store/obsstore"));
         append(repo, recs);
     }
 
-    /** 이름 붙은 북마크를 더한다. */
+    /** Appends a bookmark with the given name. */
     static void bookmark(Path repo, NodeId node, String name) throws Exception {
         Files.writeString(repo.resolve(".hg/bookmarks"), node.toHex() + " " + name + "\n", StandardOpenOption.CREATE,
                 StandardOpenOption.APPEND);

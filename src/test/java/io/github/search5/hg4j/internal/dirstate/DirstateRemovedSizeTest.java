@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 14.2, F-82d: v1 {@code r} 항목의 size 칸은 병합 정보다(-1, -2 만 뜻이 있다). */
+/** S01 14.2, F-82d: the size column of a v1 {@code r} entry carries merge information (only -1 and -2 have a meaning). */
 class DirstateRemovedSizeTest {
     private static Map<String, String> bits(Path repo) throws Exception {
         Map<String, String> out = new LinkedHashMap<>();
@@ -67,7 +67,7 @@ class DirstateRemovedSizeTest {
         }
     }
 
-    /** 명세의 정답: 병합 중 {@code hg rm -f both p2only p2new keep} 을 실제 hg 로 만들어 읽는다. */
+    /** The reference case from the spec: {@code hg rm -f both p2only p2new keep} run with real hg during a merge, and the result read back. */
     @Test
     void theRemovalsInsideAMergeKeepTheirBits() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

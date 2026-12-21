@@ -69,7 +69,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 시험이 접근자로 읽지 않던 결과 record 필드의 값을 실제 동작으로 만든 결과에서 확인한다. */
+/** Checks, on results produced by real operations, the values of result record fields that no test read through their accessors. */
 class ResultFieldValuesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
@@ -152,7 +152,7 @@ class ResultFieldValuesTest {
         RollbackMarker m = h.rollbackMarker();
         assertThat(m).isNotNull();
         assertThat(m.createdAt()).isEqualTo(Files.getLastModifiedTime(marker).toInstant());
-        // 이 라이브러리가 표지를 남기는 검사는 S02 A-91 하나(낡은 잠금과 undo 길이 대조)이다
+        // S02 A-91 (comparing a stale lock with the undo lengths) is the only check in this library that leaves a marker
         assertThat(m.detectedBy()).isEqualTo("stale lock and undo length check");
         assertThat(hg.clearRollbackMarker().setExpected(m).call().cleared()).isEqualTo(m);
         assertThat(marker).doesNotExist();
@@ -315,7 +315,7 @@ class ResultFieldValuesTest {
         try (Hg d = Hg.init().setDirectory(dst).setOptions(options()).call()) {
             d.pull().setSource(dir.toString()).call();
             hg.phase().setRevisions(List.of(c1)).setPhase(Phase.PUBLIC).call();
-            // 원본이 게시 저장소가 아니면 원격의 public 만 반영한다
+            // when the source is not a publishing repository, only the remote's public phase is reflected
             PullResult r = d.pull().setSource(dir.toString()).call();
             assertThat(r.newNodes()).isEmpty();
             assertThat(r.phaseChanges()).containsExactly(new PullResult.PhaseChange(c1, Phase.DRAFT, Phase.PUBLIC));
@@ -331,7 +331,7 @@ class ResultFieldValuesTest {
         Path real = dir.toRealPath();
         assertThat(i.hgDir().toRealPath()).isEqualTo(real.resolve(".hg"));
         assertThat(i.storeDir().toRealPath()).isEqualTo(real.resolve(".hg/store"));
-        // 요구에 largefiles, lfs 가 없으면 객체 폴더는 없다
+        // without largefiles or lfs in the requirements there is no object folder
         assertThat(i.largefilesDir()).isNull();
         assertThat(i.lfsObjectsDir()).isNull();
         Files.writeString(dir.resolve(".hg/requires"), Files.readString(dir.resolve(".hg/requires")) + "largefiles\n");

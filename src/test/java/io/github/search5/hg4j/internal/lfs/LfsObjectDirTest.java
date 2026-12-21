@@ -39,7 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 3절: 객체 위치(L-3, F-65a), 흘려 쓰고 검증해 놓기(L-4, L-34a, L-34b), 가져오기(L-48). */
+/** S09 section 3: object location (L-3, F-65a), streaming writes with verification (L-4, L-34a, L-34b), and adopting objects from another folder (L-48). */
 class LfsObjectDirTest {
     private Path tmp;
 
@@ -80,7 +80,7 @@ class LfsObjectDirTest {
         return r;
     }
 
-    // ---- 위치 ----
+    // ---- location ----
 
     @Test
     void locationWithStore() throws Exception {
@@ -108,7 +108,7 @@ class LfsObjectDirTest {
                 .isEqualTo(src.resolve(".hg/store/lfs/objects/ff").resolve("e".repeat(62)));
     }
 
-    /** C3(S09 G-1 대 S11 C-6): share 에서 largefiles 객체도 원본의 {@code .hg/largefiles} 에서 찾는다(실제 hg 관찰: share 에서 cat 이 원본의 객체를 읽는다). */
+    /** C3 (S09 G-1 vs S11 C-6): in a share the largefiles objects are also found in the source's {@code .hg/largefiles} (real hg: {@code cat} in a share reads the source's objects). */
     @Test
     void largefilesOfAShareLiveInTheSourceHgFolder() throws Exception {
         Path src = repo("lsrc", "revlogv1\nstore\n");
@@ -129,7 +129,7 @@ class LfsObjectDirTest {
         }
     }
 
-    // ---- 놓기 ----
+    // ---- put ----
 
     @Test
     void putStoresVerifiedContentUnderFanoutName() throws Exception {
@@ -205,7 +205,7 @@ class LfsObjectDirTest {
 
     @Test
     void replacingNeverEditsTheOldFileInPlace() throws Exception {
-        // 하드 링크로 나눠 가진 다른 저장소의 파일이 바뀌지 않아야 한다(L-4, S01 F-98)
+        // a file shared through a hard link with another repository must not change (L-4, S01 F-98)
         LfsObjectDir dir = LfsObjectDir.at(tmp.resolve("objs"));
         byte[] data = b("shared by link");
         String oid = sha256(data);
@@ -236,7 +236,7 @@ class LfsObjectDirTest {
         assertThat(in.available()).isEqualTo(5);
     }
 
-    /** 길이 {@code n} 의 0 바이트를 흘려 주고 읽은 양을 센다. */
+    /** Serves {@code total} zero bytes and counts how many were actually read. */
     private static final class Zeros extends InputStream {
         final long total;
         long served;
@@ -312,7 +312,7 @@ class LfsObjectDirTest {
             }
         };
         dir.put(oid, slow, data.length, -1);
-        // 임시 파일과 주인의 표지(L-4a)
+        // the temporary file plus its owner marker (L-4a)
         assertThat(seenNames).hasSize(2).allSatisfy(n -> assertThat(n).doesNotMatch("[0-9a-f]{62}"));
         assertThat(seenStates).containsExactly(ObjectState.ABSENT);
     }
@@ -355,7 +355,7 @@ class LfsObjectDirTest {
         assertThat(files(tmp.resolve("objs"))).hasSize(1);
     }
 
-    /** 본문을 읽는 순간 모두 모일 때까지 멈추게 해, 같은 oid 의 놓기가 확실히 겹치게 한다. */
+    /** Blocks the first read of the body until all writers have arrived, so puts of the same oid reliably overlap. */
     private static InputStream gated(byte[] data, java.util.concurrent.CyclicBarrier gate) {
         return new InputStream() {
             private final ByteArrayInputStream in = new ByteArrayInputStream(data);
@@ -381,7 +381,7 @@ class LfsObjectDirTest {
         };
     }
 
-    /** 71번 (e): 같은 oid 의 동시 PUT 에서 새로 만든 것은 정확히 하나만 created(201)이고 나머지는 이미 있음(200)이다. */
+    /** Of concurrent PUTs of the same new oid exactly one reports created (201); the others see it already present (200). */
     @Test
     void ofConcurrentPutsOfANewObjectExactlyOneCreatesIt() throws Exception {
         for (int round = 0; round < 5; round++) {
@@ -410,7 +410,7 @@ class LfsObjectDirTest {
         }
     }
 
-    /** 71번 (f): 해시가 틀린 PUT 이 빈 앞 2자 폴더를 남기지 않는다(성공한 놓기 곁의 폴더는 그대로). */
+    /** A PUT with a wrong hash leaves no empty two-character fan-out folder behind (a folder next to a successful put stays). */
     @Test
     void aFailedPutLeavesNoEmptyFanoutFolder() throws Exception {
         LfsObjectDir dir = LfsObjectDir.at(tmp.resolve("objs"));
@@ -419,14 +419,14 @@ class LfsObjectDirTest {
         assertThat(dir.path(oid).getParent()).doesNotExist();
         assertThatThrownBy(() -> dir.put(oid, new ByteArrayInputStream(b("exp")), 100, -1)).isInstanceOf(ObjectStoreException.class);
         assertThat(dir.path(oid).getParent()).doesNotExist();
-        // 같은 폴더에 다른 객체가 있으면 폴더는 남는다
+        // the folder stays when another object lives in it
         byte[] other = b("neighbour");
         String oo = sha256(other);
         dir.put(oo, new ByteArrayInputStream(other), -1, -1);
         assertThat(dir.path(oo).getParent()).isDirectory();
     }
 
-    /** 폴더 정리와 다른 요청의 폴더 만들기가 겹쳐도 놓기가 실패하지 않는다(정리는 비어 있을 때만). */
+    /** Failed puts cleaning up the fan-out folder do not make concurrent puts fail; cleanup only removes an empty folder. */
     @Test
     void failedAndSuccessfulPutsInTheSameFanoutFolderDoNotDisturbEachOther() throws Exception {
         LfsObjectDir dir = LfsObjectDir.at(tmp.resolve("objs"));
@@ -440,11 +440,11 @@ class LfsObjectDirTest {
                 fs.add(pool.submit(() -> {
                     byte[] d = b("A good body " + k);
                     String oid = sha256(d);
-                    // 같은 앞 2자를 갖는 이름은 찾기 어려우므로 틀린 쪽은 임의의 이름에 틀린 내용을 올린다
+                    // finding names with the same two-character prefix is hard, so upload wrong content under an arbitrary name first
                     try {
                         dir.put(oid, new ByteArrayInputStream(b("wrong " + k)), -1, -1);
                     } catch (ObjectStoreException expected) {
-                        // 거절은 정상
+                        // rejection is expected
                     }
                     dir.put(oid, new ByteArrayInputStream(d), -1, -1);
                     return null;
@@ -473,7 +473,7 @@ class LfsObjectDirTest {
         assertThat(dir.check(oid)).isEqualTo(ObjectState.CORRUPT);
     }
 
-    // ---- 다른 폴더의 객체 가져오기(fork, 로컬 pull; L-48) ----
+    // ---- adopting objects from another folder (fork, local pull; L-48) ----
 
     @Test
     void adoptHardLinksAVerifiedObject() throws Exception {
@@ -546,7 +546,7 @@ class LfsObjectDirTest {
         assertThat(LfsObjectDir.of(RepoLayout.open(share)).root()).isEqualTo(src.resolve(".hg/store/lfs/objects"));
     }
 
-    // ---- 이름을 모르는 새 내용(커밋이 만드는 개정; L-9, L-55, L-56) ----
+    // ---- content whose name is not known yet (revisions made by a commit; L-9, L-55, L-56) ----
 
     @Test
     void storeNamesTheContentAfterReadingItOnce() throws Exception {

@@ -42,19 +42,23 @@ import vectors.Json;
 import vectors.SafeFiles;
 
 /**
- * V19: 복사 추적과 표시(실행 비트, symlink)의 남은 경계를 실제 hg(블랙박스)의 같은 입력 결과와 견준다. 기준 셋 이상(최저 공통 조상 셋),
- * 폴더 이동이 낀 criss-cross, symlink 의 표시, 충돌 종류가 겹칠 때의 우선순위, 갈라진 지점이 둘 이상인 graft.
- * 대본 끝에서 {@code tag ours N}, {@code tag theirs M} 을 부른다. 병합 장면은 두 방향을, graft 장면은 ours 를 목적지, theirs 를 원본으로
- * 한 방향({@code hg graft --no-commit})을 본다. 환경 변수 {@code COPYTRACK_HG} 로 hg 를 바꾸고(Rust 판), {@code V19_ONLY} 로 장면 이름 일부만 돌린다.
- * 결과는 충돌 경로, 삭제 대 수정, 파일 종류(보통, 실행, symlink)와 내용, 복사 기록을 본다.
+ * V19: compares the remaining edge cases of copy tracking and flags (executable bit, symlink) with the result of a real hg
+ * (black box) on the same input: three or more bases (three lowest common ancestors), criss-cross with folder moves, the
+ * flag of a symlink, the priority among overlapping conflict kinds, and grafts with more than one fork point.
+ * Each script ends by calling {@code tag ours N} and {@code tag theirs M}. Merge scenes look at both directions; graft scenes
+ * look at one direction ({@code hg graft --no-commit}) with ours as the destination and theirs as the source. The environment
+ * variable {@code COPYTRACK_HG} selects another hg (the Rust version), and {@code V19_ONLY} runs only the scenes whose name contains the given text.
+ * The result covers conflict paths, delete-vs-modify, the file kind (normal, executable, symlink) and content, and the copy records.
  *
- * <p>정답 녹화: 평소에는 실제 hg 를 부르지 않고 {@code src/test/resources/hg-recordings/copytrack-v19-*.jsonl.xz} 의 녹화(hg 가 만든 저장소 사진과 두 방향의
- * 결과)를 재생해 같은 비교 코드({@link #compare})로 견준다. 키는 장면 이름, 대본 해시, hg 버전 글이며 녹화가 없거나 대본이 바뀐 장면만 실제 hg 로 돌린다.
- * {@code HG4J_HG_LIVE=1} 은 모든 장면을 실제 hg 로 돌려 다시 녹화하고(Rust 판은 {@code COPYTRACK_HG} 와 함께), {@code HG4J_HG_CHECK=1} 은 실제 hg 와
- * 녹화가 같은지 확인한다. 설명은 {@link HgRecording}.
+ * <p>Reference recording: normally real hg is not invoked; the recordings in {@code src/test/resources/hg-recordings/copytrack-v19-*.jsonl.xz}
+ * (a snapshot of the repository hg built and the results of both directions) are replayed and compared with the same code
+ * ({@link #compare}). The key is made of the scene name, the script hash and the hg version text; only scenes without a
+ * recording or with a changed script run on real hg. {@code HG4J_HG_LIVE=1} runs every scene on real hg and records again
+ * (for the Rust version together with {@code COPYTRACK_HG}), and {@code HG4J_HG_CHECK=1} verifies that the recordings equal real hg.
+ * See {@link HgRecording}.
  */
 @Tag("slow")
-@org.junit.jupiter.api.Order(1) // 약 45분: 큰 것부터 시작해야 slowTest 의 끝이 맞는다
+@org.junit.jupiter.api.Order(1) // about 45 minutes: the biggest class starts first so that slowTest finishes evenly
 class CopyTrackV19HgTest {
     private static final String PRELUDE = """
             export HGRCPATH= HGUSER=t LC_ALL=C.UTF-8
@@ -78,10 +82,10 @@ class CopyTrackV19HgTest {
 
     private static final Pattern DEL = Pattern.compile("file '([^']+)' was deleted in");
 
-    /** hg 가 한 방향에서 낸 결과. */
+    /** The result hg produced in one direction. */
     record Outcome(boolean abort, TreeSet<String> unresolved, TreeSet<String> del, TreeMap<String, String> files, TreeMap<String, String> copies,
             String abortOut) {
-        /** 녹화에 쓰는 모양(JSON 값만). 재생과 실제 실행이 이 모양을 거쳐 같은 비교 코드로 들어간다. */
+        /** The shape stored in recordings (JSON values only). Replay and live runs both go through this shape into the same comparison code. */
         Map<String, Object> toData() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("abort", abort);
@@ -108,7 +112,7 @@ class CopyTrackV19HgTest {
         }
     }
 
-    // ------------------------------------------------------------------ 장면
+    // ------------------------------------------------------------------ scenes
 
     private static List<Scene> threeBases() {
         String[][] ops = {
@@ -142,7 +146,7 @@ class CopyTrackV19HgTest {
                     }
                     sb.append("at 0; ").append(op).append("; echo ").append(names[i]).append(" > k").append(names[i]).append("; c ").append(names[i]).append("\n");
                 }
-                // 1=A 2=B 3=C 4=X(A+B) 5=Y(B+C) 6=O0(X+C) 7=T0(Y+A): 두 head 의 최저 공통 조상은 A, B, C 셋
+                // 1=A 2=B 3=C 4=X(A+B) 5=Y(B+C) 6=O0(X+C) 7=T0(Y+A): the lowest common ancestors of the two heads are the three bases A, B and C
                 sb.append("at 1; mrg 2 X\n");
                 sb.append("at 2; mrg 3 Y\n");
                 sb.append("at 4; mrg 3 O0\n");
@@ -186,7 +190,7 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    /** 대본의 명령이 실패해도(옛 경로가 이미 없음) 장면이 끊기지 않게 한다. */
+    /** Keeps the scene from breaking when a script command fails (for example the old path is already gone). */
     private static String guard(String cmds) {
         return "{ " + cmds + "; } 2>/dev/null || true";
     }
@@ -212,7 +216,7 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    /** 파일 f 를 표시 {@code flag}, 내용 {@code ver} 로 만드는 셸 한 줄. */
+    /** One shell line that creates the file f with the flag {@code flag} and the content {@code ver}. */
     private static String setf(String flag, int ver) {
         return switch (flag) {
             case "l" -> "rm -f f; ln -s t" + ver + " f";
@@ -246,7 +250,7 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    /** 명세 O-14 가 정한 종류(경로=종류). hg 는 종류 이름을 내지 않으므로 충돌 경로는 hg 와, 종류는 명세와 견준다. */
+    /** The kinds fixed by specification O-14 (path=kind). hg does not name the kind, so the conflict paths are compared with hg and the kinds with the specification. */
     private static final Map<String, String> EXPECT_KINDS = Map.ofEntries(
             Map.entry("kind-del-vs-bin", "f=DELETE"), Map.entry("kind-del-vs-bin-rev", "f=DELETE"), Map.entry("kind-del-vs-sym", "f=DELETE"),
             Map.entry("kind-sym-vs-nul", "f=SYMLINK"), Map.entry("kind-nul-vs-sym", "f=SYMLINK"), Map.entry("kind-sym-vs-text", "f=SYMLINK"),
@@ -310,7 +314,7 @@ class CopyTrackV19HgTest {
         for (String[] so : sideOps) {
             for (String[] ta : tail) {
                 for (String[] de : dest) {
-                    // 0=r 1=A 2=B 3=X0(A+B) 4=Y0(B+A): 목적지는 3 에서, 원본은 4 에서 이어져 갈라진 지점이 A 와 B 둘이다
+                    // 0=r 1=A 2=B 3=X0(A+B) 4=Y0(B+A): the destination continues from 3 and the source from 4, so there are two fork points A and B
                     String body = "text > a; echo k > k; c r\n"
                             + "at 0; " + so[1] + "; echo A > kA; c A\n"
                             + "at 0; " + so[2] + "; echo B > kB; c B\n"
@@ -327,10 +331,12 @@ class CopyTrackV19HgTest {
     }
 
     /**
-     * 갈라진 지점의 선택 규칙을 가리는 장면(V20): 갈라진 지점 F1(이름 b 가 있음)과 F2(없음)의 두 병합 M1, M2 에서 목적지는 M1 위,
-     * 원본은 b 를 지운 M2 위에서 a 를 고친다. 목적지가 a 를 기존 b 위로 옮기거나 복사하면 b 를 "갈라진 지점에 있던 이름"으로 볼 때와 새 이름으로 볼 때
-     * 결과가 갈린다(원본의 a 수정이 b 로 따라가거나 삭제 대 수정 충돌). 개정 번호 순서(b 가 있는 쪽이 먼저인지)와 changeset node 순서(커밋 날짜로 뒤집음)와
-     * 병합의 부모 순서를 모두 바꿔 어느 값에 선택이 기대는지 가린다.
+     * Scenes that single out the fork point selection rule (V20): with two merges M1 and M2 of the fork points F1 (has the name b)
+     * and F2 (does not), the destination sits on M1 and the source edits a on M2, where b was removed. When the destination moves
+     * or copies a onto the existing b, the result differs depending on whether b counts as a "name that existed at the fork point"
+     * or as a new name (the source's edit of a follows to b, or it becomes a delete-vs-modify conflict). The scenes vary the
+     * revision number order (whether the side with b comes first), the changeset node order (flipped through commit dates) and
+     * the parent order of the merges, to find out which value the selection depends on.
      */
     private static List<Scene> multiForkRule() {
         String[][] bAdds = {
@@ -368,7 +374,7 @@ class CopyTrackV19HgTest {
                 }
             }
         }
-        // 갈라진 지점이 셋: b 를 가진 쪽의 조합(없음, 하나, 둘 중 {1, 3}, {2, 3}, 셋 모두; {1, 2} 는 뺌). 목적지는 {F1, F2} 병합 뒤 F3 병합, 원본은 {F2, F3} 병합 뒤 F1 병합 위
+        // three fork points: combinations of the ones that have b (none, one, two of which {1, 3} and {2, 3}, all three; {1, 2} is left out). The destination is on the {F1, F2} merge followed by a merge of F3; the source is on the {F2, F3} merge followed by a merge of F1
         for (String bset : new String[] {"none", "1", "2", "3", "13", "23", "123"}) {
             StringBuilder sb = new StringBuilder("text > a; echo k > k; c root\n");
             for (int i = 1; i <= 3; i++) {
@@ -385,9 +391,10 @@ class CopyTrackV19HgTest {
     }
 
     /**
-     * A-15(V20): 명세가 hg 가 병합 도중 죽는다고 적은 criss-cross 모양(한 기준은 a 를 b 로 옮기고 다른 기준은 a 를 b 로 복사해 b 를 고쳤으며 한쪽 head 가
-     * b 를 a 로 되옮김)을 기준 changeset node 순서와 끝 동작을 바꿔 모두 만든다. 이번 관찰에서 실제 hg 7.2 와 Rust 7.2.4 는 이 장면들에서 죽지 않았다
-     * (명세 A-15 의 재관찰과 같음). 죽지 않으니 충돌 경로와 파일 내용이 hg 와 같은지를 본다.
+     * A-15 (V20): builds every criss-cross shape in which the specification says hg dies during the merge (one base moves a to b,
+     * the other copies a to b and edits b, and one head moves b back to a), varying the changeset node order of the bases and the
+     * final actions. Real hg 7.2 and Rust 7.2.4 do not die on these scenes (as in the re-observation of specification A-15).
+     * Since they do not die, the test checks that the conflict paths and file contents equal hg's.
      */
     private static List<Scene> a15Shapes() {
         String[][] ends = {
@@ -411,7 +418,7 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    /** 기준 둘에서 각 기준이 a 에 하는 일과 두 head 의 끝 동작을 모두 조합한다(복사 추적이 기준 사이에서 어떻게 달라지는지). */
+    /** Combines everything each of two bases does to a with the final actions of the two heads (how copy tracking differs between bases). */
     private static List<Scene> twoBases() {
         String[][] ops = {
             {"none", ":"}, {"e1", "up1 E1 a"}, {"cp", "hg cp a b"}, {"mv", "hg mv a b"}, {"rm", "hg rm a"}, {"x", "chmod +x a"}};
@@ -440,16 +447,16 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    /** graft 의 지정 기준(--base): 생략, 원본의 부모, 원본의 후손, 목적지와 같음, 뿌리, 원본이 병합일 때(R3b2-36). 원본과 같은 기준은 MergeV20RulesTest 가 본다. */
+    /** The base given to graft ({@code --base}): omitted, the source's parent, the source's descendant, equal to the destination, the root, and a merge as the source (R3b2-36). A base equal to the source is covered by MergeV20RulesTest. */
     private static List<Scene> graftBase() {
-        // 0=r 1=D(목적지: 줄 3) 2=S(원본의 부모: 줄 9) 3=S2(원본: 줄 11) 4=S3(원본의 후손: 줄 5)
+        // 0=r 1=D (destination: line 3) 2=S (source's parent: line 9) 3=S2 (source: line 11) 4=S3 (source's descendant: line 5)
         String build = "text > a; echo k > k; c r\n"
                 + "at 0; sed -i 's/line 3/DD/' a; echo d > kd; c D\n"
                 + "at 0; sed -i 's/line 9/SS/' a; echo s > ks; c S\n"
                 + "sed -i 's/line 11/S2/' a; echo s2 > ks2; c S2\n"
                 + "sed -i 's/line 5/S3/' a; echo s3 > ks3; c S3\n";
-        // 기준이 원본과 같은 개정이면 hg 는 `abort: merging with a working directory ancestor has no effect` 로 중단하고 이 서버도
-        // ANCESTOR 로 거절한다(MergeV20RulesTest). 그래서 이 장면은 여기서 견주지 않는다
+        // when the base is the same revision as the source, hg aborts with `abort: merging with a working directory ancestor has no effect` and this server
+        // rejects it as ANCESTOR too (MergeV20RulesTest), so this scene is not compared here
         String[][] bases = {
             {"default", "-1"}, {"parent", "2"}, {"descendant", "4"}, {"dest", "1"}, {"root", "0"}};
         List<Scene> out = new ArrayList<>();
@@ -457,13 +464,13 @@ class CopyTrackV19HgTest {
             String tagBase = b[1].equals("-1") ? "" : "; tag base " + b[1];
             out.add(new Scene("gb-" + b[0], true, build + "tag ours 1; tag theirs 3" + tagBase + "\n"));
         }
-        // 원본이 병합 changeset 일 때 지정 기준
+        // the given base when the source is a merge changeset
         out.add(new Scene("gb-merge-source-parent2", true, build + "at 1; hg merge -q 3 >/dev/null 2>&1 || true; hg resolve -a -q --tool :local >/dev/null 2>&1 || true; find . -name '*.orig' -delete; c M\ntag ours 1; tag theirs 5; tag base 3\n"));
         out.add(new Scene("gb-merge-source-default", true, build + "at 1; hg merge -q 3 >/dev/null 2>&1 || true; hg resolve -a -q --tool :local >/dev/null 2>&1 || true; find . -name '*.orig' -delete; c M\ntag ours 2; tag theirs 5; tag base 1\n"));
         return out;
     }
 
-    /** 기준을 하나로 고정한(preferancestor) criss-cross: 기준마다 hg 가 따로 복사 추적을 하는지. */
+    /** Criss-cross with the base fixed to one ({@code preferancestor}): whether hg does copy tracking separately for each base. */
     private static List<Scene> perBase() {
         String[][] ops = {{"none", ":"}, {"e1", "up1 E1 a"}, {"cp", "hg cp a b"}, {"mv", "hg mv a b"}};
         String[][] ends = {
@@ -495,7 +502,7 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    /** 한 기준에서 같은 쪽이 a 를 여러 곳으로 옮기거나 복사했을 때(갈라진 옮김). */
+    /** When the same side moves or copies a to several places from one base (diverged moves). */
     private static List<Scene> divergeOwn() {
         String[][] mine = {
             {"cp-b_mv-z", "hg cp a b; hg mv a z"},
@@ -516,7 +523,7 @@ class CopyTrackV19HgTest {
                 out.add(new Scene("dv-" + m[0] + "-" + t[0], false, body));
             }
         }
-        // 양쪽이 같은 새 이름 b 를 만들되 한쪽은 옮기고 다른 쪽은 복사(R-10 의 원본 a 쪽)
+        // both sides create the same new name b, one by moving and the other by copying (the source a side of R-10)
         String[][] same = {
             {"mv-b", "hg mv a b"}, {"cp-b", "hg cp a b"}, {"cp-b_mv-z", "hg cp a b; hg mv a z"}, {"mv-b_edit-b", "hg mv a b; up1 L b"}};
         String[][] sameT = {
@@ -531,7 +538,7 @@ class CopyTrackV19HgTest {
                 out.add(new Scene("dv-same-" + m[0] + "-vs-" + t[0], false, body));
             }
         }
-        // 폴더: 한쪽이 폴더 d 를 두 곳으로(복사와 이동)
+        // folder: one side sends the folder d to two places (a copy and a move)
         out.add(new Scene("dv-folder-cp-and-mv-edit", false, "mkdir d; text > d/a; text > d/b; c base\nat 0; hg cp d e; hg mv d g; c left\nat 0; up9 T d/a; echo n > d/new; c right\ntag ours 1; tag theirs 2\n"));
         out.add(new Scene("dv-folder-cp-and-mv-new", false, "mkdir d; text > d/a; text > d/b; c base\nat 0; hg cp d e; hg mv d g; c left\nat 0; echo n > d/new; c right\ntag ours 1; tag theirs 2\n"));
         out.add(new Scene("dv-folder-mv-two", false, "mkdir d; text > d/a; text > d/b; c base\nat 0; hg mv d/a e/a 2>/dev/null || { mkdir e; hg mv d/a e/a; }; hg mv d/b f_b; c left\nat 0; echo n > d/new; up9 T d/a; c right\ntag ours 1; tag theirs 2\n"));
@@ -539,11 +546,12 @@ class CopyTrackV19HgTest {
     }
 
     /**
-     * 설정 merge.preferancestor 의 항목 모양(R3b2-33): 최저 공통 조상 a, b 가 앞 글자가 같은 node 일 때(모호한 접두), 대문자 node, 범위 밖 번호,
-     * 구분자 종류, 따옴표, secret 접두. 두 기준 a(줄 3 이 AA), b(줄 3 이 BB)에서 병합 결과가 기준에 따라 달라지게 해 어느 쪽이 쓰였는지 본다.
+     * Entry shapes of the setting merge.preferancestor (R3b2-33): the lowest common ancestors a and b as nodes with the same leading
+     * character (ambiguous prefix), an upper-case node, an out-of-range number, kinds of separators, quotes, and a secret prefix.
+     * With the two bases a (line 3 is AA) and b (line 3 is BB) the merge result depends on the chosen base, which shows which one was used.
      */
     private static List<Scene> preferAncestor() {
-        // 날짜 12 와 37 로 만든 두 기준의 node 는 앞 글자 하나(6)가 같다(미리 찾아 고정; 앞 두 글자는 69 와 68)
+        // the nodes of the two bases made with dates 12 and 37 share the first character (6); found beforehand and fixed (the first two characters are 69 and 68)
         String build = "text > a; echo k > k; c r\n"
                 + "at 0; sed -i 's/line 3/AA/' a; echo A > kA; hg commit -A -m A -d '12 0' >/dev/null\n"
                 + "at 0; sed -i 's/line 3/BB/' a; echo B > kB; hg commit -A -m B -d '37 0' >/dev/null\n"
@@ -585,7 +593,7 @@ class CopyTrackV19HgTest {
             {"dot", "."},
             {"tip", "tip"},
             {"nonhex", "zz"},
-            // A-14a: 잘못 쓴 revset 은 오류 없이 건너뛴다(8013)
+            // A-14a: a badly written revset is skipped without an error (8013)
             {"bad-revset-desc", "\"desc(\""},
             {"bad-revset-plus", "\"1+\""},
             {"bad-revset-then-b", "\"foo( $B\""},
@@ -596,12 +604,12 @@ class CopyTrackV19HgTest {
                     + "tag ours 5; tag theirs 6\n";
             out.add(new Scene("pa-" + v[0], false, body));
         }
-        // secret 인 기준 b 의 접두
+        // prefix of the base b that is secret
         out.add(new Scene("pa-b-secret-prefix", false, build + "hg phase -f -s 2 >/dev/null; printf '[merge]\\npreferancestor = %s\\n' \"${B:0:12}\" > .hg/hgrc\ntag ours 5; tag theirs 6\n"));
         return out;
     }
 
-    /** S13 R-20, R-20a, R-20b: 파일 이름이 바뀐 이동, 바로 위 폴더의 대응, 겹친 폴더, 상대가 원본을 복사해 고친 모양. */
+    /** S13 R-20, R-20a, R-20b: moves with renamed files, matching of the folder directly above, overlapping folders, and the shape where the other side copies the source and edits it. */
     private static List<Scene> folderUnits() {
         String two = "mkdir d; text > d/a; text > d/b; echo k > k; c base\n";
         String nested = "mkdir -p d/s; text > d/a; echo sx > d/s/x; echo sy > d/s/y; echo k > k; c base\n";
@@ -621,7 +629,7 @@ class CopyTrackV19HgTest {
             {"nested", nested, "mkdir e z; hg mv d/a e/a; hg mv d/s/x z/x; hg mv d/s/y z/y", adds},
             {"inner-split", nested, "mkdir e x y; hg mv d/a e/a; hg mv d/s/x x/x; hg mv d/s/y y/y", adds},
             {"inner-removed", nested, "mkdir e; hg mv d/a e/a; hg rm d/s/x d/s/y", adds},
-            // S13 R-27: 한쪽은 폴더 d 의 파일 하나를 z 로, 다른 쪽은 폴더 d 를 e 로 옮김(두 방향)
+            // S13 R-27: one side moves a single file of folder d to z, the other moves the folder d to e (both directions)
             {"r27-file-out", "mkdir d; text > d/p; text > d/q; echo k > k; c base\n", "hg mv d/p z", "mkdir e; hg mv d/p e/p; hg mv d/q e/q"},
             {"r27-folder-first", "mkdir d; text > d/p; text > d/q; echo k > k; c base\n", "mkdir e; hg mv d/p e/p; hg mv d/q e/q", "hg mv d/p z"}};
         List<Scene> out = new ArrayList<>();
@@ -646,9 +654,9 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    /** S13 7.2a: 폴더 이동이 낀 criss-cross 표의 8줄(두 기준의 node 순서 둘씩). */
+    /** S13 7.2a: the 8 rows of the criss-cross table with folder moves (two orders of the base nodes each). */
     private static List<Scene> folderCrissTable() {
-        // 병합 개정에 남길 폴더를 정한다: d 는 개정 0, e 는 개정 1, f 는 개정 2 의 것
+        // decides which folders are kept in the merge revisions: d is from revision 0, e from revision 1, f from revision 2
         String keep = "keep() { hg merge -q \"$1\" >/dev/null 2>&1 || true; hg resolve -a -q --tool :local >/dev/null 2>&1 || true; m=$2; shift 2; "
                 + "for x in d e f; do case \" $* \" in *\" $x \"*) case $x in d) r=0;; e) r=1;; f) r=2;; esac; "
                 + "hg revert -q -r $r $x >/dev/null 2>&1 || true;; *) hg rm -q -f $x >/dev/null 2>&1 || true;; esac; done; "
@@ -680,7 +688,7 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    /** S13 A-13a: 갈라진 지점이 둘, 셋이고 복사 원본 a 가 한 지점에만 있는 graft 와 같은 이력의 병합. */
+    /** S13 A-13a: grafts with two or three fork points where the copy source a exists at only one fork point, and merges of the same history. */
     private static List<Scene> graftOneForkSource() {
         String[][] pairs = {
             {"mv-edit", "hg mv a b", "up9 SRC a"},
@@ -713,9 +721,9 @@ class CopyTrackV19HgTest {
         return out;
     }
 
-    // ------------------------------------------------------------------ 실행
+    // ------------------------------------------------------------------ run
 
-    /** hg 에 시키는 셸 대본 전체(녹화 키의 해시가 이 글 전체에서 나온다). */
+    /** The complete shell script given to hg (the hash of the recording key derives from this whole text). */
     private static String fullScript(Scene s) {
         String per = s.graft()
                 ? """
@@ -789,7 +797,7 @@ class CopyTrackV19HgTest {
             }
         }
         boolean abort = out.contains("abort:") && !out.contains("unresolved conflicts, can't continue");
-        // 중단 글에는 시험 임시 폴더 경로가 찍힌다: 녹화가 실행마다 달라지지 않게 $D 로 바꾼다
+        // the abort text prints the temporary test folder path: replace it with $D so recordings do not change between runs
         return new Outcome(abort, unresolved, del, files, copies, abort ? out.replace(dir.toString(), "$D") : null);
     }
 
@@ -921,7 +929,7 @@ class CopyTrackV19HgTest {
         throw new IllegalStateException("책갈피 없음 " + name);
     }
 
-    /** 장면 하나를 실제 hg 로 돌려 관찰 값(저장소 사진과 두 방향의 결과)을 만든다. 대본이 실패하면 {@link AssertionError}. */
+    /** Runs one scene on a real hg and builds the observed values (the repository snapshot and the results of both directions). A failing script raises {@link AssertionError}. */
     private static Map<String, Object> runLive(Scene s) throws Exception {
         Path dir = SafeFiles.newTempDir("v19");
         try {
@@ -984,9 +992,9 @@ class CopyTrackV19HgTest {
                 "장면 " + ran + " 대본 실패 " + scriptFailed.size() + " 다른 방향 " + bad.size() + "\n" + rec.summary() + "\n" + String.join("\n", rec.notices())
                         + "\n" + String.join("\n", scriptFailed) + "\n" + String.join("\n", bad)
                         + "\n--- hg 결과 요약\n" + String.join("\n", info));
-        // 대본이 끝까지 가지 못한 장면이 있으면 시험이 아무것도 보지 않은 것이므로 실패로 본다
+        // a scene whose script did not run to the end means the test saw nothing, so it counts as a failure
         assertThat(scriptFailed).as("대본이 실패한 장면").isEmpty();
-        // 녹화 확인 모드(HG4J_HG_CHECK=1): 녹화와 실제 hg 가 다르면 그것 자체가 실패
+        // recording check mode (HG4J_HG_CHECK=1): a difference between the recording and real hg is itself a failure
         assertThat(rec.mismatches()).as("녹화와 실제 hg 가 다른 장면").isEmpty();
         return bad;
     }

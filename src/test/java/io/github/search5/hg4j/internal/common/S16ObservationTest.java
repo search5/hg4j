@@ -32,11 +32,11 @@ import org.junit.jupiter.api.Test;
 import vectors.Json;
 
 /**
- * V06: S16 의 관찰 보정. 정답이 없는 것은 실제 hg 7.2 와 Rust 7.2.4 의 실행(2026-12-03, 두 판 같음)이 기대값이다:
- * P-1a(무시 문자 이웃 코드 포인트), portable() 의 이름 규칙, relre 와 re, T-3 문자열 날짜, R-4 무작위 입력, 정규식 한계.
+ * V06: observation-based corrections to S16. Where there is no reference answer, the expected values are what real hg 7.2 and Rust hg 7.2.4 do (run 2026-12-03; both builds agree):
+ * P-1a (code points next to the ignorable characters), the name rules of portable(), relre and re, T-3 date strings, R-4 random input and the regex limits.
  */
 class S16ObservationTest {
-    /** 경로만 있는 개정. */
+    /** A revision that holds only paths. */
     private static final class PathsRevision implements Filesets.Revision {
         private final List<byte[]> paths = new ArrayList<>();
 
@@ -106,7 +106,7 @@ class S16ObservationTest {
 
     @Test
     void P1a_무시_대상이_아닌_이웃_코드_포인트는_점hg_조각이_되지_않는다() {
-        // 실제 hg 가 받고, 기본 무시 문자(P-1c)도 아닌 것
+        // code points that real hg accepts and that are not default ignorable characters (P-1c) either
         for (int cp : new int[] {0x2070, 0x202F, 0xFEFE, 0x2010, 0x00AC, 0x00AE, 0x2028, 0x2009, 0x1D17B, 0x1BCA4, 0xE1000, 0xFFF9}) {
             String z = new String(Character.toChars(cp));
             String p = ".h" + z + "g/x";
@@ -122,7 +122,7 @@ class S16ObservationTest {
             "." + z + "hg" + z + ". ./x", ".hg " + z + "/x", ".hg " + z + "."}) {
             assertThat(RepoPathRules.isValidPath(bad.getBytes(StandardCharsets.UTF_8))).as(bad).isFalse();
         }
-        // 실제 hg 는 아래를 받는다(hg~숫자 꼴은 무시 문자를 떼지 않고는 판정하지 않음). 이 서버는 P-1 대로 거절한다(의도적으로 더 엄격)
+        // real hg accepts the following (it does not judge the hg~digits form without stripping ignorable characters); this server rejects them per P-1, deliberately stricter
         for (String strict : new String[] {z + "hg~1/x", "hg" + z + "~1./x", "HG8B6C~2" + zw + "/x"}) {
             assertThat(RepoPathRules.isValidPath(strict.getBytes(StandardCharsets.UTF_8))).as(strict).isFalse();
         }
@@ -132,7 +132,7 @@ class S16ObservationTest {
 
     @Test
     void portable_은_백슬래시를_조각_구분으로_보고_관찰한_이름_표와_같다() {
-        // 관찰(표준판 = Rust 판): 이름 -> portable 여부
+        // observation (the standard build and the Rust build agree): name -> whether it is portable
         Object[][] table = {
             {"ok.txt", true}, {"aux", false}, {"AUX", false}, {"aux.txt", false}, {"Aux.c.d", false}, {"con", false}, {"con.txt", false},
             {"prn", false}, {"nul", false}, {"NUL", false}, {"com1", false}, {"com9", false}, {"COM5.x", false}, {"com0", true},
@@ -143,7 +143,7 @@ class S16ObservationTest {
             {"auxÂ ", true}, {"a b", true}, {"AuX.TXT", false}, {"conin$", true}, {"conout$", true}, {"con.", false},
             {".aux", true}, {"x.aux", true}, {"aux .txt", true}, {"com1 .x", true}, {"prn .c", true}, {"nul .x", true}, {"lpt1.", false},
             {"ÿþ", true}, {"x\u0080y", true}, {"Â\u0085", true}, {"a\u007f.", false}, {"comÂ¹", true},
-            // 백슬래시: 구분자로 보고 조각마다 같은 규칙, 맨 끝의 백슬래시는 안 됨, 앞이나 가운데의 빈 조각은 괜찮음
+            // backslash acts as a separator and each component follows the same rules; a trailing backslash is not allowed, an empty component at the start or in the middle is fine
             {"a\\b", true}, {"a\\b\\c", true}, {"AUX\\", false}, {"\\", false}, {"aux\\x", false}, {"x\\aux", false}, {"a\\\\b", true},
             {"x\\con.txt", false}, {"x\\trail.\\y", false}, {"x\\trail.", false}, {"x\\ ", false}, {"a\\.\\b", true}, {"a\\..\\b", true},
             {"\\x", true}, {"x\\", false}, {"a\\b ", false}, {"x\\ aux", true}, {"a\\b\\", false}, {"\\\\", false}, {"a/\\b", true},
@@ -164,7 +164,7 @@ class S16ObservationTest {
         assertThat(wrong).isEmpty();
     }
 
-    // ---- relre 와 re ----
+    // ---- relre and re ----
 
     @Test
     void relre_와_re_는_두_판_hg_의_관찰과_같다() {
@@ -187,7 +187,7 @@ class S16ObservationTest {
             @SuppressWarnings("unchecked")
             List<String> want = (List<String>) r[1];
             String expr = "'" + r[0] + "'";
-            // 관찰은 파이썬 r'...' 꼴로 줬다: 이스케이프를 풀지 않는다
+            // the observations were written in the Python r'...' form: escapes are not unescaped
             TreeSet<String> got = select("r" + expr, rev);
             if (!got.equals(new TreeSet<>(want))) {
                 wrong.add(r[0] + " 기대 " + want + " 실제 " + got);
@@ -197,17 +197,17 @@ class S16ObservationTest {
         assertThat(select("r'relre:'", rev)).hasSize(8);
     }
 
-    // ---- 정규식 한계 ----
+    // ---- regex limits ----
 
     @Test
     void 아주_깊게_겹친_묶음과_선택은_스택을_쓰지_않고_모양_오류나_자원_오류로_끝난다() {
-        int depth = 30_000; // 패턴 길이 상한(65536) 안
+        int depth = 30_000; // within the pattern length limit (65536)
         String nested = "(".repeat(depth) + "a" + ")".repeat(depth);
         assertThatThrownBy(() -> PyRegex.compile(nested)).isInstanceOf(HgInputException.class);
         String lookNested = "(?:".repeat(depth / 2) + "a" + ")".repeat(depth / 2);
         assertThatThrownBy(() -> PyRegex.compile(lookNested)).isInstanceOf(HgInputException.class);
         String alts = "a|".repeat(30_000) + "b";
-        assertThat(PyRegex.compile(alts)).isNotNull(); // 평평한 선택은 받는다
+        assertThat(PyRegex.compile(alts)).isNotNull(); // a flat alternation is accepted
         String classes = "[" + "a".repeat(60_000) + "]";
         assertThat(PyRegex.compile(classes)).isNotNull();
     }
@@ -233,9 +233,9 @@ class S16ObservationTest {
         }
     }
 
-    // ---- 창 경계 (M-6e D-S9b: 창 32 MiB, 겹침 1 MiB) ----
+    // ---- window boundary (M-6e D-S9b: window 32 MiB, overlap 1 MiB) ----
 
-    /** 0 으로 찬 큰 파일 하나, 한 자리에 글을 심는다(힙에 올리지 않고 흘려 준다). */
+    /** One large file filled with zeros with a text planted at one position (streamed, never loaded into the heap). */
     private static final class SparseRevision implements Filesets.Revision {
         private final long size;
         private final long at;
@@ -317,12 +317,12 @@ class S16ObservationTest {
         byte[] needle = "needle".getBytes(StandardCharsets.ISO_8859_1);
         SparseRevision straddle = new SparseRevision(window + (8L << 20), window - 3, needle);
         assertThat(select("grep('needle')", straddle)).hasSize(1);
-        assertThat(select("grep('ne\\x00+edle')", straddle)).isEmpty(); // 사이에 0 이 하나 이상 있지 않다
-        assertThat(select("grep('needle$')", straddle)).isEmpty(); // 창의 끝은 파일 끝이 아니다
-        assertThat(select("grep('^needle')", straddle)).isEmpty(); // 창의 처음은 파일 처음이 아니다
+        assertThat(select("grep('ne\\x00+edle')", straddle)).isEmpty(); // the planted text has no 0 between ne and edle
+        assertThat(select("grep('needle$')", straddle)).isEmpty(); // the end of a window is not the end of the file
+        assertThat(select("grep('^needle')", straddle)).isEmpty(); // the start of a window is not the start of the file
         assertThat(select("grep('\\Aneedle')", straddle)).isEmpty();
         assertThat(select("grep('needle\\Z')", straddle)).isEmpty();
-        // 파일의 맨 끝에 있는 일치는 창 모양과 상관없이 찾는다
+        // a match at the very end of the file is found regardless of the window layout
         SparseRevision tail = new SparseRevision(window + (8L << 20), window + (8L << 20) - needle.length, needle);
         assertThat(select("grep('needle$')", tail)).hasSize(1);
         assertThat(select("grep('needle\\Z')", tail)).hasSize(1);
@@ -333,14 +333,14 @@ class S16ObservationTest {
 
     @Test
     void 창보다_긴_일치는_한도_안에서만_보장되고_터지지_않는다() {
-        // 0 이 가득한 40 MiB 글의 (32 MiB - 100) 자리에 xyz 만 든 글: 한 번의 일치가 겹침(1 MiB)을 넘으면 찾지 못할 수 있다(문서화한 한도). 여기서는 오류 없이 끝나는지만 본다
+        // x then z in a 40 MiB zero-filled text, with xyz placed at (32 MiB - 100): a single match longer than the overlap (1 MiB) may be missed (a documented limit); here we only check that it finishes without an error
         long size = 40L << 20;
         SparseRevision rev = new SparseRevision(size, (32L << 20) - 100, "xyz".getBytes(StandardCharsets.ISO_8859_1));
         select("grep('(?s)x.*z')", rev);
         select("grep('(?s)a.*z')", rev);
     }
 
-    // ---- R-4 무작위 입력(시드 고정) ----
+    // ---- R-4 random input (fixed seed) ----
 
     @Test
     void 무작위_정규식과_모양과_fileset_식은_모양_오류나_자원_오류_말고는_예외가_없고_시간이_한정된다() {
@@ -364,7 +364,7 @@ class S16ObservationTest {
                 try {
                     run.accept(pat);
                 } catch (HgInputException expected) {
-                    // 모양 오류 또는 자원 오류만 허용한다
+                    // only a pattern error or a resource error is allowed
                 } catch (RuntimeException | StackOverflowError e) {
                     throw new AssertionError("뜻밖의 예외: " + pat.replace("\n", "\\n") + " -> " + e, e);
                 }
@@ -389,15 +389,15 @@ class S16ObservationTest {
         assertThat(RepoPathRules.isValidPath(huge)).isTrue();
     }
 
-    // ---- T-3 문자열 날짜 ----
+    // ---- T-3 date strings ----
 
-    /** 관찰 기준 시계: 2026-12-03 UTC. 연도나 날짜를 생략한 글이 이 시계를 쓴다. */
+    /** Reference clock of the observations: 2026-12-03 UTC. Texts that omit the year or the date use this clock. */
     private static final Instant NOW = Instant.ofEpochSecond(1796290495L);
 
     private static final String[][] OBSERVED = {
             {"2006-12-06 13:18:29", "1165411109 0", "1165429109 18000"},
             {"2006-12-06 13:18", "1165411080 0", "1165429080 18000"},
-            // hg 는 "13" 을 1시 3분으로 읽는다(strptime 의 우연). 따르지 않고 거절한다(T-3, 2026-12-08)
+            // hg reads "13" as 1:03 (a strptime accident); we do not follow it and reject (T-3, 2026-12-08)
             {"2006-12-06 13", "ERR:invalid date: '2006-12-06 13'", "ERR:invalid date: '2006-12-06 13'"},
             {"2006-12-06", "1165363200 0", "1165381200 18000"},
             {"2006-12", "ERR:invalid date: '2006-12'", "ERR:invalid date: '2006-12'"},
@@ -682,7 +682,7 @@ class S16ObservationTest {
             try {
                 HgDates.parse(sb.toString(), ZoneId.of("America/New_York"), NOW);
             } catch (HgInputException expected) {
-                // 틀린 날짜
+                // an invalid date
             } catch (RuntimeException e) {
                 throw new AssertionError("뜻밖의 예외: " + sb + " -> " + e, e);
             }

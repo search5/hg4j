@@ -40,8 +40,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * symlink, 실행 비트, 이름 바꾸기, 복사, 폴더 이동이 섞인 무작위 장면의 병합 <b>커밋</b>을 실제 hg 의
- * {@code merge; commit} 과 견준다(manifest 의 파일 node 와 표시까지). 충돌이면 충돌 경로 집합을 견준다. 씨앗이 정해져 있다.
+ * Compares the merge <b>commit</b> of random scenes that mix symlinks, executable bits, renames, copies and folder moves with
+ * real hg's {@code merge; commit} (down to the file nodes and flags of the manifest). On a conflict the set of conflict paths is compared. The seeds are fixed.
  */
 @Tag("slow")
 class MergeFlagsRandomHgTest {
@@ -122,7 +122,7 @@ class MergeFlagsRandomHgTest {
         return io.github.search5.hg4j.internal.TestHg.run(dir, args).out();
     }
 
-    /** 다르면 설명, 같으면 null. */
+    /** The description if they differ, {@code null} if equal. */
     private static String compare(int seed, boolean cross) throws Exception {
         Path work = SafeFiles.newTempDir("mflag");
         try {

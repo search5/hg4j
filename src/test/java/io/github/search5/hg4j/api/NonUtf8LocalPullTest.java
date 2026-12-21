@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S08 로컬 pull 과 S16 E-1, E-5, E-8: UTF-8 아닌 파일 이름은 바이트 그대로 받고(실제 hg {@code verify} 와 파일 목록의 16진 비교),
- * UTF-8 아닌 bookmark 이름은 받는 저장소의 {@code ui.fallbackencoding} 으로 풀어 UTF-8 로 저장한다.
+ * S08 local pull with S16 E-1, E-5 and E-8: a file name that is not UTF-8 is received byte for byte (compared through real hg {@code verify} and a hex comparison of the file list),
+ * and a bookmark name that is not UTF-8 is decoded with the receiving repository's {@code ui.fallbackencoding} and stored as UTF-8.
  */
 class NonUtf8LocalPullTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -84,14 +84,14 @@ class NonUtf8LocalPullTest {
             assertThat(v.rc()).as(v.out()).isZero();
             String want = TestHg.run(src, "log", "-r", "0", "-T", "{join(files, '|')|hex}").out().trim();
             assertThat(TestHg.run(dst, "log", "-r", "0", "-T", "{join(files, '|')|hex}").out().trim()).isEqualTo(want);
-            assertThat(want).contains("ff61"); // 0xff 'a' 가 그대로
+            assertThat(want).contains("ff61"); // 0xff followed by 'a', unchanged
             assertThat(TestHg.run(dst, "cat", "-r", "0", "lé.t").out()).isEqualTo("utf\n");
         } finally {
             SafeFiles.deleteTree(work);
         }
     }
 
-    /** 800번: 받는 저장소의 ui.fallbackencoding 이 원본의 UTF-8 아닌 bookmark 이름을 푸는 데 쓰인다(기본은 ISO-8859-1). */
+    /** The receiving repository's ui.fallbackencoding is used to decode a non-UTF-8 bookmark name from the source (the default is ISO-8859-1). */
     @Test
     void 비_UTF_8_bookmark_이름은_받는_저장소의_fallbackencoding_으로_푼다() throws Exception {
         assumeTrue(TestHg.available());

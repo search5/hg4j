@@ -31,7 +31,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
-/** S01 F-75, F-76: persistent nodemap 이어 쓰기와 rollback 뒤 사용 가능 여부(새로 만들기는 NodemapHgDifferentialTest). */
+/** S01 F-75, F-76: appending to a persistent nodemap, and whether it is usable after a rollback (fresh creation is covered by NodemapHgDifferentialTest). */
 class NodemapWriteTest {
     @ParameterizedTest
     @ValueSource(strings = {"nodemap-S", "nodemap-R"})

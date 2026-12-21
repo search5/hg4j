@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** 정답 녹화 도구의 단위 시험(실제 hg 없이: 가짜 hg 실행 파일 하나로 버전 글만 낸다). */
+/** Unit tests of {@link HgRecording}. They need no real hg: a fake executable script that only prints a version line stands in for it. */
 class HgRecordingTest {
     private static Path fakeHg(Path dir, String version) throws Exception {
         Path hg = dir.resolve("hg");
@@ -34,6 +34,7 @@ class HgRecordingTest {
         return hg;
     }
 
+    /** Encoding to JSON and parsing back keeps every character (escapes, control characters, non-ASCII) and writes map keys in sorted order. */
     @Test
     void jsonRoundTripKeepsEveryCharacter() {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -46,6 +47,7 @@ class HgRecordingTest {
         assertThat(Json.map(Json.parse(text)).get("b")).isEqualTo(m.get("b"));
     }
 
+    /** A snapshot keeps only the files a reader needs (not caches, dirstate or undo files) and restores them, with fncache sorted. */
     @Test
     void snapshotRestoresTheFilesReadersNeed() throws Exception {
         Path src = SafeFiles.newTempDir("rec-src");
@@ -63,7 +65,7 @@ class HgRecordingTest {
             assertThat(snap.keySet()).containsExactlyInAnyOrder("requires", "store/data/a.i", "store/fncache");
             HgRecording.restoreRepo(snap, dst);
             assertThat(Files.readAllBytes(dst.resolve(".hg/store/data/a.i"))).containsExactly(0, 1, -1);
-            // fncache 는 줄 순서를 hg 가 실행마다 바꾸므로 정렬해 뜬다
+            // hg varies the fncache line order between runs, so the snapshot stores it sorted
             assertThat(Files.readString(dst.resolve(".hg/store/fncache"))).isEqualTo("data/a.i\ndata/b.i\n");
             assertThat(Files.exists(dst.resolve(".hg/dirstate"))).isFalse();
         } finally {
@@ -72,6 +74,7 @@ class HgRecordingTest {
         }
     }
 
+    /** The uid in nodemap data file names and dockets is replaced by a zero placeholder, so runs with different uids give the same result. */
     @Test
     void nodemapUidInNamesAndDocketBecomesZero() {
         byte[] docket = new byte[2 + 32 + 8 + 20];
@@ -86,7 +89,7 @@ class HgRecordingTest {
         assertThat(out.keySet()).containsExactly("store/00changelog-00000000.nd", "store/00changelog.i", "store/00changelog.n");
         assertThat(new String(out.get("store/00changelog.n"), 34, 8, java.nio.charset.StandardCharsets.ISO_8859_1)).isEqualTo("00000000");
         assertThat(out.get("store/00changelog-00000000.nd")).containsExactly(7);
-        // 다른 uid 두 실행이 같은 값이 된다
+        // two runs with different uids normalize to the same names
         System.arraycopy("deadbeef".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), 0, docket, 34, 8);
         Map<String, byte[]> in2 = new java.util.TreeMap<>(in);
         in2.remove("store/00changelog-2cdd1b1b.nd");
@@ -95,7 +98,7 @@ class HgRecordingTest {
         assertThat(HgRecording.normalizeNodemapUid(in2).keySet()).isEqualTo(out.keySet());
     }
 
-    /** docket 의 기준 이름과 데이터 파일의 기준 이름이 다른 경우(undo 백업 docket {@code undo.backup.<기준>.n.bck})에도 데이터 파일 이름이 바뀐다. */
+    /** The uid of a data file is replaced even when its base name differs from that of the docket naming it, as with the undo backup docket {@code undo.backup.<base>.n.bck}. */
     @Test
     void nodemapUidOfADataFileIsReplacedEvenWhenOnlyABackupDocketNamesIt() {
         byte[] docket = new byte[2 + 32 + 8 + 20];
@@ -110,6 +113,7 @@ class HgRecordingTest {
                 "store/00changelog-00000000.nd", "store/00manifest-00000000.nd", "store/undo.backup.00changelog.n.bck");
     }
 
+    /** A scene without a recording runs the live code and leaves a notice (replay and check modes), and no recording file is written. */
     @Test
     void missingRecordingRunsLiveAndLeavesANotice() throws Exception {
         Path dir = SafeFiles.newTempDir("rec-fake");
@@ -119,10 +123,10 @@ class HgRecordingTest {
             Map<String, Object> got = rec.obtain("s1", "script", () -> Map.of("x", 1L));
             assertThat(got).containsEntry("x", 1L);
             if (HgRecording.mode() == HgRecording.Mode.LIVE) {
-                assertThat(rec.notices()).isEmpty(); // 재녹화 모드는 알림 없이 녹화한다. flush 는 소스에 파일을 쓰므로 부르지 않는다
+                assertThat(rec.notices()).isEmpty(); // live mode records without a notice; flush is not called because it would write a file into the sources
             } else {
                 assertThat(rec.notices()).singleElement().asString().contains("s1").contains("녹화가 없어");
-                rec.flush(true); // 재생과 대조 모드에서는 파일을 쓰지 않는다
+                rec.flush(true); // in replay and check modes no file is written
             }
             assertThat(Files.exists(Path.of("src/test/resources/hg-recordings", "unit-no-such-recording-" + dir.getFileName() + ".jsonl.xz"))).isFalse();
         } finally {
@@ -130,11 +134,12 @@ class HgRecordingTest {
         }
     }
 
+    /** Without a recording and without an hg executable the scene fails with an {@code AssertionError}. */
     @Test
     void missingRecordingWithoutHgFails() throws Exception {
         HgRecording rec = HgRecording.open("unit-no-hg-no-recording", "/nonexistent/hg");
         assertThat(rec.hgAvailable()).isFalse();
         assertThat(rec.hasRecordings()).isFalse();
-        assertThatThrownBy(() -> rec.obtain("s", "script", () -> Map.of())).isInstanceOf(AssertionError.class).hasMessageContaining(HgRecording.mode() == HgRecording.Mode.REPLAY ? "hg 도 없음" : "실제 hg 가 필요함"); // 모드는 환경 변수가 정한다
+        assertThatThrownBy(() -> rec.obtain("s", "script", () -> Map.of())).isInstanceOf(AssertionError.class).hasMessageContaining(HgRecording.mode() == HgRecording.Mode.REPLAY ? "hg 도 없음" : "실제 hg 가 필요함"); // the mode is decided by the environment variables
     }
 }

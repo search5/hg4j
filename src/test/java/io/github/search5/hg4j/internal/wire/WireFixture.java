@@ -28,15 +28,15 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 구현 시험이 정답 저장소(S05 repos.tar.xz) 하나를 새 복사본으로 펴고 처리 객체를 만든다(시험 전용). */
+/** Unpacks one recorded repository (S05 repos.tar.xz) as a fresh copy for implementation tests and builds the handler objects (test-only). */
 final class WireFixture implements AutoCloseable {
     final Path work;
     final Path repo;
     final WireOptions options = new WireOptions();
-    /** 응용이 정한 한도(서버를 만들기 전에 정한다; null 이면 기본). */
+    /** Limits set by the application (set before the server is created; null means the defaults). */
     io.github.search5.hg4j.HgLimits limits;
     final List<String> warnings = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** 건너뛴 pull bundle 줄: {@code 줄번호:까닭}. */
+    /** Skipped pull bundle lines, as {@code lineNumber:reason}. */
     final List<String> skippedLines = new java.util.concurrent.CopyOnWriteArrayList<>();
     private OpenRepo open;
     private WireServer server;
@@ -60,7 +60,7 @@ final class WireFixture implements AutoCloseable {
         return new WireFixture(work, repo);
     }
 
-    /** 이미 만들어진 저장소 위에 처리 객체를 만든다(시험 전용; {@code close} 가 {@code work} 를 지운다). */
+    /** Builds the handler objects over an already created repository (test-only; {@code close} deletes {@code work}). */
     static WireFixture over(Path work, Path repo, String extraHgrc) throws Exception {
         Files.writeString(repo.resolve(".hg/hgrc"), "\n[web]\nallow-push = *\npush_ssl = false\n[storage]\n"
                 + "revlog.persistent-nodemap.slow-path = allow\n" + extraHgrc + "\n", StandardCharsets.UTF_8,
@@ -68,7 +68,7 @@ final class WireFixture implements AutoCloseable {
         return new WireFixture(work, repo);
     }
 
-    /** 저장소를 다시 열게 한다(시험이 저장소를 밖에서 바꾼 뒤; 폴더는 지우지 않는다). */
+    /** Makes the repository be reopened (after a test changed it from outside; the directory is not deleted). */
     void reopen() throws IOException {
         if (open != null) {
             open.close();
@@ -90,7 +90,7 @@ final class WireFixture implements AutoCloseable {
         return open;
     }
 
-    /** 명령을 부르고 본문까지 받는다. 인자는 {@code 이름, 값, 이름, 값...}. */
+    /** Calls a command and reads the body as well. Arguments are {@code name, value, name, value...}. */
     WireReplay.Got call(WireRequest.Transport transport, String cmd, String... nameValue) throws IOException {
         return call(transport, cmd, List.of(), null, nameValue);
     }

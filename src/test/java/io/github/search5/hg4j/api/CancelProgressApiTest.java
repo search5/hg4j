@@ -45,14 +45,14 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 마감 시간과 진행 감시(CancellableCommand 의 계약, 00 1.6): 마감이 지나면 TIMEOUT, 감시자가 취소하면 CANCELLED, 둘 다 저장소를
- * 바꾸지 않고, 진행 보고는 beginTask 와 endTask 를 한 쌍으로(취소와 오류로 끝나도) 부른다.
+ * Deadlines and progress monitoring (the CancellableCommand contract, 00 1.6): an expired deadline ends with TIMEOUT and a cancelling monitor ends with CANCELLED. Neither changes the
+ * repository, and progress reporting always calls beginTask and endTask as a pair, even when the command ends by cancellation or error.
  */
 class CancelProgressApiTest {
     private static RepoBundle repos;
     private Path work;
 
-    /** 부른 순서를 적는 감시자. */
+    /** A monitor that records the order of the calls it receives. */
     private static final class Rec implements HgProgressMonitor {
         final AtomicBoolean cancel = new AtomicBoolean();
         final AtomicBoolean cancelAfterUpdate = new AtomicBoolean();
@@ -149,7 +149,7 @@ class CancelProgressApiTest {
             assertThat(h.archive().setRevision(tip).setDestination(out).setProgressMonitor(progress).call().fileCount()).isPositive();
             progress.assertPaired();
             assertThat(progress.updated.get()).isPositive();
-            // 쓰는 도중 취소(첫 진행 보고 뒤)
+            // cancellation while writing (after the first progress report)
             Rec mid = new Rec();
             mid.cancelAfterUpdate.set(true);
             Path out2 = work.resolve("b.tar");
@@ -257,7 +257,7 @@ class CancelProgressApiTest {
         }
     }
 
-    // ---- verify: endTask 짝
+    // ---- verify: matching endTask
     @Test
     void verifyClosesEveryTask() throws Exception {
         Path src = copy("src", "src");
@@ -299,9 +299,9 @@ class CancelProgressApiTest {
     }
 
     /**
-     * 게시 콜백을 부르는 도중에는 취소를 듣지 않는다(이미 부른 콜백은 되돌릴 수 없다). 콜백이 끝난 뒤에 취소가 확인되면
-     * {@code CANCELLED} 로 끝나고 목록(manifest)은 쓰지 않는다. 이미 게시했지만 목록에 오르지 못한 bundle 은 라이브러리가
-     * {@code withdraw} 로 거두고(외부에 남지 않게) 파일을 지운다. 거두기가 실패하면 파일을 남기고 pending 에 적어 다음 점검이 다시 부른다.
+     * Cancellation is not honored while the publish callback is running, because a callback that was already invoked cannot be undone. If cancellation is observed after the callback
+     * returns, the command ends with {@code CANCELLED} and does not write the listing (manifest). A bundle that was already published but never made it into the listing is withdrawn by the library
+     * through {@code withdraw}, so nothing stays published externally, and its file is deleted. If the withdrawal fails, the file is kept and recorded in pending so that the next check calls it again.
      */
     @Test
     void aCancelRequestedDuringThePublishCallbackIsHeardOnlyAfterTheCallbackReturns() throws Exception {
@@ -319,7 +319,7 @@ class CancelProgressApiTest {
         java.util.concurrent.atomic.AtomicInteger withdrawn = new java.util.concurrent.atomic.AtomicInteger();
         var env = HgEnvironment.builder().cloneBundlePublisher(CloneBundlePublisher.of(b -> {
             published.incrementAndGet();
-            mon.cancel.set(true); // 콜백이 도는 동안 응용이 취소를 요청한다
+            mon.cancel.set(true); // the application requests cancellation while the callback is running
         }, b -> withdrawn.incrementAndGet())).build();
         try (Hg h = Hg.open(repo, OpenOptions.defaults().environment(env))) {
             assertCancelled(() -> h.cloneBundles().setProgressMonitor(mon).call(), HgErrorKind.CANCELLED);
@@ -335,8 +335,8 @@ class CancelProgressApiTest {
     }
 
     /**
-     * 취소 뒤 거두기({@code withdraw})가 도는 동안은 {@code call()} 이 돌아오지 않고(콜백 시간만큼 늦음), 거두기는 끝까지 돈다.
-     * 그 사이에 겹친 점검은 {@code ALREADY_RUNNING} 이라 같은 bundle 의 {@code withdraw} 를 또 부르지 않는다.
+     * While the withdrawal ({@code withdraw}) after a cancellation is running, {@code call()} does not return (it is delayed by the callback duration) and the withdrawal runs to completion.
+     * An overlapping check during that time fails with {@code ALREADY_RUNNING}, so it does not call {@code withdraw} again for the same bundle.
      */
     @Test
     @org.junit.jupiter.api.Timeout(90)
@@ -384,7 +384,7 @@ class CancelProgressApiTest {
         }
     }
 
-    /** 317번: 거두기(withdraw)가 실패하면 파일을 남기고 pending 에 적어 다음 점검이 다시 부른다(외부에 남은 것을 잊지 않는다). */
+    /** Item 317: if the withdrawal fails, the file is kept and recorded in pending so the next check calls withdraw again; whatever remains published externally is never forgotten. */
     @Test
     void aFailedWithdrawAfterACancelIsRetriedByTheNextCheck() throws Exception {
         Path repo = work.resolve("rcb2");
@@ -412,7 +412,7 @@ class CancelProgressApiTest {
             assertThat(Files.exists(repo.resolve(".hg/bundle-cache").resolve(name))).as("실패하면 파일을 남김").isTrue();
             assertThat(Files.readString(repo.resolve(".hg/clonebundles.pending"))).contains(name);
             failWithdraw.set(false);
-            h.cloneBundles().call(); // 다음 점검: 낡은 것으로 보고 다시 withdraw 를 부르고 지운다
+            h.cloneBundles().call(); // the next check treats the file as stale, calls withdraw again, and deletes it
             assertThat(withdrawn).contains(name).hasSizeGreaterThanOrEqualTo(2);
             assertThat(Files.exists(repo.resolve(".hg/bundle-cache").resolve(name))).isFalse();
         }

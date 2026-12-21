@@ -41,13 +41,13 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S12 M-1, M-5: 큰 {@code .hgsigs}(커밋된 개정)를 {@code -Xmx256m} 으로 읽고, 거기에 서명 커밋을 덧붙인다(줄바꿈 없는 끝 포함). */
+/** S12 M-1, M-5: reads a large {@code .hgsigs} (a committed revision) with {@code -Xmx256m} and appends a signing commit to it (including an end without a trailing newline). */
 @Tag("heavy")
 class S12BigSigsHeavyTest {
     private static final HgUser USER = new HgUser("t <t@example.test>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
 
-    /** 줄 {@code <40자 16진 번호> 0 AAAAAAAA} 를 {@code size} 바이트까지 만들고 마지막 줄바꿈은 없다. */
+    /** Builds lines of the form {@code <40 hex characters> 0 AAAAAAAA} up to {@code size} bytes, with no newline on the last line. */
     private static FileContent lines(long size) {
         return () -> new InputStream() {
             private long pos;
@@ -113,7 +113,7 @@ class S12BigSigsHeavyTest {
             var signed = hg.sign().setParent(new ParentSpec.Node(big.node())).setTargets(List.of(base.node())).setUser(USER)
                     .setDate(WHEN).setSignatures(List.of(canned)).call();
             assertThat(signed.node()).isNotNull();
-            // 새 .hgsigs = 옛 내용 + 줄바꿈 + 새 줄
+            // new .hgsigs = old content + newline + new line
             Path out = work.resolve("sigs.out");
             Process p = new ProcessBuilder("/usr/bin/hg", "--cwd", work.resolve("r").toString(), "cat", "-r", signed.node().toHex(), ".hgsigs")
                     .redirectOutput(out.toFile()).redirectErrorStream(true).start();

@@ -36,9 +36,9 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * 파일이 많은 한 트랜잭션의 시간, 동시에 열린 파일 수, 살아 있는 힙을 재는 별도 JVM 용 실행 파일(시험이 아님).
- * 사용: {@code 장면 파일수 작업폴더}. 장면은 commit, split, splitpull, merge, graft, pull, manyrevs, hotfiles. 마지막 줄에 {@code RESULT ...} 를 찍는다.
- * 파일 기술자는 /proc/self/fd 를 5 ms 마다 표본으로 센다.
+ * Executable for a separate JVM (not a test) that measures time, the number of simultaneously open files and the live heap for one transaction with many files.
+ * Usage: {@code scene fileCount workDirectory}. Scenes: commit, split, splitpull, merge, graft, pull, manyrevs, hotfiles. Prints {@code RESULT ...} on the last line.
+ * File descriptors are counted by sampling /proc/self/fd every 5 ms.
  */
 public final class ManyFilesWorker {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -95,7 +95,7 @@ public final class ManyFilesWorker {
                     lastGcLive = live;
                     maxLive = Math.max(maxLive, lastGcLive);
                     if (System.getenv("HEAP_GC") != null && ++tick % 20 == 0) {
-                        // 힙 측정 전용: 강제 GC 뒤의 쓰는 힙(시간은 이 실행으로 재지 않는다)
+                        // Heap measurement only: the live heap after a forced GC (time is not measured in this run)
                         System.gc();
                         maxLive = Math.max(maxLive, ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed());
                     }
@@ -133,7 +133,7 @@ public final class ManyFilesWorker {
         return c.call().node();
     }
 
-    /** 원본 저장소의 모든 개정을 번들로 만들어 받는다(받기 길: 번들을 풀 때도 같은 changegroup 적용기를 쓴다). */
+    /** Bundles every revision of the source repository and receives it (the pull path: unbundling uses the same changegroup applier). */
     private static Path makeBundle(Path dir) throws Exception {
         Path bundle = dir.resolve("all.hg");
         try (Hg src = Hg.open(dir.resolve("src"), options())) {
@@ -168,7 +168,7 @@ public final class ManyFilesWorker {
                 }
             }
             case "split" -> {
-                // 파일마다 inline 한도(128 KiB)를 넘어 분리형으로 바뀌는 커밋
+                // A commit in which each file exceeds the inline limit (128 KiB) and so becomes split
                 try (Hg hg = Hg.init().setDirectory(dir.resolve("r")).setOptions(options()).call()) {
                     var c = hg.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("big").setDate(WHEN);
                     for (int i = 0; i < n; i++) {
@@ -184,7 +184,7 @@ public final class ManyFilesWorker {
                 }
             }
             case "splitpull" -> {
-                // 파일마다 첫 개정에서 분리형이 되고 둘째 개정을 이어 쓰는 받기
+                // A pull in which each file becomes split at its first revision and the second revision is appended
                 try (Hg src = Hg.init().setDirectory(dir.resolve("src")).setOptions(options()).call()) {
                     NodeId p = null;
                     for (int round = 0; round < 2; round++) {
@@ -246,7 +246,7 @@ public final class ManyFilesWorker {
                 }
             }
             case "manyrevs" -> {
-                // 파일 하나에 개정 n 개를 한 번에 받는다(닫고 다시 여는 비용이 늘지 않는지)
+                // Pull n revisions of a single file at once (checks that the cost of closing and reopening does not grow)
                 try (Hg src = Hg.init().setDirectory(dir.resolve("src")).setOptions(options()).call()) {
                     NodeId p = null;
                     for (int i = 0; i < n; i++) {
@@ -264,7 +264,7 @@ public final class ManyFilesWorker {
                 }
             }
             case "hotfiles" -> {
-                // 파일 40 개를 n 번의 커밋이 모두 바꾼 이력을 받는다(상한보다 많은 파일을 번갈아 묻는 입력)
+                // Pull a history where each of n commits changes all 40 files (input that alternately asks about more files than the limit)
                 try (Hg src = Hg.init().setDirectory(dir.resolve("src")).setOptions(options()).call()) {
                     NodeId p = null;
                     for (int i = 0; i < n; i++) {

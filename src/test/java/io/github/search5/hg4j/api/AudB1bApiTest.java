@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S03 명세 대조 감사(AUD-B1b)에서 찾은 어긋남(라이브러리 호출). */
+/** Deviations found by the S03 specification audit (AUD-B1b), exercised through library calls. */
 class AudB1bApiTest {
     private static OpenOptions options(HgHooks hooks) {
         return OpenOptions.defaults().environment(HgEnvironment.builder()
@@ -104,7 +104,7 @@ class AudB1bApiTest {
         }
     }
 
-    /** C-8: 응용이 코드로 준 값은 모든 파일보다 우선이다. 신뢰 목록도 같다. */
+    /** C-8: a value given by the application in code takes precedence over every file. This includes the trust list. */
     @Test
     void c8AnOverriddenTrustListAppliesToTheRepositoryFiles() throws Exception {
         Path rootOwned = Path.of("/etc/mercurial/hgrc.d/cacerts.rc");
@@ -129,7 +129,7 @@ class AudB1bApiTest {
         }
     }
 
-    /** H-23: 라이브러리 호출의 훅 출력은 응용이 로그로 남길 수 있어야 한다. */
+    /** H-23: the application must be able to capture the hook output of a library call in its log. */
     @Test
     void h23TheHookOutputOfALibraryWriteReachesTheLog() throws Exception {
         Path work = SafeFiles.newTempDir("audb1b-");

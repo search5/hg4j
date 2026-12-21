@@ -29,7 +29,7 @@ import java.util.function.Function;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S09 서빙 시험의 장치: S09 정답 저장소 하나를 새로 펴서 열고 시험 컨테이너 위에 서버를 띄운다. */
+/** Fixture for the S09 serving tests: unpacks a fresh copy of an S09 reference repository, opens it and starts a server on the test container. */
 final class S09Fx implements AutoCloseable {
     final Path work;
     final Path repo;
@@ -89,7 +89,7 @@ final class S09Fx implements AutoCloseable {
         }
     }
 
-    /** 시험이 막아 둔 쓰기 권한을 되돌린다(정리용). */
+    /** Restores the write permission a test revoked, so cleanup can delete the repository. */
     static void makeWritable(Path top) throws IOException {
         try (java.util.stream.Stream<Path> w = Files.walk(top)) {
             for (Path p : (Iterable<Path>) w::iterator) {

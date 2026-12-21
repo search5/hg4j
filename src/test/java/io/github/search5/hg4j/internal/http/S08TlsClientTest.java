@@ -31,8 +31,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * 우리 pull 클라이언트의 HTTPS 와 proxy 설정 읽기(S08 R-17): {@code web.cacerts}, {@code [hostsecurity]}(fingerprints, verifycertsfile,
- * minimumprotocol), {@code [http_proxy]}(host, no, user, passwd). 서버는 실제 Tomcat(한 건은 Jetty)의 TLS 연결이고 인증서는 시험이 만든다.
+ * How our pull client reads its HTTPS and proxy settings (S08 R-17): {@code web.cacerts}, {@code [hostsecurity]} (fingerprints, verifycertsfile,
+ * minimumprotocol) and {@code [http_proxy]} (host, no, user, passwd). The server is a real Tomcat over TLS (Jetty in one case) and the certificates are created by the test.
  */
 class S08TlsClientTest {
     private static int pull(TlsFx fx, String url, String hgrc) throws Exception {
@@ -112,11 +112,11 @@ class S08TlsClientTest {
         try (TlsFx fx = TlsFx.open(false)) {
             String good = "[hostsecurity]\n127.0.0.1:verifycertsfile = " + fx.caPem + "\n";
             assertThat(pull(fx, fx.tlsUrl(), good)).isEqualTo(5);
-            // web.cacerts 가 맞아도 호스트의 verifycertsfile 이 다른 CA 면 그것만 쓰므로 거절
+            // even if web.cacerts is correct, a host verifycertsfile naming another CA is used alone, so the connection is refused
             assertThatThrownBy(() -> pull(fx, fx.tlsUrl(),
                     "[web]\ncacerts = " + fx.caPem + "\n[hostsecurity]\n127.0.0.1:verifycertsfile = " + fx.otherCaPem + "\n"))
                     .satisfies(t -> assertRefused(t, "not trusted", fx));
-            // 반대로 web.cacerts 가 틀려도 호스트의 verifycertsfile 이 맞으면 성공
+            // conversely, even if web.cacerts is wrong, the connection succeeds when the host verifycertsfile is correct
             assertThat(pull(fx, fx.tlsUrl(), "[web]\ncacerts = " + fx.otherCaPem + "\n" + good)).isEqualTo(5);
         }
     }
@@ -182,7 +182,7 @@ class S08TlsClientTest {
                     .satisfies(t -> assertRefused(t, "TLS version", fx));
             assertThatThrownBy(() -> pull(fx, fx.tlsUrl(), cacerts + fx.caPem + "\n[hostsecurity]\n127.0.0.1:minimumprotocol = tls1.3\n"))
                     .satisfies(t -> assertRefused(t, "TLS version", fx));
-            // 다른 호스트의 요구는 이 호스트에 적용되지 않는다
+            // requirements configured for another host do not apply to this host
             assertThat(pull(fx, fx.tlsUrl(), cacerts + fx.caPem + "\n[hostsecurity]\nexample.org:minimumprotocol = tls1.3\n")).isEqualTo(5);
         }
         try (TlsFx fx = TlsFx.open(false, TlsFx.DEFAULT_SANS, "TLSv1.3", TlsFx.RC_PUSH_SSL, false)) {
@@ -254,10 +254,10 @@ class S08TlsClientTest {
             proxy.aliases.put("hg.invalid:80", new java.net.InetSocketAddress("127.0.0.1", fx.host.plainPort()));
             String rc = "[http_proxy]\nhost = 127.0.0.1:" + proxy.port() + "\nuser = pu\npasswd = ppw\n";
             assertThat(pull(fx, "http://hg.invalid/", rc)).isEqualTo(5);
-            // 첫 요청은 자격 없이 가고 proxy 의 407 에 JDK 인증기가 답한다(proxy 의 407 한 번뿐)
+            // the first request goes out without credentials and the JDK authenticator answers the proxy's 407 (a single 407 from the proxy)
             assertThat(proxy.seen).isNotEmpty().allMatch(s -> s.startsWith("GET http://hg.invalid:80/") || s.equals("407"));
             assertThat(proxy.seen.stream().filter("407"::equals).count()).isEqualTo(1);
-            // 틀린 비밀번호는 거절이고, 오류 글에 비밀번호가 없다
+            // a wrong password is refused, and the error text does not contain the password
             assertThatThrownBy(() -> pull(fx, "http://hg.invalid/", "[http_proxy]\nhost = 127.0.0.1:" + proxy.port()
                     + "\nuser = pu\npasswd = secret-wrong\n")).isInstanceOf(HgTransportException.class)
                     .satisfies(t -> assertThat(t.getMessage()).containsIgnoringCase("proxy").doesNotContain("secret-wrong").doesNotContain("ppw"));
@@ -266,8 +266,8 @@ class S08TlsClientTest {
 
     @Test
     void httpsThroughAnAuthenticatingProxyEitherWorksOrIsRefusedClearlyWithoutLeakingThePassword() throws Exception {
-        // JDK HttpClient 는 기본 설정(jdk.http.auth.tunneling.disabledSchemes=Basic)에서 CONNECT 터널의 Basic 인증을 하지 않는다.
-        // 그 JVM 전역 속성을 라이브러리가 바꾸지 않으므로 보통은 거절되고, 속성이 풀린 JVM 에서는 성공한다.
+        // With its default setting (jdk.http.auth.tunneling.disabledSchemes=Basic), the JDK HttpClient does not perform Basic authentication on a CONNECT tunnel.
+        // The library does not change that JVM-wide property, so the request is normally refused and succeeds only in a JVM where the property has been relaxed.
         assumeThat(TestHg.available()).isTrue();
         try (TlsFx fx = TlsFx.open(false); TlsHost.Proxy proxy = new TlsHost.Proxy("pu:ppw")) {
             String rc = "[web]\ncacerts = " + fx.caPem + "\n[http_proxy]\nhost = 127.0.0.1:" + proxy.port() + "\nuser = pu\npasswd = ppw\n";
@@ -285,10 +285,10 @@ class S08TlsClientTest {
         assumeThat(TestHg.available()).isTrue();
         try (TlsFx fx = TlsFx.open(false); TlsHost.Proxy proxy = new TlsHost.Proxy(null)) {
             proxy.aliases.put("hg.invalid:80", new java.net.InetSocketAddress("127.0.0.1", fx.host.plainPort()));
-            // proxy 없이는 풀 수 없는 이름이라 거절
+            // refused because the name cannot be resolved without a proxy
             assertThatThrownBy(() -> pull(fx, "http://hg.invalid/", "")).isInstanceOf(HgAddressRejectedException.class);
             String rc = "[http_proxy]\nhost = 127.0.0.1:" + proxy.port() + "\n";
-            // 주소 글이 거절 대상(loopback)이면 proxy 가 있어도 거절하고 proxy 에 연결하지 않는다
+            // if the address text is a refused target (loopback), it is refused even with a proxy and the proxy is never contacted
             AddressPolicy none = AddressPolicy.defaults();
             try (Hg c = fx.client(rc, none)) {
                 assertThatThrownBy(() -> c.pull().setSource(fx.plainUrl()).call()).isInstanceOf(HgAddressRejectedException.class);

@@ -26,9 +26,13 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
- * push 받기의 "받지 않은 파일 개정" 확인({@code ReceivedChecks.verifyFileRevisions})은 색인 파일을 직접 연다. 같은 트랜잭션에서
- * 그 filelog 가 inline 에서 분리형으로 전환해도(게시 전까지 원래 색인은 그대로다) 새 manifest 가 가리키는 옛 개정을 찾아야 한다. 옛 개정을
- * 다시 가리키는 입력: 파일을 지웠다가 같은 내용으로 다시 더하면 filelog node 가 처음 것과 같아 push 에 실리지 않는다.
+ * When receiving a push, the check for file revisions that were not part of the push
+ * ({@code ReceivedChecks.verifyFileRevisions}) opens the index file directly. Even if the same transaction converts
+ * that filelog from inline to split storage (the original index stays untouched until the transaction is published),
+ * the check must still find the old revision that the new manifest points at.
+ *
+ * <p>The input that points back at an old revision: deleting a file and adding it again with identical content yields
+ * the same filelog node as the first time, so that revision is not carried in the push.
  */
 class SplitFilelogOldRevisionPushTest {
     private static void ok(ContainerFx fx, Path cwd, String... args) throws Exception {
@@ -69,7 +73,7 @@ class SplitFilelogOldRevisionPushTest {
         }
     }
 
-    // manifest 쪽({@code knownText}): 분리 전환한 뒤의 manifest 가 전환 전부터 저장소에 있던 부모를 읽는다
+    // Manifest side (knownText): after the split conversion, the manifest reads a parent that was already in the repository before the conversion
     @Test
     void aPushThatSplitsTheManifestAndBuildsOnAnOldOneIsAccepted() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

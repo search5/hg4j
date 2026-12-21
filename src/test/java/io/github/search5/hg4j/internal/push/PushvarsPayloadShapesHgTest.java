@@ -40,9 +40,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3-22(S07 3.1 표 pushvars 파트): 키 모양은 {@code TwoChangegroupPartsTest} 가 이미 실제 hg 와 견주었다. 여기서는 남은
- * payload 모양(같은 키 중복, 대소문자만 다른 키, 값의 NUL, 개행, 비 ASCII 글자(한글), 아주 긴 값, 많은 개수)을 실제 hg 7.2 의
- * {@code unbundle} 이 훅에 넘기는 {@code HG_USERVAR_*} 와 push 의 성패에 견준다.
+ * Read-rule candidate R3-22 (S07 3.1 table, pushvars part). Key shapes are already compared against a real hg by
+ * {@code TwoChangegroupPartsTest}; this test covers the remaining payload shapes (duplicate keys, keys differing only in case,
+ * NUL and newline in values, non-ASCII text such as Hangul, very long values, many entries). For each shape it compares the
+ * {@code HG_USERVAR_*} variables handed to hooks and the success or failure of the push against what a real hg 7.2
+ * {@code unbundle} does, and against the Rust hg when one is installed.
  */
 class PushvarsPayloadShapesHgTest {
     private static byte[] changegroupPart(Path bundle) throws Exception {
@@ -134,8 +136,9 @@ class PushvarsPayloadShapesHgTest {
             cases.put("value-empty", List.of(PartParam.advisory("a", "")));
             cases.put("value-nul", List.of(PartParam.advisory("a", "x\0y")));
             cases.put("value-nonascii", List.of(PartParam.advisory("a", "한글")));
-            // UTF-8 로 해석되지 않는 값 바이트(예: x 0xe9 0xff y)는 이 비교에 넣지 않는다. 실제 hg 는 바이트를 그대로 훅 환경에 싣지만
-            // 이 라이브러리는 훅 환경 값을 Java 문자열로 다루므로 해석되지 않는 바이트가 U+FFFD 로 바뀌어 두 결과가 같지 않다(관찰한 차이).
+            // Value bytes that are not valid UTF-8 (for example x 0xe9 0xff y) are left out of this comparison. A real hg passes the
+            // bytes through to the hook environment unchanged, but this library handles hook environment values as Java strings,
+            // so undecodable bytes become U+FFFD and the two results differ (an observed, accepted difference).
             cases.put("value-long", List.of(PartParam.advisory("a", "z".repeat(100_000))));
             cases.put("mandatory-key", List.of(PartParam.mandatory("a", "1")));
             cases.put("many-250", many(250, i -> "v" + i));
@@ -147,7 +150,7 @@ class PushvarsPayloadShapesHgTest {
                 Observed h = hg("/usr/bin/hg", dir, "h-" + e.getKey(), bodyFile);
                 Observed u = ours(dir, "u-" + e.getKey(), body);
                 if (e.getKey().equals("dup-same-key")) {
-                    // 의도한 차이(S04 E-11, D-1 확정: 같은 파트 안의 같은 키는 깨끗한 거절). 실제 hg 는 받아들여 나중 값을 쓴다.
+                    // Intentional difference (S04 E-11, settled in D-1): a repeated key within one part is cleanly rejected. A real hg accepts it and keeps the later value.
                     assertThat(h.ok()).isTrue();
                     assertThat(h.env()).containsExactly("HG_USERVAR_A=2");
                     assertThat(u.ok()).isFalse();

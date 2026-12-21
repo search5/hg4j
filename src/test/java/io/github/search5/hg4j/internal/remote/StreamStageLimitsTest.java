@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S04 E-85: stream 설치(StreamStage)의 길이 한도 셋(항목 이름 64 KiB, 한 줄 64 KiB, phaseroots 전체 64 MiB)의 경계. 넘으면 형식 거절이고
- * 풀어 둔 폴더가 남지 않는다(저장소는 비어 있는 그대로).
+ * S04 E-85: the boundaries of the three length limits of stream installation (StreamStage): an entry name of 64 KiB, a line of 64 KiB, and all of
+ * phaseroots at 64 MiB. Exceeding a limit is a format rejection and leaves no unpacked directory (the repository stays empty).
  */
 class StreamStageLimitsTest {
     private Path work;
@@ -80,7 +80,7 @@ class StreamStageLimitsTest {
                     assertThat(e.getMessage()).contains("too long");
                 });
         assertThat(dir).doesNotExist();
-        // 정확히 64 KiB 는 길이 한도에 걸리지 않는다(이름 바이트가 모자라 다른 이유로 끝난다)
+        // exactly 64 KiB does not hit the length limit (it ends for another reason, since the name bytes run short)
         assertThatThrownBy(() -> StreamStage.receiveV2(dir, "1".getBytes(), "1".getBytes(), "revlogv1".getBytes(), v2Header(max), wd))
                 .isInstanceOfSatisfying(RemoteException.class, e -> assertThat(e.getMessage()).doesNotContain("too long"));
         assertThat(dir).doesNotExist();
@@ -98,7 +98,7 @@ class StreamStageLimitsTest {
                     assertThat(e.kind()).isEqualTo(HgErrorKind.PROTOCOL);
                     assertThat(e.getMessage()).contains("too long");
                 });
-        // 정확히 64 KiB 인 줄은 길이로는 받는다(머리 모양이 틀려 다른 이유로 거절)
+        // a line of exactly 64 KiB is accepted by length (it is rejected for another reason, a malformed header)
         assertThatThrownBy(() -> StreamStage.receiveV1(dir, v1Lines("0", "1".repeat(max)), Set.of("revlogv1"), wd))
                 .isInstanceOfSatisfying(RemoteException.class, e -> assertThat(e.getMessage()).doesNotContain("too long"));
     }
@@ -166,7 +166,7 @@ class StreamStageLimitsTest {
         }
         try (StreamStage st = StreamStage.receiveV2(dir, Long.toString(bytes).getBytes(), Integer.toString(count).getBytes(), "revlogv1".getBytes(),
                 new ByteArrayInputStream(o.toByteArray()), wd)) {
-            // nodemap 파일은 받아들이되 풀어 두지 않는다(받는 쪽이 다시 만든다)
+            // the nodemap file is accepted but not unpacked (the receiving side rebuilds it)
             assertThat(st.files()).extracting(StreamStage.Entry::logical).containsExactly("00manifest.i", "00manifest.d", "data/a.i");
         }
     }
@@ -196,7 +196,7 @@ class StreamStageLimitsTest {
         byte[] two = v2Entries(new String[][] {{"data/a.i", "AA"}, {"data/b.i", "BB"}});
         refusedV2("4", "2", v2Entries(new String[][] {{"data/a.i", "AA"}, {"data/a.i", "ZZ"}}));
         refusedV2("4", "1", two);
-        // ("2", "1") 은 한 항목 뒤에 남는 바이트이며 hg 처럼 받는다(S04 E-61b, 286회차)
+        // ("2", "1") is bytes left over after one entry and is accepted like hg (S04 E-61b)
         refusedV2("4", "3", two);
         refusedV2("3", "2", two);
         refusedV2("5", "2", two);

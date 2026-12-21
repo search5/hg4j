@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 M-8 / T17-5(many-files): manifest 가 큰(파일 10만) 저장소의 병합은 파일마다 객체를 만들지 않고 {@code -Xmx256m} 에서 끝난다.
- * S13 M-7 / T17-8(many-conflicts): 충돌 파일이 2만 개여도 글을 모두 보관하지 않고 충돌 목록 전부를 낸다(O-7). heavy 태그(힙 256 MiB).
+ * S13 M-8 / T17-5 (many-files): merging a repository whose manifest is large (100,000 files) finishes under {@code -Xmx256m} without creating an object per file.
+ * S13 M-7 / T17-8 (many-conflicts): even with 20,000 conflicting files the merge does not keep all contents and still reports the complete conflict list (O-7). Tagged heavy (256 MiB heap).
  */
 class MergeManyFilesHeavyTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -59,7 +59,7 @@ class MergeManyFilesHeavyTest {
         int files = 100_000;
         Path w = SafeFiles.newTempDir("many-files");
         try (Hg hg = Hg.init().setDirectory(w.resolve("r")).setOptions(options()).call()) {
-            // 바탕은 만 개씩 열 번의 커밋으로 쌓는다(이 시험의 관심은 병합의 manifest 비교; 10만 개 한 커밋은 CommitManyFilesHeavyTest)
+            // the base is built from ten commits of 10,000 files each (the test targets the manifest comparison of a merge; a single 100,000-file commit is covered by CommitManyFilesHeavyTest)
             int batch = 10_000;
             NodeId b = null;
             for (int from = 0; from < files; from += batch) {
@@ -78,10 +78,10 @@ class MergeManyFilesHeavyTest {
             assertThat(t.additions()).hasSize(1);
             MergeOutcome m = hg.merge().setP1(p1).setP2(p2).setUser(USER).setMessage("m").setDate(WHEN).call();
             assertThat(m).isInstanceOf(MergeOutcome.Created.class);
-            // 같은 저장소의 graft 도 같은 힙에서 끝난다
+            // a graft in the same repository also finishes within the same heap
             assertThat(hg.graft().setDestination(p1).setSources(java.util.List.of(p2)).setUser(USER).setDate(WHEN).call())
                     .isInstanceOf(io.github.search5.hg4j.model.GraftOutcome.Applied.class);
-            // 같은 저장소의 squash 도 같은 힙에서 끝난다(574: S13 M-8 의 확인을 병합, graft, squash 모두로)
+            // a squash in the same repository also finishes within the same heap (M-8 is thereby confirmed for merge, graft and squash alike)
             assertThat(hg.squash().setP1(p1).setP2(p2).setUser(USER).setMessage("sq").setDate(WHEN).call())
                     .isInstanceOf(MergeOutcome.Created.class);
         } finally {

@@ -41,14 +41,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
-/** 정답 저장소(S01 repos2)의 여러 배치 위에서 커밋 하나를 더하고 실제 hg verify 로 확인한다(layout-append). */
+/** Adds one commit on top of several layouts of the recorded repositories (S01 repos2) and confirms with real hg verify (layout-append). */
 class LayoutAppendTest {
-    /** 정답 저장소의 tip 위에 새 파일 하나를 더하는 커밋(새 filelog, 새 manifest 개정, 새 changeset). */
+    /** A commit that adds one new file on top of the recorded repository's tip (new filelog, new manifest revision, new changeset). */
     static int appendCommit(RepoLayout layout, String file, String content) throws Exception {
         return appendCommit(layout, file, content, 0);
     }
 
-    /** 잠금을 얻은 뒤에 저장소 상태(tip, manifest)를 읽는다(A-19). */
+    /** Reads the repository state (tip, manifest) after acquiring the lock (A-19). */
     static int appendCommit(RepoLayout layout, String file, String content, long waitMillis) throws Exception {
         Path store = layout.storeDir();
         try (Transaction tx = Transaction.open(layout, "commit", List.of(), waitMillis)) {

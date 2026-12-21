@@ -44,9 +44,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 A-16a, S03 H-26c: 로컬 {@code phase} 명령은 hg 처럼 저장소 잠금만 얻고 {@code prelock} 훅만 부른다. 실제 hg 7.2 관찰:
- * {@code hg phase -p} 는 {@code prelock}, {@code pretxnopen}, {@code pretxnclose-phase}, {@code pretxnclose},
- * {@code txnclose-phase}, {@code txnclose} 순이고 {@code prewlock} 은 돌지 않는다. 저장소 잠금은 그대로 필요하다.
+ * S02 A-16a, S03 H-26c: like hg, the local {@code phase} command takes only the repository lock and calls only the {@code prelock} hook. Observed with real hg 7.2:
+ * {@code hg phase -p} runs {@code prelock}, {@code pretxnopen}, {@code pretxnclose-phase}, {@code pretxnclose},
+ * {@code txnclose-phase} and {@code txnclose} in that order, and {@code prewlock} does not run. The repository lock is still required.
  */
 class PhaseCommandLocksTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -88,7 +88,7 @@ class PhaseCommandLocksTest {
         withRepo((hg, repo, draft) -> {
             assertThat(hg.phase().setRevisions(List.of(draft)).setPhase(Phase.PUBLIC).call().changed()).isEqualTo(2);
             assertThat(Files.readAllLines(repo.resolve(".hg/hooklog"))).containsExactly("prelock", "pretxnopen",
-                    "pretxnclose-phase", "pretxnclose-phase", "pretxnclose", "txnclose-phase", "txnclose-phase", "txnclose"); // 바꾼 changeset 둘
+                    "pretxnclose-phase", "pretxnclose-phase", "pretxnclose", "txnclose-phase", "txnclose-phase", "txnclose"); // two changesets changed
         });
     }
 
@@ -159,7 +159,7 @@ class PhaseCommandLocksTest {
                     commitDone.get();
                 }
                 assertThat(repo.resolve(".hg/started")).exists();
-                // 커밋이 저장소 잠금을 쥔 채 멈춘 사이에 작업 폴더 상태 파일을 심고 phase 가 건드리지 않는지 본다
+                // while a commit stalls holding the repository lock, plant working-directory state files and check that phase does not touch them
                 Files.createDirectories(repo.resolve(".hg/merge"));
                 byte[] parents = new byte[40];
                 System.arraycopy(draft.toBytes(), 0, parents, 0, 20);

@@ -29,7 +29,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
-/** S10 B-67 정답의 장면 저장소: rev 0 위의 형제 개정에 obsstore(판 1)와 phaseroots 를 직접 적는다. */
+/** Scene repository for the S10 B-67 vectors: sibling revisions on top of rev 0, with the obsstore (version 1) and phaseroots written directly. */
 final class HiddenReplacementFixture {
     static final HexFormat HEX = HexFormat.of();
     final Path repo;
@@ -62,7 +62,7 @@ final class HiddenReplacementFixture {
         out.writeShort(0);
         out.writeShort(0);
         out.writeByte(successors.size());
-        out.writeByte(3); // 부모를 적지 않음
+        out.writeByte(3); // flags 3: no parents recorded
         out.writeByte(0);
         out.write(HEX.parseHex(precursor));
         for (String s : successors) {
@@ -72,7 +72,7 @@ final class HiddenReplacementFixture {
         body.writeTo(markers);
     }
 
-    /** 장면을 파일로 적고 새로 읽는다. 형제는 {@code publicRevs} 밖이면 draft, {@code phaseOf} 가 정한 번호가 있으면 그 번호다. */
+    /** Writes the scene to disk and reads it back. A sibling revision is draft unless it is in {@code publicRevs}, or has the phase number given by {@code phaseOf}. */
     RepoState state(Set<Integer> publicRevs, java.util.Map<Integer, Integer> phaseOf) throws IOException {
         StringBuilder roots = new StringBuilder();
         for (int r = 1; r < nodes.length; r++) {

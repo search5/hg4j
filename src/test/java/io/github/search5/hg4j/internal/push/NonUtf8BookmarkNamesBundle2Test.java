@@ -34,9 +34,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S16 E-6 의 bundle2 길: {@code pushkey} 파트의 key 는 E-5 로 풀어 UTF-8 로 저장하고 훅에도 푼 이름을 준다. {@code bookmarks} 파트의 UTF-8 아닌
- * 이름은 실제 hg 7.2 와 Rust 7.2.4 가 모두 중단한다(관찰 2026-12-04, {@code hg serve --stdio} 의 unbundle: 모든 항목의 prepushkey 가 돈 뒤
- * {@code error:abort decoding near '...'}, 저장소는 그대로). {@code check:bookmarks} 의 UTF-8 아닌 이름은 저장된 이름을 가리키는 확인에서는 항상 어긋나고, 없어야 한다는 확인은 통과한다.
+ * S16 E-6 on the bundle2 path: the key of a {@code pushkey} part is decoded by E-5, stored as UTF-8, and the decoded name is also passed to hooks. A non-UTF-8
+ * name in a {@code bookmarks} part makes both real hg 7.2 and Rust 7.2.4 abort (as seen with the unbundle of {@code hg serve --stdio}: after the prepushkey of every entry runs,
+ * {@code error:abort decoding near '...'} and the repository stays unchanged). A non-UTF-8 name in {@code check:bookmarks} always mismatches in a check that points to a stored name, while a check that the name must be absent passes.
  */
 class NonUtf8BookmarkNamesBundle2Test {
     private static final HexFormat HEX = HexFormat.of();
@@ -99,7 +99,7 @@ class NonUtf8BookmarkNamesBundle2Test {
     }
 
     private static List<PartParam> pushkey(byte[] key, String old, String neu) {
-        // 바이트 값은 ISO-8859-1 글자 하나가 한 바이트가 되도록 준다
+        // the bytes are given so that each ISO-8859-1 character becomes one byte
         return List.of(PartParam.mandatory("namespace", "bookmarks"), new PartParam(true, "key".getBytes(StandardCharsets.US_ASCII), key),
                 PartParam.mandatory("old", old), PartParam.mandatory("new", neu));
     }
@@ -187,10 +187,10 @@ class NonUtf8BookmarkNamesBundle2Test {
             PushResponse r = push(f, body(w -> part(w, "BOOKMARKS", List.of(), payload.toByteArray())));
             assertThat(r.rejected()).isTrue();
             assertThat(text(r)).contains("ERROR:ABORT").contains("decoding near '").doesNotContain("\u00ef\u00bf\u00bd");
-            assertThat(file(f)).isNull(); // 아무것도 쓰지 않는다(ok 도)
-            // 모든 항목의 prepushkey 가 돈 뒤에 중단한다(hg 는 UTF-8 아닌 이름을 훅에 바이트로 주지만 환경 변수에 담을 수 없어 풀어 준다)
+            assertThat(file(f)).isNull(); // nothing is written (not even ok)
+            // aborts after the prepushkey of every entry has run (hg passes a non-UTF-8 name to hooks as bytes, which cannot go into an environment variable, so it is decoded first)
             assertThat(Files.readAllLines(f.repo().resolve("hook.log"))).contains("prepushkey bookmarks 6ec3a977", "prepushkey bookmarks 6f6b");
-            // hg 는 중단된 요청 뒤에도 항목마다 pushkey 사후 훅을 부르고, 이 라이브러리도 같다(S07 R-29b)
+            // hg also calls the post-pushkey hook per entry after an aborted request, and so does this library (S07 R-29b)
             assertThat(Files.readAllLines(f.repo().resolve("hook.log"))).contains("pushkey 6ec3a977", "pushkey 6f6b");
         } finally {
             SafeFiles.deleteTree(f.dir());
@@ -200,7 +200,7 @@ class NonUtf8BookmarkNamesBundle2Test {
     @Test
     void bookmarksPartThatDeletesARawNameSucceedsAndTouchesNoStoredName() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
-        // 실제 hg: 지움 표시(ff x 20)의 UTF-8 아닌 이름은 어느 저장된 이름과도 맞지 않는다(풀어서 찾지 않음). 풀면 같은 néw 를 지우게 된다
+        // real hg: a non-UTF-8 name with a deletion marker (ff x 20) matches no stored name (it is not decoded for lookup); decoding would delete the same néw
         Fx f = fx(UTF8);
         try {
             PushResponse r = push(f, body(w -> part(w, "BOOKMARKS", List.of(), entry(RAW, ABSENT))));
@@ -221,7 +221,7 @@ class NonUtf8BookmarkNamesBundle2Test {
                 assertThat(r.rejected()).isTrue();
                 assertThat(text(r)).contains("ERROR:PUSHRACED").contains("is missing, expected " + HEX.formatHex(f.n1()).substring(0, 12))
                         .doesNotContain("\u00ef\u00bf\u00bd");
-                // 없어야 한다는 확인은 통과한다(어느 이름과도 맞지 않으므로)
+                // a check that the name must be absent passes (it matches no name)
                 assertThat(push(f, body(w -> part(w, "CHECK:BOOKMARKS", List.of(), entry(RAW, ABSENT)))).rejected()).isFalse();
             } finally {
                 SafeFiles.deleteTree(f.dir());
@@ -254,7 +254,7 @@ class NonUtf8BookmarkNamesBundle2Test {
             SafeFiles.deleteTree(f.dir());
         }
     }
-    /** V09 가 wire pushkey 명령에 더한 탭 이름 거절(listkeys 줄의 구분자)을 bundle2 의 두 길도 따른다(실제 hg 는 탭 이름을 저장한다: 의도한 엄격함). */
+    /** The two bundle2 paths also follow the tab-name rejection that V09 added to the wire pushkey command (a tab delimits listkeys lines; real hg stores tab names: intended strictness). */
     @Test
     void aTabInsideABookmarkNameIsRefusedOnBothBundle2Paths() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -270,7 +270,7 @@ class NonUtf8BookmarkNamesBundle2Test {
         Fx g = fx(null);
         try {
             PushResponse r = push(g, body(w -> part(w, "PUSHKEY", pushkey(tabbed, "", HEX.formatHex(g.n1())), new byte[0])));
-            assertThat(r.rejected()).isTrue(); // 필수 파트의 실패
+            assertThat(r.rejected()).isTrue(); // failure of a mandatory part
             assertThat(file(g)).isNull();
         } finally {
             SafeFiles.deleteTree(g.dir());

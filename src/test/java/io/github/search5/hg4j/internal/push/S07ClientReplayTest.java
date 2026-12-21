@@ -45,9 +45,12 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S07 정답의 {@code client} 항목 46장면: 실제 hg 클라이언트가 우리 {@code HgHttpServer} 에 {@code push} 한 출력과 종료 코드, 서버의
- * 끝 상태를 견준다. 정답에는 클라이언트 저장소를 만드는 법이 없으므로 녹화된 요청 몸통에서 되짚는다: 서버 저장소의 복사본에 몸통의 changegroup
- * (과 obsmarkers)을 적용하고, 몸통의 bookmark 이동, phase 공개(비게시 서버), largefile 과 LFS 객체를 되살린다. 한 장면만: {@code S07_ONLY}.
+ * The 46 scenes of the S07 reference vectors that carry a {@code client} entry: a real hg client pushes to our
+ * {@code HgHttpServer}, and its output, exit code and the final server state are compared with the recording. The vectors
+ * contain no recipe for building the client repository, so it is reconstructed from the recorded request body: the body's
+ * changegroup (and obsmarkers) is applied to a copy of the server repository, and the body's bookmark moves, phase
+ * publication (for a non-publishing server), largefiles and LFS objects are restored. Requires a real hg executable
+ * ({@code S07Replay.HG}); the test is skipped without it. Set {@code S07_ONLY} to run a single scene.
  */
 @Order(3)
 @Tag("slow")
@@ -88,7 +91,7 @@ class S07ClientReplayTest {
         Map<String, Object> client = Json.map(sc.get("client"));
         Path serverDir = Files.createDirectories(work.resolve("s"));
         Path home = Files.createDirectories(work.resolve("home"));
-        // LFS 장면의 files 는 요청 재생용 서버 객체다. 실제 클라이언트 흐름에서는 클라이언트가 가지고 있다가 올린다
+        // For LFS scenes, files holds server-side objects used for request replay; in a real client flow the client owns them and uploads them
         Map<String, Object> serverScene = new LinkedHashMap<>(sc);
         boolean lfs = client.get("lfs") != null;
         if (lfs) {
@@ -129,10 +132,10 @@ class S07ClientReplayTest {
             }
         }
         List<String> want = Json.list(client.get("out")).stream().map(x -> Json.str(x).stripTrailing()).toList();
-        // 단계의 기대가 reject 인 장면(rc-obs-markers-only, S07 R-50, R-52): 이 서버는 obsmarkers 를 광고하지 않아 클라이언트가 marker 를
-        // 보내지 않는다. hg 서버가 낸 marker 안내 줄은 없고 서버 저장소는 그대로다
+        // Scene whose step expects a rejection (rc-obs-markers-only, S07 R-50, R-52): this server does not advertise obsmarkers, so
+        // the client sends no markers. The marker notice lines an hg server would print are absent, and the server repository is untouched.
         long wantRc = Json.num(client.get("rc"));
-        // S07 R-17: single-head-per-branch 장면의 정답 상태와 서버 답은 그 설정 줄을 뺀 hg 의 것이다. 클라이언트 줄도 정답 단계의 서버 출력으로 만든다
+        // S07 R-17: for single-head-per-branch scenes the reference state and server reply are those of an hg without that config line, so the expected client lines are rebuilt from the server output of the reference step
         if (name.startsWith("rc-single-head")) {
             List<String> lines = new ArrayList<>(want.subList(0, 2));
             Json.str(Json.map(Json.map(steps.get(0)).get("reply")).get("output")).lines().forEach(l -> lines.add("remote: " + l));
@@ -250,13 +253,13 @@ class S07ClientReplayTest {
         for (String node : publics) {
             run(home, base, "phase", "-p", "-r", node);
         }
-        // amend 한 클라이언트의 장면: 서버 bookmark 의 옛 개정을 새 개정이 대체한다는 marker 가 있어야 클라이언트가 bookmark 를 옮긴다
+        // Scenes with an amending client: a marker saying the new revision replaces the old revision of the server bookmark must exist, or the client will not move the bookmark
         boolean evolution = Json.list(client.get("cfg")).contains("experimental.evolution=true");
         for (Map.Entry<String, String> m : marks.entrySet()) {
             if (evolution && !m.getValue().isEmpty()) {
                 String old = run(home, base, "log", "-r", m.getKey(), "-T", "{node}").out().strip();
                 run(home, base, "debugobsolete", old, m.getValue());
-                run(home, base, "update", "-C", "-r", m.getValue()); // amend 한 클라이언트의 작업 사본 부모는 새 개정이다
+                run(home, base, "update", "-C", "-r", m.getValue()); // the working copy parent of an amending client is the new revision
             }
             if (m.getValue().isEmpty() || m.getValue().equals("f".repeat(40))) {
                 run(home, base, "bookmark", "-d", m.getKey());
@@ -286,7 +289,7 @@ class S07ClientReplayTest {
         }
     }
 
-    /** 정답 단계의 인자 값(16진 인코딩)을 푼다. */
+    /** Decodes the hex-encoded value of the named argument of a reference step, as UTF-8. */
     private static String arg(Map<String, Object> step, String key) {
         for (Object o : Json.list(step.get("args"))) {
             List<Object> kv = Json.list(o);
@@ -297,7 +300,7 @@ class S07ClientReplayTest {
         throw new IllegalArgumentException(key);
     }
 
-    /** 남길 파트만 담은 압축 없는 HG20 묶음. */
+    /** Encodes the given parts as an uncompressed HG20 bundle that contains only those parts. */
     private static byte[] encode(List<S07Replay.Part> parts) throws IOException {
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(all);
@@ -311,7 +314,7 @@ class S07ClientReplayTest {
             h.writeByte(type.length());
             h.writeBytes(type);
             h.writeInt(id++);
-            // 재료가 되는 두 파트의 파라미터는 hg 가 모두 아는 것이라 전부 필수 칸에 적는다
+            // The parameters of the two source parts are all known to hg, so every one is written in the mandatory column
             h.writeByte(p.params().size());
             h.writeByte(0);
             for (Map.Entry<String, String> kv : p.params().entrySet()) {
@@ -343,7 +346,7 @@ class S07ClientReplayTest {
         args.add("--hidden");
         args.addAll(List.of(more));
         Done d = hg(home, args);
-        // 대상이 없는 phase, 바뀐 것 없는 unbundle 은 1
+        // A phase command with nothing to change and an unbundle that adds nothing both exit with 1
         if (d.rc() != 0 && d.rc() != 1) {
             throw new IllegalStateException(args + " -> " + d.rc() + " " + d.out());
         }

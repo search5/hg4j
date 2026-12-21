@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S03, S06 명세 대조 감사(AUD-B1b)에서 찾은 어긋남(HTTP 전송). */
+/** Regression checks for HTTP transport deviations from S03 and S06 found when auditing against the spec: an unreadable {@code lfs.serve} value fails the LFS request, and query arguments count against the argument limit. */
 class AudB1bHttpTest {
     private static Fakes.Res serve(Fakes.Req req, HgLimits limits, String hgrc) throws Exception {
         Path work = SafeFiles.newTempDir("audb1b-");

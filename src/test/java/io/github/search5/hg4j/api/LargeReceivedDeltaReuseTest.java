@@ -27,11 +27,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * 큰 파일(흘려 적용하는 길)의 unbundle 도 받은 delta 를 다시 계산하지 않고 쓴다(다시 계산하면 개정마다 파일 전체를 토막 내어
- * hg 의 수십 배 시간이 든다). 보낸 hg 의 delta 는 바뀐 줄 전체이고 이 라이브러리가 계산하면 바뀐 몇 바이트라 저장 크기로 구분한다.
+ * Unbundle of a large file (the streaming path) also reuses the received delta instead of recomputing it (recomputing would cut the whole file into pieces for every revision,
+ * taking tens of times as long as hg). The delta from hg covers the whole changed line, while one computed by this library covers only the few changed bytes, so the stored size tells them apart.
  */
 class LargeReceivedDeltaReuseTest {
-    /** 9 MiB: 힙에 올려 저장 방식을 고르는 길. 33 MiB: 글을 끝까지 흘리는 길. */
+    /** 9 MiB: the path that loads data into the heap to choose the storage form. 33 MiB: the path that streams the text through to the end. */
     @ParameterizedTest
     @ValueSource(ints = {9, 33})
     void theReceivedDeltaIsStored(int mib) throws Exception {
@@ -57,7 +57,7 @@ class LargeReceivedDeltaReuseTest {
             try (Hg hg = Hg.init().setDirectory(dst).call()) {
                 hg.unbundle().setSource(bundle).call();
             }
-            // 분리형 색인(.i): 항목 64바이트, 그 8바이트 자리의 4바이트가 저장 조각 길이
+            // split index (.i): 64 bytes per entry, and 4 bytes in its 8-byte slot hold the length of the stored chunk
             byte[] index = Files.readAllBytes(dst.resolve(".hg/store/data/f.i"));
             assertThat(index).hasSize(128);
             long stored = java.nio.ByteBuffer.wrap(index, 64 + 8, 4).getInt();
@@ -70,8 +70,8 @@ class LargeReceivedDeltaReuseTest {
     }
 
     /**
-     * 큰 파일(흘려 적용하는 길)에서 {@code setVerifyReceived(false)}(S08 R-51b): 델타가 만든 글이 node 와 달라도 그대로 저장하고(실제 hg 와 같다)
-     * 켠 기본값은 거절한다. 구조 검사는 끈 상태에서도 그대로다.
+     * For a large file (the streaming path), {@code setVerifyReceived(false)} (S08 R-51b): text produced by a delta is stored as is even if it does not match the node (as in real hg),
+     * while the default (on) rejects it. Structural checks still apply with verification off.
      */
     @ParameterizedTest
     @ValueSource(ints = {9, 33})
@@ -99,7 +99,7 @@ class LargeReceivedDeltaReuseTest {
             byte[] raw = Files.readAllBytes(bundle);
             int pos = indexOf(raw, changed);
             assertThat(pos).as("받은 글 안의 바뀐 줄").isGreaterThanOrEqualTo(0);
-            raw[pos + 40] = (byte) (raw[pos + 40] == 'Z' ? 'Y' : 'Z'); // node 와 맞지 않게 한 글자를 바꾼다
+            raw[pos + 40] = (byte) (raw[pos + 40] == 'Z' ? 'Y' : 'Z'); // change one character so the text no longer matches the node
             Path bad = work.resolve("bad.hg");
             Files.write(bad, raw);
             assertThat(marker).hasSize(80);
@@ -116,7 +116,7 @@ class LargeReceivedDeltaReuseTest {
             var verify = TestHg.run(off, "verify", "-q");
             assertThat(verify.rc()).as("끈 채 받은 글은 verify 가 알린다: " + verify.out()).isNotZero();
             assertThat(verify.out()).contains("integrity check failed");
-            // 끈 상태에서도 구조 검사: 잘린 bundle 은 거절
+            // structural checks apply even with verification off: a truncated bundle is rejected
             Path cut = work.resolve("cut.hg");
             Files.write(cut, java.util.Arrays.copyOf(raw, raw.length - 200));
             Path off2 = work.resolve("off2");

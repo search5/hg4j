@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.Deflater;
 
-/** 시험용 revlog 판 1 쓰기 도구: 읽기 규칙을 손으로 만든 입력으로 확인한다(구현의 쓰기가 아니다). */
+/** A revlog version 1 writer for tests: it checks the read rules against hand-built input (it is not the implementation's writer). */
 final class TestRevlogWriter {
     enum Chunk { ZLIB, ZSTD, UNCOMPRESSED_U, RAW_ZERO, EMPTY }
 
@@ -79,7 +79,7 @@ final class TestRevlogWriter {
         }
     }
 
-    /** 조각 하나로 된 delta(바탕의 [start,end) 를 data 로 바꿈) 바이트. */
+    /** Bytes of a delta with a single fragment (replaces {@code [start,end)} of the base with {@code data}). */
     static byte[] delta(int start, int end, byte[] data) {
         ByteBuffer b = ByteBuffer.allocate(12 + data.length);
         b.putInt(start).putInt(end).putInt(data.length).put(data);
@@ -98,12 +98,12 @@ final class TestRevlogWriter {
         return revs.get(rev).node;
     }
 
-    /** 전체 글로 더한다. */
+    /** Adds a revision as a full text. */
     int addFull(byte[] text, int p1, int p2, int flags, Chunk kind) {
         return add(text, p1, p2, flags, revs.size(), chunk(text, kind));
     }
 
-    /** delta 로 더한다: {@code stored} 는 delta 바이트를 이미 조각으로 만든 것, {@code base} 는 색인 칸에 쓸 값. */
+    /** Adds a revision as a delta: {@code stored} is the delta bytes already made into a chunk, and {@code base} is the value written to the index field. */
     int addDelta(byte[] fullText, int p1, int p2, int base, byte[] stored) {
         return add(fullText, p1, p2, 0, base, stored);
     }
@@ -116,7 +116,7 @@ final class TestRevlogWriter {
         return revs.size() - 1;
     }
 
-    /** 노드를 일부러 틀리게 바꾼다(검증 시험용). */
+    /** Deliberately corrupts the node (for verification tests). */
     void corruptNode(int rev) {
         Rev r = revs.get(rev);
         byte[] n = r.node.clone();

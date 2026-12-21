@@ -1,4 +1,4 @@
-# hg-evolve 12.0.0 확장으로만 되는 조회(predecessors 등). 소스는 열지 않고 명령 출력만 관찰.
+# Queries that work only with the hg-evolve 12.0.0 extension (predecessors and so on). Its source is not opened; only command output is observed.
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; fresh
 export HGRCPATH=$D/hgrc.evo
 echo "# predecessors 와 obslog (hg-evolve 12.0.0 확장 필요; 코어 hg 7.2 에는 predecessors, precursors 가 없음: V-rs predecessors(3) 는 'unknown identifier')" >> $OUT

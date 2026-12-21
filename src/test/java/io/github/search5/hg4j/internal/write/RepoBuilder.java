@@ -35,12 +35,12 @@ import java.util.Map;
 import java.util.TreeMap;
 import vectors.SafeFiles;
 
-/** 시험용(경로 키는 바이트 열을 글자 하나가 바이트 하나인 ISO-8859-1 글로 쓴 것이다):  실제 hg 로 만든 빈 저장소에 StoreWriter 로 커밋(파일 개정, manifest, changeset)을 더한다. */
+/** Test helper: creates an empty repository with a real {@code hg init}, then adds commits (file revisions, manifest, changeset) to it through {@link StoreWriter}. Path keys are byte strings written as ISO-8859-1 text, one character per byte. */
 final class RepoBuilder {
     final Path root;
-    /** 시험용: 만든 changeset 글을 저장하기 전에 바꾼다(쓰기 부호화로는 만들 수 없는 읽기 입력용). null 이면 그대로. */
+    /** Rewrites each serialized changeset text before it is stored, to produce read inputs the write encoder cannot; null leaves the text unchanged. */
     java.util.function.UnaryOperator<byte[]> changesetPatch;
-    /** 시험용: 경로별 파일 개정 표시(0 이 아니면 저장 글을 그대로 두고 표시를 켜서 쓴다; LFS 포인터 개정 등). 기본은 모두 0. */
+    /** Per-path revision flags; a non-zero value stores the text as given and sets the flags on the revision (for example LFS pointer revisions). Defaults to 0 for every path. */
     java.util.function.ToIntFunction<String> fileFlags = p -> 0;
     private final TreeMap<String, String> manifestNodes = new TreeMap<>();
     private final TreeMap<String, Integer> fileRevs = new TreeMap<>();
@@ -78,7 +78,7 @@ final class RepoBuilder {
         return RepoLayout.open(root);
     }
 
-    /** 트랜잭션 하나로 커밋 하나를 쓴다(linkrev = 현재 changelog 개정 수). 새 changeset 의 개정 번호. */
+    /** Writes one commit in a single transaction (linkrev is the current changelog revision count) and returns the revision number of the new changeset. */
     int commit(Map<String, byte[]> changed, int p1, int p2, long time) throws Exception {
         try (Transaction tx = Transaction.open(layout(), "commit", List.of(), 0)) {
             StoreWriter sw = new StoreWriter(tx);
@@ -92,7 +92,7 @@ final class RepoBuilder {
         return commitIn(sw, changed, p1, p2, time, "tester <t@example.org>".getBytes(StandardCharsets.UTF_8), null, List.of());
     }
 
-    /** 사용자, 설명, extra 를 바이트 그대로 주는 커밋(설명이 null 이면 {@code "commit N"}). */
+    /** Writes a commit whose user, description and extras are given as raw bytes; a null description becomes {@code "commit N"}. */
     int commitRaw(Map<String, byte[]> changed, int p1, int p2, long time, byte[] user, byte[] description, List<ExtraEntry> extras) throws Exception {
         try (Transaction tx = Transaction.open(layout(), "commit", List.of(), 0)) {
             StoreWriter sw = new StoreWriter(tx);
@@ -140,7 +140,7 @@ final class RepoBuilder {
         return link;
     }
 
-    /** 큰 파일 하나를 흘려 더하는 커밋(파일 내용이 곧 저장 글). */
+    /** Writes a commit that streams one large file from {@code content}; the file content is also the stored text. */
     int commitBigFile(String path, Path content, long length, int p1, long time) throws Exception {
         try (Transaction tx = Transaction.open(layout(), "commit", List.of(), 0)) {
             StoreWriter sw = new StoreWriter(tx);

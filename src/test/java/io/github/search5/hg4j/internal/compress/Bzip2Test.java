@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** 직접 구현한 bzip2 해제기와 압축기(S16 Z-4, Z-7; S04 E-7, E-78). 독립 검증에 시스템의 bzip2 프로그램을 쓴다. */
+/** The self-implemented bzip2 decompressor and compressor (S16 Z-4, Z-7; S04 E-7, E-78); the system bzip2 program is used for independent verification. */
 class Bzip2Test {
     private static byte[] compress(byte[] data, int level) throws IOException {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
@@ -85,7 +85,7 @@ class Bzip2Test {
             try (var o = p.getOutputStream()) {
                 o.write(in);
             } catch (IOException ignored) {
-                // 상대가 먼저 끝남
+                // the external process ended first and stopped reading
             }
         });
         t.start();
@@ -118,7 +118,7 @@ class Bzip2Test {
     @Test
     void multipleBlocksRoundTrip() throws Exception {
         byte[] d = sample("text", 450_000, 7);
-        byte[] c = compress(d, 1); // 100k 블록 여러 개
+        byte[] c = compress(d, 1); // several 100k blocks
         assertThat(decompress(c)).isEqualTo(d);
         assertThat(c.length).isLessThan(d.length / 4);
     }
@@ -151,7 +151,7 @@ class Bzip2Test {
         byte[] bz = Files.readAllBytes(dir.resolve("f/main-bz-v1.hg"));
         byte[] un = Files.readAllBytes(dir.resolve("f/main-un-v1.hg"));
         assertThat(Arrays.copyOf(bz, 6)).isEqualTo("HG10BZ".getBytes());
-        // 머리의 BZ 두 글자가 bzip2 흐름의 첫 두 글자다
+        // the BZ after the HG10 header are the first two bytes of the bzip2 stream
         byte[] body = Arrays.copyOfRange(bz, 4, bz.length);
         assertThat(decompress(body)).isEqualTo(Arrays.copyOfRange(un, 6, un.length));
     }
@@ -188,11 +188,11 @@ class Bzip2Test {
         byte[] two = new byte[one.length * 2];
         System.arraycopy(one, 0, two, 0, one.length);
         System.arraycopy(one, 0, two, one.length, one.length);
-        // 첫 흐름이 끝나면 더 풀지 않는다(S04 E-78)
+        // once the first stream ends, nothing more is decoded (S04 E-78)
         assertThat(decompress(two)).hasSize(1000);
     }
 
-    /** S04 E-87: 무작위화 표시(옛 bzip2 0.9.0 이하가 쓴 블록 표시)가 켜진 블록도 libbz2 처럼 푼다. 벡터는 libbz2 로 원문이 나오는 것을 확인해 만든 5000바이트. */
+    /** S04 E-87: a block with the randomization flag set (the block marker written by bzip2 0.9.0 and earlier) is decoded as libbz2 does. The vector is 5000 bytes whose plain text was confirmed with libbz2. */
     @Test
     void randomisedBlockIsDecodedLikeLibbz2() throws Exception {
         byte[] packed = java.util.Base64.getDecoder().decode(

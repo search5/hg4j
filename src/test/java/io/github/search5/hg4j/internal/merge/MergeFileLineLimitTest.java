@@ -38,11 +38,11 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S13 M-5(줄 수): 줄 병합 입력 세 글 가운데 줄이 가장 많은 것이 {@code HgLimits.mergeFileMaxLines} 를 넘으면 {@code toolarge}(N1). 작은 파일로 한도를 낮춰 시험한다(세 글 모두 10줄). */
+/** S13 M-5 (lines): when the text with the most lines among the three line merge inputs exceeds {@code HgLimits.mergeFileMaxLines} the result is {@code toolarge} (N1). Tested by lowering the limit with small files (all three texts have 10 lines). */
 class MergeFileLineLimitTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
-    /** 세 글이 모두 10줄(100바이트)인 줄 병합 입력의 줄 수. */
+    /** The number of lines of a line merge input in which all three texts have 10 lines (100 bytes). */
     private static final int LINES = 10;
 
     private static OpenOptions options(HgLimits limits) {
@@ -87,7 +87,7 @@ class MergeFileLineLimitTest {
         assertThatThrownBy(c).isInstanceOfSatisfying(HgLimitException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.TOO_LARGE));
     }
 
-    /** 서로 다른 진입점(병합 미리 보기와 실행, squash, graft, tree 시험)이 같은 한도를 적용한다. */
+    /** Different entry points (merge preview and execution, squash, graft, tree test) apply the same limit. */
     private static void all(Hg hg, NodeId o, NodeId t, boolean expectLarge) throws Throwable {
         List<ThrowingCallable> calls = List.of(
                 () -> hg.merge().setP1(o).setP2(t).setUser(USER).setMessage("m").setDate(WHEN).setDryRun(true).call(),
@@ -114,7 +114,7 @@ class MergeFileLineLimitTest {
         scene(LINES, (hg, dir, o, t) -> all(hg, o, t, false));
     }
 
-    /** 흘려 읽는 길(큰 파일)과 배열 길이 같은 결과를 낸다: 지문이 센 줄 수. */
+    /** The streaming path (big files) gives the same result as the array path: the fingerprint counts the lines. */
     @Test
     void 흘려_읽는_길도_같은_줄_수로_판정한다() throws Throwable {
         long saved = Files.streamMin;
@@ -149,7 +149,7 @@ class MergeFileLineLimitTest {
         }
     }
 
-    /** NUL 이 있는 파일은 줄 병합 입력이 아니라(F-6, 이진 충돌) 줄 수 상한과 무관하다. */
+    /** A file with a NUL is not line merge input (F-6, binary conflict), so the line count limit does not apply. */
     @Test
     void 이진_파일은_줄_수_상한과_무관하다() throws Throwable {
         Path work = SafeFiles.newTempDir("mfl4");

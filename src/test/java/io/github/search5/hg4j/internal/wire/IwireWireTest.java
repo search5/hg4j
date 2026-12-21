@@ -26,7 +26,7 @@ import java.util.List;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
-/** 2026-12-07 명세 보강(S05 W-19a, W-19b, W-29a, W-30a, W-31a, W-37b, S03 H-16a, H-16d)의 wire 명령 동작. */
+/** Wire command behavior for S05 W-19a, W-19b, W-29a, W-30a, W-31a, W-37b and S03 H-16a, H-16d. */
 class IwireWireTest {
     private static final String Z = "0".repeat(40);
 
@@ -126,24 +126,24 @@ class IwireWireTest {
         assertThat(pull("empty.hg\nx.hg\n")).isEmpty();
     }
 
-    /** {@code =} 없는 칸은 그 칸만 건너뛴다(S04 E-48, S05 W-31a; 실제 hg 는 요청이 죽는다). */
+    /** A field without {@code =} is skipped on its own (S04 E-48, S05 W-31a; real hg fails the whole request). */
     @Test
     void aPullBundleFieldWithoutEqualsIsIgnoredAlone() throws Exception {
         assertThat(pull("x.hg flag\ny.hg\n")).isEqualTo("FILE-x");
         assertThat(pull("x.hg flag BUNDLESPEC=none-v2\ny.hg\n")).isEqualTo("FILE-x");
-        assertThat(pull("x.hg =v\ny.hg\n")).isEqualTo("FILE-x"); // hg 도 x
-        assertThat(pull("x.hg flag BUNDLESPEC=foo\ny.hg\n")).isEqualTo("FILE-y"); // 같은 줄의 다른 칸은 그대로 본다
+        assertThat(pull("x.hg =v\ny.hg\n")).isEqualTo("FILE-x"); // hg also picks x
+        assertThat(pull("x.hg flag BUNDLESPEC=foo\ny.hg\n")).isEqualTo("FILE-y"); // the other fields on the same line are still honored
         assertThat(pull("x.hg flag heads=zz\ny.hg\n")).isEqualTo("FILE-y");
     }
 
-    /** W-31a: UTF-8 이 아닌 앞줄은 뒤의 줄에 영향이 없다. */
+    /** W-31a: a non-UTF-8 line before the matching one has no effect on later lines. */
     @Test
     void aNonUtf8LineBeforeTheMatchingOneHasNoEffect() throws Exception {
         assertThat(pull(new byte[] {(byte) 0xff, (byte) 0xfe, ' ', 'k', '=', (byte) 0xe9, '\n', 'x', '.', 'h', 'g', '\n'}))
                 .isEqualTo("FILE-x");
     }
 
-    /** manifest 로 HTTP getbundle 을 하고 pull bundle 로 보낸 파일 글(또는 보통 답의 글)을 돌려준다. */
+    /** Makes an HTTP getbundle with the manifest and returns the file text sent as a pull bundle (or the text of the ordinary answer). */
     private static String pull(String manifest) throws Exception {
         return pull(manifest.getBytes(StandardCharsets.UTF_8));
     }

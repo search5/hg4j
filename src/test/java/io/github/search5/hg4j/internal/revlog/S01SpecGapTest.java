@@ -31,7 +31,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 재감사 2차 ② 보강(S01): C-5, C-8, F-35 의 16 MiB 머리 한도. */
+/** Gap checks for S01: C-5, C-8, and the 16 MiB header limit of F-35. */
 class S01SpecGapTest {
     private Path dir;
     private Path idx;

@@ -38,8 +38,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 훅이 거의 16 MiB 를 쓰는 push 20개가 동시에 응답을 쥐고 있어도 힙 512 MiB 안에서 끝난다(요청마다 훅 출력 한 벌; 합 320 MiB).
- * 별도 JVM 에서 돈다.
+ * Twenty pushes whose hooks each write almost 16 MiB complete within a 512 MiB heap even while all of their responses are held
+ * at once (one hook-output copy per request; 320 MiB in total). Runs in a separate JVM.
  */
 @Tag("heavy")
 class ConcurrentPushHookOutputHeavyTest {
@@ -79,7 +79,7 @@ class ConcurrentPushHookOutputHeavyTest {
         }
     }
 
-    /** bundle1 push 를 훅이 거절한 응답도 요청마다 훅 출력 한 벌이다. */
+    /** A bundle1 push rejected by a hook also costs one hook-output copy per request. */
     @Test
     void 동시_bundle1_거절_push_20개의_훅_출력() throws Exception {
         assumeTrue(TestHg.available());
@@ -124,11 +124,11 @@ class ConcurrentPushHookOutputHeavyTest {
         }
     }
 
-    /** 별도 JVM: 인자는 작업 폴더, 전송 종류, (선택) {@code bundle1}. */
+    /** Separate JVM entry point; arguments: work directory, transport kind, and optionally {@code bundle1}. */
     public static void main(String[] args) throws Exception {
         Path work = Path.of(args[0]);
         WireRequest.Transport transport = WireRequest.Transport.valueOf(args[1]);
-        // replycaps 파트와 판 01 changegroup 파트로 된 bundle2(hg bundle 파일에는 replycaps 가 없다)
+        // A bundle2 made of a replycaps part and a version 01 changegroup part (an hg bundle file has no replycaps)
         byte[] v1 = Files.readAllBytes(work.resolve("b.hg")); // "HG10UN" + changegroup
         java.io.ByteArrayOutputStream two = new java.io.ByteArrayOutputStream();
         try (Bundle2Writer w = Bundle2Writer.create(two, Bundle2Writer.Compression.NONE)) {
@@ -150,7 +150,7 @@ class ConcurrentPushHookOutputHeavyTest {
                     r.errorChannel(true);
                 }
                 try (WireResponse resp = server.execute(r)) {
-                    held.await(4, TimeUnit.MINUTES); // 모든 응답이 함께 살아 있게 한다
+                    held.await(4, TimeUnit.MINUTES); // keeps every response alive at the same time
                     Count c = new Count();
                     resp.writeDiagnostic(c);
                     resp.writeTo(c);
@@ -170,7 +170,7 @@ class ConcurrentPushHookOutputHeavyTest {
             }
         } catch (Exception e) {
             e.printStackTrace();
-            System.exit(1); // 하나가 실패하면 나머지는 함께 기다리지 않는다
+            System.exit(1); // when one fails, the others do not keep waiting
         }
         System.exit(0);
     }

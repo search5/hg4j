@@ -33,15 +33,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 병합, squash, graft 의 규모 측정용 실행 파일(시험이 아님). 저장소 만들기와 작업 실행은 서로 다른 JVM 에서 한다(작업의 힙만 잰다).
+ * Scale-measurement executable for merge, squash and graft (not a test). Building the repository and running the operation happen in different JVMs, so only the operation's heap is measured.
  *
  * <pre>
- * build-files 폴더 파일수 한쪽바꿈수 [파일글자수]   N 파일 바탕, p1 은 앞 K 개, p2 는 뒤 K 개를 바꾼다(겹치지 않음, 깨끗한 병합)
- * build-big   폴더 MiB 변형               큰 파일 big.bin 바탕, dest 는 작은 파일만, src 는 big.bin 을 바꾼다(변형 2); 변형이 3 이면 dest 도 같은 내용으로, 4 면 다른 내용으로, 5 면 다른 내용을 거친 뒤 같은 내용으로 바꾼다. 시스템 속성 bench.lfs 가 true 면 LFS 저장소
- * build-text 폴더 MiB 줄길이            줄 병합이 필요한 글 big.txt(줄마다 서로 다름) 바탕, dest 는 첫 줄, src 는 마지막 줄을 바꾼다
- * op          폴더 작업                   tree, merge-dry, merge, graft-dry, graft, squash-dry, squash, merge-cancel, graft-cancel, squash-cancel
+ * build-files directory fileCount changedPerSide [fileChars]   base of N files; p1 changes the first K, p2 the last K (no overlap, a clean merge)
+ * build-big   directory MiB variant                          base with a large file big.bin; dest changes only small files, src changes big.bin (variant 2); variant 3 gives dest the same content, variant 4 different content, and variant 5 passes through different content and then reaches the same content. If the system property bench.lfs is true, an LFS repository is built
+ * build-text  directory MiB lineLength                       base with a text file big.txt whose lines are all distinct (needs a line merge); dest changes the first line, src the last
+ * op          directory operation                          tree, merge-dry, merge, graft-dry, graft, squash-dry, squash, merge-cancel, graft-cancel, squash-cancel
  * </pre>
- * 폴더의 {@code nodes.txt} 에 base, p1(dest), p2(src) 의 16진 node 가 있다. 쓰는 작업은 호출한 쪽이 폴더를 복사해 쓴다.
+ * The directory's {@code nodes.txt} holds the hex nodes of base, p1 (dest) and p2 (src). For operations that write, the caller copies the directory first.
  */
 public final class MergeScaleBench {
     private MergeScaleBench() {}
@@ -111,13 +111,13 @@ public final class MergeScaleBench {
                     .addChange(put("small.txt", "s\n")).call().node();
             NodeId destBase = b;
             if (variant == 5) {
-                // 5: dest 는 먼저 다른 내용을 거쳐 저쪽과 같은 내용에 닿는다(내용은 같고 filelog 이력이 다름)
+                // 5: dest first passes through different content and then reaches the same content as the other side (equal content, different filelog history)
                 destBase = hg.commit().setParent(at(b)).setUser(USER).setMessage("dest0").setDate(WHEN)
                         .addChange(new FileChange.Put("big.bin", MergeBigBinaryHeavyTest.binary(size, 7), null)).call().node();
             }
             var dc = hg.commit().setParent(at(destBase)).setUser(USER).setMessage("dest").setDate(WHEN);
             if (variant == 3 || variant == 4 || variant == 5) {
-                // 3: 저쪽과 같은 내용(이력만 다름), 4: 저쪽과 다른 내용(이진 충돌)
+                // 3: same content as the other side (only the history differs), 4: different content from the other side (a binary conflict)
                 dc.addChange(new FileChange.Put("big.bin", MergeBigBinaryHeavyTest.binary(size, variant == 4 ? 3 : 2), null));
             } else {
                 dc.addChange(put("small.txt", "dest\n"));
@@ -133,7 +133,7 @@ public final class MergeScaleBench {
     private static volatile long bestTotal;
     private static volatile String bestHisto = "";
 
-    /** 힙 관찰: 100 ms 마다 {@code GC.class_histogram}(전체 GC 뒤 살아 있는 것)을 받아 합이 가장 큰 것의 위 12줄을 둔다. */
+    /** Heap observer: every 100 ms takes {@code GC.class_histogram} (live objects after a full GC) and keeps the top 12 lines of the histogram with the largest total. */
     private static Thread startHisto() {
         Thread t = new Thread(() -> {
             try {
@@ -154,7 +154,7 @@ public final class MergeScaleBench {
                     }
                 }
             } catch (InterruptedException e) {
-                // 끝
+                // observer stopped
             } catch (Exception e) {
                 bestHisto = "histo failed " + e;
             }
@@ -199,7 +199,7 @@ public final class MergeScaleBench {
                     case "squash-dry" -> String.valueOf(hg.squash().setP1(p1).setP2(p2).setUser(USER).setMessage("m").setDate(WHEN).setDryRun(true).call());
                     case "squash" -> String.valueOf(hg.squash().setP1(p1).setP2(p2).setUser(USER).setMessage("m").setDate(WHEN).call());
                     case "merge-cancel", "graft-cancel", "squash-cancel" -> {
-                        // 시작 0.3초 뒤에 취소한다: 취소 요청부터 끝날 때까지의 시간(ms)을 잰다(S13 X-12: 5초 안)
+                        // cancel 0.3 seconds after the start: measures the time in ms from the cancel request until the operation ends (S13 X-12: within 5 seconds)
                         long start = System.nanoTime();
                         long[] at = {0};
                         io.github.search5.hg4j.HgProgressMonitor mon = () -> {

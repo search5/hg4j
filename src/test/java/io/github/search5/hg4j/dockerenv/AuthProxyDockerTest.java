@@ -35,8 +35,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Basic 인증을 거는 앞단(nginx, 이미지 {@code nginx:alpine}, 특권 없음) 뒤의 실제 hg 서버에서 wire 명령, LFS batch 와
- * href, {@code getlfile} 에 자격이 가는지, 다른 origin(두 번째 nginx)으로는 가지 않는지 본다. hg 서버는 docker bridge 주소에서만 듣는다.
+ * Checks, against a real hg server behind a front end that applies Basic authentication (nginx, image {@code nginx:alpine},
+ * unprivileged), whether credentials are sent for wire commands, the LFS batch and its href, and {@code getlfile}, and that they are
+ * not sent to a different origin (a second nginx). The hg server listens only on the docker bridge address.
  */
 @Tag("serial")
 class AuthProxyDockerTest {
@@ -100,7 +101,7 @@ class AuthProxyDockerTest {
         }
     }
 
-    /** nginx 의 설정을 바꾼다. 80 은 LFS 저장소, 81 은 largefiles 저장소. 기록은 {@code Authorization} 과 요청 줄. */
+    /** Rewrites the nginx configuration. Port 80 is the LFS repository and 81 the largefiles repository. The log records {@code Authorization} and the request line. */
     private static void configure(DockerEnv.Box box, boolean auth, String lfsExtra, String largeExtra) throws Exception {
         Files.writeString(work.resolve("htpasswd"), "u:{PLAIN}pw1234\n");
         String guard = auth ? "auth_basic r; auth_basic_user_file /etc/nginx/htpasswd; " : "";
@@ -158,7 +159,7 @@ class AuthProxyDockerTest {
         assertThat(large).isEqualTo(new Fetch("ok", true));
         assertThat(a).anyMatch(l -> l.contains("/objects/batch")).anyMatch(l -> l.contains("GET /.hg/lfs/objects/"));
         assertThat(b).anyMatch(l -> l.contains("getlfile"));
-        // 첫 401 앞의 요청만 자격이 없을 수 있다
+        // only requests before the first 401 may lack credentials
         assertThat(Stream.concat(a.stream(), b.stream()).filter(l -> l.contains("/objects/") || l.contains("getlfile")))
                 .allMatch(l -> l.startsWith(BASIC + "|"));
     }
@@ -186,7 +187,7 @@ class AuthProxyDockerTest {
         assertThat(leaks).isEmpty();
     }
 
-    /** batch 응답의 href 가 다른 origin 을 가리키는 배치(앞단이 {@code Host} 를 바꿈): 그 origin 이 받는 것을 hg 와 견준다. */
+    /** A setup where the href in the batch response points to a different origin (the front end rewrites {@code Host}): compares what that origin receives with hg. */
     @Test
     void anHrefOnAnotherOriginGetsNoMoreThanHgSends() throws Exception {
         String rewrite = "location = /.git/info/lfs/objects/batch { proxy_set_header Host " + other.ip() + "; proxy_pass http://" + gateway + ":"
@@ -207,7 +208,7 @@ class AuthProxyDockerTest {
         }
     }
 
-    /** {@code location /} 를 직접 갖는 설정은 기본 {@code location /} 대신 쓴다. */
+    /** A configuration that has its own {@code location /} is used instead of the default {@code location /}. */
     private static void configureRaw(DockerEnv.Box box, String lfs, String large) throws Exception {
         Files.writeString(work.resolve("htpasswd"), "u:{PLAIN}pw1234\n");
         StringBuilder c = new StringBuilder("log_format seen '$http_authorization|$request';\n");

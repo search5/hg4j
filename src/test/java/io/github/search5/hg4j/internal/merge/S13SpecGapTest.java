@@ -41,9 +41,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 재감사 2차 ② 보강(S13): C-7/A-2 두 root 병합, C-8 닫힌 head 병합, G-1 빈 원본 목록과 중복, G-14 목적지 기준 건너뜀, P-8 tree 시험의 조상 관계,
- * O-3, D-1, D-2 병합이 병합 도구 설정과 encode/decode 명령을 읽지도 실행하지도 않음, H-7 {@code .hgsubstate} 모양 파일의 줄 병합.
- * H-7 만 실제 hg 가 필요하고 나머지는 라이브러리만으로 돈다.
+ * Fills S13 spec gaps: C-7/A-2 merging two roots, C-8 merging a closed head, G-1 an empty source list and duplicates, G-14 skipping a source that is the destination's base, P-8 the ancestor relation in tree merge,
+ * O-3, D-1, D-2 a merge neither reads nor runs merge-tool configuration or encode/decode commands, and H-7 a line merge of a file shaped like {@code .hgsubstate}.
+ * Only H-7 needs real hg; the rest run on the library alone.
  */
 class S13SpecGapTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -83,7 +83,7 @@ class S13SpecGapTest {
         try (Hg hg = Hg.init().setDirectory(w.resolve("r")).call()) {
             NodeId r1 = commit(hg, new ParentSpec.Root(), "r1", false, put("a", "a\n"), put("both", "one\n"));
             NodeId r2 = commit(hg, new ParentSpec.Root(), "r2", false, put("b", "b\n"), put("both", "two\n"));
-            // 같은 경로를 서로 다르게 더하면 기준이 비어 있으므로 충돌(결과는 거절이 아니라 충돌 목록)
+            // adding the same path with different content leaves no base, so it is a conflict (the result is a conflict list, not a rejection)
             MergeOutcome conflicted = hg.merge().setP1(r1).setP2(r2).setUser(USER).setMessage("m").setDate(WHEN).call();
             assertThat(conflicted).isInstanceOf(MergeOutcome.Conflicted.class);
             assertThat(((MergeOutcome.Conflicted) conflicted).files()).extracting(f -> f.path()).containsExactly("both");
@@ -145,10 +145,10 @@ class S13SpecGapTest {
             NodeId base = commit(hg, new ParentSpec.Root(), "base", false, put("a", "a\n"));
             NodeId s = commit(hg, base, "S", put("s", "s\n"));
             NodeId dest = commit(hg, new ParentSpec.Node(base), "dest", false, put("d", "d\n"));
-            // S 를 먼저 graft 한 G 를 만든다(T 의 후손이 아닌 별도 가지: 목적지 dest 위에 G)
+            // builds G by grafting S first (a separate branch that is not a descendant of T: G on top of dest)
             GraftOutcome first = hg.graft().setDestination(dest).setSources(List.of(s)).setUser(USER).setDate(WHEN).call();
             NodeId g = ((GraftOutcome.Applied) first).steps().get(0).result();
-            // 목적지를 다시 dest 로 두고 [S, G] 를 함께 주면 T 의 조상에는 둘 다 없으므로 둘 다 적용한다(뒤의 것은 보통 빈 changeset)
+            // with the destination back at dest, passing [S, G] together applies both because neither is in T's ancestors (the later one is normally an empty changeset)
             GraftOutcome out = hg.graft().setDestination(dest).setSources(List.of(s, g)).setUser(USER).setDate(WHEN).setDryRun(true).call();
             assertThat(out).isInstanceOf(GraftOutcome.Applied.class);
             GraftOutcome.Applied a = (GraftOutcome.Applied) out;
@@ -166,12 +166,12 @@ class S13SpecGapTest {
             NodeId a = commit(hg, new ParentSpec.Root(), "A", false, put("keep", "k\n"), put("mod", "1\n"), put("gone", "g\n"));
             NodeId b = commit(hg, new ParentSpec.Node(a), "B", false, put("mod", "2\n"), put("new", "n\n"), new FileChange.Delete(
                     io.github.search5.hg4j.RepoPath.of("gone")));
-            // ours 가 theirs 의 조상: 충돌 없이 ours -> theirs 의 차이 전부
+            // ours is an ancestor of theirs: no conflicts, and the whole difference ours -> theirs
             TreeMergeResult ff = hg.treeMerge().setOurs(a).setTheirs(b).call();
             assertThat(ff.conflicts()).isEmpty();
             assertThat(ff.additions()).extracting(f -> f.path()).containsExactlyInAnyOrder("mod", "new");
             assertThat(ff.deletions()).containsExactly("gone");
-            // theirs 가 ours 의 조상이거나 같으면 충돌 없이 빈 목록
+            // when theirs is an ancestor of ours or equal to it: no conflicts and an empty list
             for (NodeId[] pair : new NodeId[][] {{b, a}, {a, a}, {b, b}}) {
                 TreeMergeResult r = hg.treeMerge().setOurs(pair[0]).setTheirs(pair[1]).call();
                 assertThat(r.conflicts()).isEmpty();
@@ -203,13 +203,13 @@ class S13SpecGapTest {
                         + "evil.args = -c 'touch " + mark + "'\nevil.premerge = False\n[merge-patterns]\n** = evil\n"
                         + "[encode]\n** = " + cmd + "\n[decode]\n** = " + cmd + "\n");
                 MergeOutcome out = hg.merge().setP1(p1).setP2(p2).setUser(USER).setMessage("m").setDate(WHEN).call();
-                // c 는 양쪽이 다르게 바꾸어 충돌이다. 도구를 부르지 않고 충돌로 보고한다
+                // c is changed differently on both sides, so it conflicts; it is reported as a conflict without invoking any tool
                 assertThat(out).isInstanceOf(MergeOutcome.Conflicted.class);
                 assertThat(java.nio.file.Files.exists(mark)).as("외부 프로그램이 실행되지 않았다").isFalse();
                 NodeId p2b = commit(hg, base, "p2b", put("a", body.replace("l8\n", "EIGHT\n")));
                 MergeOutcome ok = hg.merge().setP1(p1).setP2(p2b).setUser(USER).setMessage("m2").setDate(WHEN).call();
                 NodeId m = ((MergeOutcome.Created) ok).node();
-                assertThat(text(hg, m, "a")).isEqualTo("ONE\nl2\nl3\nl4\nl5\nl6\nl7\nEIGHT\n"); // 저장 바이트의 줄 병합
+                assertThat(text(hg, m, "a")).isEqualTo("ONE\nl2\nl3\nl4\nl5\nl6\nl7\nEIGHT\n"); // line merge of the stored bytes
                 assertThat(java.nio.file.Files.exists(mark)).isFalse();
             }
         } finally {
@@ -236,7 +236,7 @@ class S13SpecGapTest {
                 + "\n+" + text + "\n";
     }
 
-    /** .hgsubstate 는 서버가 커밋으로는 만들 수 없으므로(S14 P-4) 실제 hg 가 만든 저장소를 연다. */
+    /** The server cannot create .hgsubstate through a commit (S14 P-4), so this opens a repository made by real hg. */
     @Test
     void S13_H_7_hgsubstate_모양_파일은_보통_파일로_줄_병합한다() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.Files.isExecutable(Path.of("/usr/bin/hg")));
@@ -252,7 +252,7 @@ class S13SpecGapTest {
             java.nio.file.Files.writeString(w.resolve("p2.patch"), edit(8, "8888 s8"));
             java.nio.file.Files.writeString(w.resolve("q1.patch"), edit(1, "aaaa s1"));
             java.nio.file.Files.writeString(w.resolve("q2.patch"), edit(1, "bbbb s1"));
-            // hg 의 작업 사본 커밋은 .hgsubstate 를 하위 저장소 상태로 다시 쓰므로 --bypass 로 가져온다(실제 hg 의 블랙박스 사용)
+            // a working-copy commit in hg rewrites .hgsubstate from the sub-repository state, so the changeset is imported with --bypass (real hg is used as a black box)
             sh(r, "export HGEDITOR=true\nhg init .\nhg import --bypass -m base -d '0 0' ../base.patch >/dev/null\n"
                     + "hg up -q -C 0\nhg import --bypass -m p1 -d '1 0' ../p1.patch >/dev/null\n"
                     + "hg up -q -C 0\nhg import --bypass -m p2 -d '2 0' ../p2.patch >/dev/null\n"

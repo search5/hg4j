@@ -30,8 +30,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 4 MiB 가 넘는 manifest 가 이어지는 묶음(: 파일 수십만 개 저장소): 첫 manifest 만 전체를 검사하고 뒤는 바뀐 줄만 검사한다.
- * 개정마다 전체를 다시 검사하면 파일 30만, 개정 300 의 받기가 hg 의 몇 배를 넘는다.
+ * A bundle with a run of manifests larger than 4 MiB (as in a repository with hundreds of thousands of files): only the first manifest is checked as a whole, and the later ones check only their changed lines.
+ * Rechecking every manifest in full would make receiving 300 revisions of a 300,000-file repository several times slower than hg.
  */
 class LargeManifestReceiveTest {
     private static FileContent text(String s) {

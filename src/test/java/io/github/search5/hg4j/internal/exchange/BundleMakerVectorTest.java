@@ -42,7 +42,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** bundle 만들기 정답(bundle 34 중 보류를 뺀 28, bundleerr 9 중 보류를 뺀 7, broken 3, types)과 실제 hg 의 {@code unbundle}(S04 8절, 12.3). */
+/** Reference bundle-making cases (28 of the 34 bundle cases after deferrals, 7 of the 9 bundleerr cases after deferrals, 3 broken cases, and types) checked against real hg {@code unbundle} (S04 section 8, 12.3). */
 class BundleMakerVectorTest {
     private static Path work;
     private static Path repos;
@@ -80,7 +80,7 @@ class BundleMakerVectorTest {
         return out;
     }
 
-    /** 정답 파일의 changelog 구간에서 node 목록(재생기의 {@code bundleerr}, {@code broken} 규칙). */
+    /** The node list taken from the changelog range of a reference file (the {@code bundleerr} and {@code broken} rules of the replayer). */
     static List<String> changelogNodes(String file) throws IOException {
         List<String> out = new ArrayList<>();
         String dump = (String) S04Vectors.map("dump").get(file);
@@ -97,7 +97,7 @@ class BundleMakerVectorTest {
         return out;
     }
 
-    // ---- 파일 내용 비교: 재생기의 logical() 의 이식(캐시 파트, delta 의 바닥과 바이트는 뺀다) ----
+    // ---- content comparison of files: a port of logical() of the replayer (cache parts and the base and bytes of deltas are left out) ----
 
     static String logical(List<String> lines) {
         List<String> head = new ArrayList<>();
@@ -216,7 +216,7 @@ class BundleMakerVectorTest {
         return out;
     }
 
-    /** 정답 bundle 의 내용과 같은 bundle 을 만들고, 실제 hg 의 {@code unbundle} 이 받아 같은 결과가 되는지 본다. */
+    /** Makes a bundle equal in content to the reference bundle and checks that real hg {@code unbundle} accepts it with the same result. */
     @Test
     void bundleVectorsMatchContentAndRealHgUnbundles() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -290,7 +290,7 @@ class BundleMakerVectorTest {
             }
             String hgFail = unbundleWithHg("/usr/bin/hg", repoName, hex, out, spec);
             if (hgFail != null) {
-                // 같은 환경에서 hg 가 만든 정답 파일도 거부하면(LFS 객체 없음, 검열 등) hg 확인은 건너뛴다
+                // if hg also rejects the reference file it made itself in the same environment (no LFS object, censorship and so on), the hg check is skipped
                 Path control = Files.createTempFile(work, "control-", ".hg");
                 try (InputStream in = S04Vectors.open(file)) {
                     Files.copy(in, control, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -306,7 +306,7 @@ class BundleMakerVectorTest {
         System.out.println("S04 bundle: " + (total - failures.size()) + " / " + total + " (실패 줄 " + failures.size() + ")");
         failures.forEach(System.out::println);
         assertThat(failures).isEmpty();
-        // 명세는 31 에서 obsolescence 2 를 뺀다고 적었으나 재생기의 보류 규칙(tree 1, cg04 3, obsolescence 2)으로 세면 34 - 6 = 28
+        // the spec says 31 minus 2 for obsolescence, but counted with the replayer's deferral rules (tree 1, cg04 3, obsolescence 2) it is 34 - 6 = 28
         assertThat(total).isEqualTo(28);
     }
 
@@ -322,7 +322,7 @@ class BundleMakerVectorTest {
         if (r.rc() != 0) {
             return r.out();
         }
-        // 선택 밖 부모를 먼저 가져온다
+        // fetch the parents that lie outside the selection first
         TestHg.Out log = TestHg.runWith(hg, src, concat(new String[] {"-R", src.toString(), "log", "--hidden", "-T",
                 "{node} {p1node} {p2node}\n"}, ext));
         Map<String, String[]> par = new HashMap<>();
@@ -489,7 +489,7 @@ class BundleMakerVectorTest {
         assertThat(failures).isEmpty();
     }
 
-    /** S04 E-22: OBSMARKERS 는 쓰지 않는다. */
+    /** S04 E-22: OBSMARKERS is never written. */
     @Test
     void obsolescenceRequestIsRejectedWithoutAFile() throws Exception {
         Path out = work.resolve("obs.hg");

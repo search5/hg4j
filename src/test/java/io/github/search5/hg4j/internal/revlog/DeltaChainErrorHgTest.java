@@ -35,8 +35,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 조각이 바탕 글 밖을 가리키는 delta 가 든 개정을 읽을 때(여러 delta 를 합쳐 읽는 길 포함)의 오류 글과 시점이 실제 hg 7.2 의
- * {@code verify} 와 같다. 관찰(2026-12-03): 표준판은 {@code f@N: unpacking <12자>: invalid patch}, Rust 판은 패닉이라 대조하지 않는다.
+ * When a revision holding a delta whose fragments point outside the base text is read (including the path that combines several deltas), the error text and
+ * the moment it is raised match real hg 7.2 {@code verify}. The standard build reports {@code f@N: unpacking <12 characters>: invalid patch}; the Rust build panics, so it is not compared.
  */
 class DeltaChainErrorHgTest {
     private enum Break { END, START }
@@ -86,7 +86,7 @@ class DeltaChainErrorHgTest {
         return l;
     }
 
-    /** 12502: 색인이 적은 길이보다 데이터가 짧으면(잘린 inline revlog) 내용 읽기는 종류 {@code CORRUPT} 다. */
+    /** 12502: if the data is shorter than the length the index records (a truncated inline revlog), reading the content fails with kind {@code CORRUPT}. */
     @Test
     void 색인보다_짧은_데이터는_CORRUPT_다() throws Exception {
         assumeTrue(TestHg.available());
@@ -139,7 +139,7 @@ class DeltaChainErrorHgTest {
         }
     }
 
-    /** 저장 delta 의 손상은 읽는 API 에서 kind CORRUPT 이다(00 1.7). */
+    /** Corruption of a stored delta surfaces as kind CORRUPT in the reading API (00 1.7). */
     @Test
     void 손상한_delta_를_읽으면_CORRUPT() throws Exception {
         assumeTrue(TestHg.available());

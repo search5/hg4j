@@ -31,11 +31,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 2.2, S02 A-28: {@code.i}, {@code.d} 가 아닌 확장자의 긴 이름(백업 {@code.bck})과 {@code data-s/} 임시 이름의 해시 규칙을
- * 실제 hg 7.2 와 Rust 7.2.4 로 대조한다. inline 개정 파일이 분리될 때 닫기 전 훅({@code pretxnclose})이 {@code journal},
- * {@code journal.backupfiles} 와 store 의 파일 목록을 복사해 두고, 목록에 적힌 부호화 전 경로마다 이 라이브러리가 계산한 store 경로가
- * 훅 시점에 실제로 있는 파일인지 본다. 파일 이름에 줄바꿈이 있으면 {@code commit} 이 거절한다(두 hg 모두; {@code 0x00} 은 파일 시스템이
- * 이름에 허용하지 않는다).
+ * S01 2.2, S02 A-28: checks the hash rule for long names with an extension other than {@code .i} or {@code .d} (backup {@code .bck}) and for
+ * temporary {@code data-s/} names against real hg 7.2 and Rust 7.2.4. When an inline revision file is split, the pre-close hook
+ * ({@code pretxnclose}) copies {@code journal}, {@code journal.backupfiles} and the store file list, and for every unencoded path in that list the test
+ * checks that the store path computed by this library is a file that really exists at hook time. A file name containing a line feed is
+ * rejected by {@code commit} (by both hg implementations; {@code 0x00} is not allowed in file names by the file system).
  */
 @Tag("slow")
 class StoreNameHgDifferentialTest {

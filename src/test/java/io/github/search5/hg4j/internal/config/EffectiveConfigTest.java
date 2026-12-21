@@ -30,7 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** HgConfig 구현(C-8, C-16~C-20): 덮어쓰기 우선, 값 해석, 환경 변수 map. */
+/** The {@code HgConfig} implementation (C-8, C-16 to C-20): overrides take precedence, value interpretation, and the environment-variable map. */
 class EffectiveConfigTest {
     private Path d;
 

@@ -20,9 +20,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 /**
- * S11 M-2(T-2, 재감사 2차): archive 가 구성원 하나마다 manifest 를 다시 풀면(경로: Query.mf, RepoState.manifest, 압축 해제) 시간이 구성원 수에
- * 제곱으로 늘어난다. RepoState.manifest 가 최근 두 개정의 manifest 를 기억해 같은 개정을 되풀이해 풀지 않는다. 구성원 12000 개의 zip 은 12초 안에
- * 끝나야 한다(선형이면 몇 초).
+ * S11 M-2 (T-2): if archive decompresses the manifest again for every member (path: Query.mf, RepoState.manifest, decompression),
+ * the time grows with the square of the member count. RepoState.manifest remembers the manifests of the two most recent revisions so
+ * the same revision is not decompressed repeatedly. A zip with 12000 members must finish within 12 seconds (a few seconds when
+ * linear).
  */
 class S11ArchiveScaleDefectTest {
     @Test

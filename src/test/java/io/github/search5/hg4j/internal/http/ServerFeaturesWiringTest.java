@@ -29,8 +29,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 연결 지점: {@code Hg.configure().setServerFeatures(...)} 로 쓴 설정이 같은 {@code Hg} 핸들의 {@code config()} 와 그 핸들 위의 서버에 곧바로
- * 반영된다(S15 11.2 의 광고 옵션, S03 5절). 핸들을 다시 열지 않는다.
+ * S03 wiring point: settings written through {@code Hg.configure().setServerFeatures(...)} take effect immediately in
+ * the same {@code Hg} handle's {@code config()} and in the server built on that handle (the advertisement options of
+ * S15 11.2 and S03 section 5), without reopening the handle.
  */
 class ServerFeaturesWiringTest {
     private static OpenOptions options() {

@@ -23,8 +23,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * push 수신이 환경의 {@code HgLimits} 를 따른다(S07 R-105, R-106; S04 D-10): 작은 값이면 거절하고 저장소는 그대로이며, 기본값에서는
- * 같은 요청이 반영된다. 정확히 한도인 경계는 읽기 층 시험({@code ExchangeLimitsWiringTest})이 본다.
+ * Push reception honors the environment's {@code HgLimits} (S07 R-105, R-106; S04 D-10): with a tiny limit the request is
+ * rejected and the repository is left untouched, while the same request is applied under the default limits. The exact-limit
+ * boundary is covered by the read-layer test {@code ExchangeLimitsWiringTest}.
  */
 class PushLimitsTest {
     private static void rejectedWith(HgLimits limits, String why) throws Exception {

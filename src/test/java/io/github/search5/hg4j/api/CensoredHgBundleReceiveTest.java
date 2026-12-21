@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S04 E-37(2026-12-09 286회차 결정: 보안 근거가 없으면 hg 와 같게): 실제 hg 7.2 가 검열한 저장소에서 만든 01, 02 bundle 을 받는다.
- * hg 가 받는 모양은 이 라이브러리도 받고(받은 뒤 뒤 개정의 글이 원래 내용 그대로이며 검열 개정은 0x8000 표시), hg 가 거절하는 모양은 거절한다.
- * hg 는 01 로 받으면 뒤 개정 글이 깨진 저장소를 만든다(hg 의 버그, 따르지 않음).
+ * S04 E-37 (decision of 2026-12-09: behave like hg unless there is a security reason): receives 01 and 02 bundles made from a repository in which a real hg 7.2 censored a revision.
+ * Shapes that hg accepts are accepted by this library as well (afterwards the text of later revisions is the original content and the censored revision carries the 0x8000 flag), and shapes that hg rejects are rejected.
+ * When hg receives a 01 bundle it produces a repository with corrupted later revisions; that is an hg bug and is deliberately not followed.
  */
 @Tag("serial")
 class CensoredHgBundleReceiveTest {
@@ -47,7 +47,7 @@ class CensoredHgBundleReceiveTest {
         assertThat(o.rc()).as(String.join(" ", args) + "\n" + o.out()).isZero();
     }
 
-    /** n 개 개정(f 전체를 매번 바꿈)을 만들고 censored 번호의 f 개정을 검열한다. */
+    /** Creates n revisions (each rewrites all of f) and censors the revision of f whose number is {@code censored}. */
     private static Path source(Path work, String name, int n, int censored) throws Exception {
         Path src = work.resolve("src-" + name);
         Files.createDirectories(src);
@@ -94,7 +94,7 @@ class CensoredHgBundleReceiveTest {
                     if (hgAccepts != accepts) {
                         bad.add(id + ": hg " + hgAccepts + " 우리 " + accepts + " " + msg);
                     } else if (accepts) {
-                        // 받았다면 뒤 개정의 글은 원래 내용이고 검열 개정만 읽을 수 없다
+                        // if accepted, later revisions have their original content and only the censored revision is unreadable
                         for (int r = s.censored() + 1; r < s.n(); r++) {
                             TestHg.Out cat = TestHg.run(mine, "cat", "-r", String.valueOf(r), "f");
                             if (!cat.out().equals("line " + (r + 1) + "\nsecret " + (r + 1) + "\nmore\n")) {
@@ -115,8 +115,8 @@ class CensoredHgBundleReceiveTest {
     }
 
     /**
-     * pull 경로(원격에서 받기)도 같은 검열 저장소를 hg 와 같게 받는다(같은 {@code ChangeApplier}). 검열한 저장소를
-     * {@code hg serve} 로 열고 hg 의 pull 과 이 라이브러리의 pull 이 받음과 거절이 같고, 받으면 뒤 개정 글이 원래 내용이다.
+     * The pull path (receiving from a remote) also accepts the same censored repository exactly as hg does (through the same {@code ChangeApplier}). The censored repository is served with
+     * {@code hg serve}; hg pull and this library's pull must agree on acceptance and rejection, and when accepted the later revisions have their original content.
      */
     @Test
     void pull_로도_hg_와_같게_받는다() throws Exception {
@@ -161,8 +161,8 @@ class CensoredHgBundleReceiveTest {
     }
 
     /**
-     * 검열 개정 뒤의 개정이 8 MiB 를 넘어 큰 파일 길로 받아도 작은 개정의 길과 같게 받는다(hg 가 받는 모양을 받고, 받은 뒤
-     * 뒤 개정의 글이 원래 내용이다).
+     * Even when the revision after a censored revision exceeds 8 MiB and takes the large-file path, it is received the same way as on the small-revision path: shapes hg accepts are accepted,
+     * and afterwards the later revision has its original content.
      */
     @Test
     void 검열_개정_뒤의_큰_개정도_작은_개정과_같게_받는다() throws Exception {
@@ -172,7 +172,7 @@ class CensoredHgBundleReceiveTest {
             Path src = work.resolve("src");
             Files.createDirectories(src);
             must(src, "init", ".");
-            String filler = ("x".repeat(63) + "\n").repeat(150_000); // 약 9.2 MiB
+            String filler = ("x".repeat(63) + "\n").repeat(150_000); // about 9.2 MiB
             for (int i = 1; i <= 3; i++) {
                 Files.writeString(src.resolve("f"), "line " + i + "\n" + filler);
                 must(src, "add", "f");

@@ -25,7 +25,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S03 C-15: 다른 철자의 경로로 자기를 포함해도 순환으로 거절한다(깊이 상한까지 가지 않는다). */
+/** S03 C-15: a file that includes itself through a differently spelled path is rejected as a cycle (without running up to the depth limit). */
 class ConfigIncludeAliasCycleTest {
     @TempDir
     Path dir;

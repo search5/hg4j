@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S03 H-17a, S07 R-105: 쓰기 요청의 잠금 훅(prewlock, prelock)이 큰 출력을 내면 힙에 모으지 않고 요청을 거절한다(-Xmx256m). */
+/** S03 H-17a, S07 R-105: when a lock hook (prewlock, prelock) of a write request produces large output, the request is rejected without accumulating it in the heap (-Xmx256m). */
 @Tag("heavy")
 class LockHookOutputHeavyTest {
     @Test
@@ -31,7 +31,7 @@ class LockHookOutputHeavyTest {
                 String node = new String(f.call(WireRequest.Transport.SSH, "heads").data(), StandardCharsets.US_ASCII).trim()
                         .split(" ")[0];
                 var got = f.call(WireRequest.Transport.SSH, "pushkey", "namespace", "bookmarks", "key", "big", "old", "", "new", node);
-                assertThat(got.kind()).as(hook).isEqualTo("text"); // 잠금 훅 거절은 0 과 글로 답한다(S03 8.5, 감사 B1b)
+                assertThat(got.kind()).as(hook).isEqualTo("text"); // a lock-hook rejection answers with 0 and text (S03 8.5, audit B1b)
                 assertThat(f.text(f.call(WireRequest.Transport.SSH, "listkeys", "namespace", "bookmarks"))).doesNotContain("big");
             }
         }

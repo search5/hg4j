@@ -40,7 +40,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 4절 규칙을 손으로 만든 revlog 로 확인한다(F-1, F-20~F-31, F-37a, 6절). 정답이 없는 구현 시험 항목이다. */
+/** Checks the S01 section 4 rules (F-1, F-20 to F-31, F-37a, section 6) with hand-built revlogs. These are implementation tests with no expected answers. */
 class RevlogFormatTest {
     private Path dir;
     private Path idx;
@@ -122,7 +122,7 @@ class RevlogFormatTest {
         com.github.luben.zstd.ZstdOutputStream unused = null;
         ByteArrayOutputStream frame = new ByteArrayOutputStream();
         try (com.github.luben.zstd.ZstdOutputStream zs = new com.github.luben.zstd.ZstdOutputStream(frame)) {
-            zs.write(text); // 스트림 압축은 내용 길이를 머리에 적지 않는다
+            zs.write(text); // a stream compressor does not record the content length in the header
         }
         TestRevlogWriter w = new TestRevlogWriter(true, true);
         w.add(text, -1, -1, 0, 0, frame.toByteArray());
@@ -136,7 +136,7 @@ class RevlogFormatTest {
         w.addFull(b("ok text"), -1, -1, 0, UNCOMPRESSED_U);
         Revlog r = open(w);
         assertThrows(IOException.class, () -> r.rawText(0));
-        assertThat(r.rawText(1)).isEqualTo(b("ok text")); // 한 개정의 손상이 다른 개정을 막지 않는다(F-31)
+        assertThat(r.rawText(1)).isEqualTo(b("ok text")); // the corruption of one revision does not block the others (F-31)
     }
 
     @Test
@@ -144,7 +144,7 @@ class RevlogFormatTest {
         byte[] t0 = b("0123456789abcdefghij");
         byte[] t1 = b("0123XXXX89abcdefghij"); // [4,8) -> XXXX
         byte[] t2 = b("0123XXXX89abcdZZZZZZghij"); // [14,16) -> ZZZZZZ
-        byte[] t3 = b("0123XXXX89abcdZZZZZZghij"); // 빈 delta = 같은 글
+        byte[] t3 = b("0123XXXX89abcdZZZZZZghij"); // an empty delta means the same text
         for (boolean gd : new boolean[] {true, false}) {
             TestRevlogWriter w = new TestRevlogWriter(true, gd);
             w.addFull(t0, -1, -1, 0, ZLIB);
@@ -162,7 +162,7 @@ class RevlogFormatTest {
     void F26_generaldelta_는_부모가_아닌_바탕을_가리킬_수_있다() throws Exception {
         byte[] t0 = b("aaaaabbbbbccccc");
         byte[] t1 = b("aaaaaBBBBBccccc");
-        byte[] t2 = b("aaaaabbbbbCCCCC"); // 바탕 = 0(부모 1 이 아님)
+        byte[] t2 = b("aaaaabbbbbCCCCC"); // base = 0 (not parent 1)
         TestRevlogWriter w = new TestRevlogWriter(false, true);
         w.addFull(t0, -1, -1, 0, ZLIB);
         w.addDelta(t1, 0, -1, 0, TestRevlogWriter.chunk(delta(5, 10, b("BBBBB")), ZLIB));
@@ -181,10 +181,10 @@ class RevlogFormatTest {
         byte[] text = b(sb.toString());
         w.addFull(text, -1, -1, 0, ZLIB);
         byte[] cur = text;
-        // 매 개정마다 앞에 한 줄을 끼우고 중간 한 곳을 바꾼다(연쇄 길이 60)
+        // each revision inserts a line at the front and changes one place in the middle (chain length 60)
         for (int k = 1; k <= 60; k++) {
             byte[] ins = b("ins" + k + "\n");
-            int replaceAt = ins.length + 20; // 새 글 안의 위치가 아니라 바탕 글의 위치
+            int replaceAt = ins.length + 20; // a position in the base text, not in the new text
             byte[] repl = b("R");
             byte[] d = concat(delta(0, 0, ins), delta(20, 21, repl));
             ByteArrayOutputStream next = new ByteArrayOutputStream();
@@ -205,17 +205,17 @@ class RevlogFormatTest {
         byte[] t0 = b("0123456789");
         byte[][] bad = {
             delta(5, 4, b("x")), // start > end
-            delta(0, 99, b("x")), // 바탕 글 밖
-            concat(delta(4, 6, b("x")), delta(2, 3, b("y"))), // 순서 어긋남
-            concat(delta(2, 6, b("x")), delta(5, 7, b("y"))), // 겹침
-            Arrays.copyOf(delta(0, 1, b("abc")), 13), // 데이터 부족
-            new byte[5], // 머리가 잘림
-            ByteBuffer.allocate(12).putInt(0).putInt(0).putInt(-1).array(), // 음수 길이
+            delta(0, 99, b("x")), // outside the base text
+            concat(delta(4, 6, b("x")), delta(2, 3, b("y"))), // out of order
+            concat(delta(2, 6, b("x")), delta(5, 7, b("y"))), // overlapping
+            Arrays.copyOf(delta(0, 1, b("abc")), 13), // not enough data
+            new byte[5], // truncated header
+            ByteBuffer.allocate(12).putInt(0).putInt(0).putInt(-1).array(), // negative length
         };
         for (int i = 0; i < bad.length; i++) {
             TestRevlogWriter w = new TestRevlogWriter(true, true);
             w.addFull(t0, -1, -1, 0, ZLIB);
-            // 전체 길이 칸은 정직하게 둔다(결과가 맞더라도 delta 자체가 틀림)
+            // keep the full-length field honest (the delta itself is wrong even if the result would be right)
             w.addDelta(t0, 0, -1, 0, TestRevlogWriter.chunk(bad[i], UNCOMPRESSED_U));
             Revlog r = open(w);
             int n = i;
@@ -229,7 +229,7 @@ class RevlogFormatTest {
         byte[] t0 = b("0123456789");
         TestRevlogWriter w = new TestRevlogWriter(true, true);
         w.addFull(t0, -1, -1, 0, ZLIB);
-        // 실제 결과는 11바이트인데 색인은 10(전체 글 길이 = 글 길이로 기록되므로 글을 한 바이트 짧게 기록)
+        // the real result is 11 bytes but the index says 10 (the full length is recorded as the text length, so record the text one byte short)
         w.addDelta(b("0123X56789"), 0, -1, 0, TestRevlogWriter.chunk(delta(4, 5, b("XY")), ZLIB));
         assertThrows(IOException.class, () -> open(w).rawText(1));
     }
@@ -241,7 +241,7 @@ class RevlogFormatTest {
         Arrays.fill(a, (byte) 1);
         Arrays.fill(c, (byte) 2);
         assertThat(NodeHash.of(a, c, b("t"))).isEqualTo(NodeHash.of(c, a, b("t")));
-        // 색인의 p1/p2 가 뒤바뀐 개정도 검증을 통과한다
+        // a revision whose p1/p2 in the index are swapped also passes verification
         TestRevlogWriter w = new TestRevlogWriter(true, true);
         w.addFull(b("p"), -1, -1, 0, ZLIB);
         w.addFull(b("q"), -1, -1, 0, ZLIB);
@@ -277,14 +277,14 @@ class RevlogFormatTest {
         assertThrows(IOException.class, () -> Revlog.open(idx, dat));
         Files.write(idx, Arrays.copyOf(i, 3));
         assertThrows(IOException.class, () -> Revlog.open(idx, dat));
-        // .d 가 짧음: 뒤 개정만 읽기 오류
+        // .d is short: only the later revisions fail to read
         Files.write(idx, i);
         byte[] d = Files.readAllBytes(dat);
         Files.write(dat, Arrays.copyOf(d, d.length - 5));
         Revlog r = Revlog.open(idx, dat);
         assertThat(r.rawText(0)).isNotEmpty();
         assertThrows(IOException.class, () -> r.rawText(1));
-        // .d 가 없음
+        // .d is missing
         Files.delete(dat);
         Revlog r2 = Revlog.open(idx, dat);
         assertThrows(IOException.class, () -> r2.rawText(0));
@@ -294,9 +294,9 @@ class RevlogFormatTest {
     void F31_부모_base_길이_범위_오류는_그_개정만_막는다() throws Exception {
         TestRevlogWriter w = new TestRevlogWriter(false, true);
         w.addFull(b("ok0"), -1, -1, 0, UNCOMPRESSED_U);
-        w.add(b("badparent"), 7, -1, 0, 1, TestRevlogWriter.chunk(b("badparent"), UNCOMPRESSED_U)); // p1 = 7 (범위 밖)
-        w.add(b("badp2"), 0, 2, 0, 2, TestRevlogWriter.chunk(b("badp2"), UNCOMPRESSED_U)); // p2 = 자기 자신
-        w.add(b("basefar"), 0, -1, 0, 9, TestRevlogWriter.chunk(b("basefar"), UNCOMPRESSED_U)); // base 범위 밖
+        w.add(b("badparent"), 7, -1, 0, 1, TestRevlogWriter.chunk(b("badparent"), UNCOMPRESSED_U)); // p1 = 7 (out of range)
+        w.add(b("badp2"), 0, 2, 0, 2, TestRevlogWriter.chunk(b("badp2"), UNCOMPRESSED_U)); // p2 = itself
+        w.add(b("basefar"), 0, -1, 0, 9, TestRevlogWriter.chunk(b("basefar"), UNCOMPRESSED_U)); // base out of range
         w.add(b("base-neg"), 0, -1, 0, -2, TestRevlogWriter.chunk(b("base-neg"), UNCOMPRESSED_U));
         w.addFull(b("ok5"), 0, -1, 0, UNCOMPRESSED_U);
         Revlog r = open(w);
@@ -314,12 +314,12 @@ class RevlogFormatTest {
         w.addFull(b("x"), -1, -1, 0, UNCOMPRESSED_U);
         w.write(idx, dat);
         byte[] i = Files.readAllBytes(idx);
-        // 0번 항목: 전체 글 길이 칸(12)을 2^31-1 로(선언만 크고 실제 데이터는 작다)
+        // entry 0: set the full length field (offset 12) to 2^31-1 (a large declaration, but the actual data is small)
         ByteBuffer.wrap(i).putInt(12, Integer.MAX_VALUE);
         Files.write(idx, i);
         Revlog r = Revlog.open(idx, dat);
         assertThrows(IOException.class, () -> r.rawText(0));
-        // 저장 길이를 음수로
+        // make the stored length negative
         ByteBuffer.wrap(i).putInt(12, 1).putInt(8, -5);
         Files.write(idx, i);
         Revlog r2 = Revlog.open(idx, dat);
@@ -332,7 +332,7 @@ class RevlogFormatTest {
         w.addFull(b("x"), -1, -1, 0, ZLIB);
         w.write(idx, dat);
         byte[] good = Files.readAllBytes(idx);
-        // 판 2, 3, 57005 는 거절
+        // versions 2, 3 and 57005 are rejected
         for (int version : new int[] {2, 3}) {
             byte[] c = good.clone();
             ByteBuffer.wrap(c).putInt(0, (3 << 16) | version);
@@ -340,7 +340,7 @@ class RevlogFormatTest {
             RepoFormatException e = assertThrows(RepoFormatException.class, () -> Revlog.open(idx, dat));
             assertThat(e.getMessage()).startsWith("unknown version (" + version + ") in revlog f.i");
         }
-        // 판 1 에 알 수 없는 표시(0x10 등)는 거절, 0x0004 와 0x0008 은 허용(F-20)
+        // an unknown flag on version 1 (such as 0x10) is rejected; 0x0004 and 0x0008 are allowed (F-20)
         byte[] c = good.clone();
         ByteBuffer.wrap(c).putInt(0, (0x13 << 16) | 1);
         Files.write(idx, c);
@@ -352,19 +352,19 @@ class RevlogFormatTest {
             Files.write(idx, g);
             assertThat(Revlog.open(idx, dat).rawText(0)).isEqualTo(b("x"));
         }
-        // 판 0(헤더 전체 0) 에 표시가 있으면 거절
+        // flags on version 0 (all-zero header) are rejected
         byte[] z = good.clone();
         ByteBuffer.wrap(z).putInt(0, 1 << 16);
         Files.write(idx, z);
         RepoFormatException e0 = assertThrows(RepoFormatException.class, () -> Revlog.open(idx, dat));
         assertThat(e0.getMessage()).startsWith("unknown flags (0x01) in version 0 revlog");
-        // 판 57005 에 표시가 없으면 모르는 판(표시가 있을 때만 "unknown flags", F-20)
+        // version 57005 without flags is an unknown version ("unknown flags" is reported only when flags are present, F-20)
         byte[] deadPlain = good.clone();
         ByteBuffer.wrap(deadPlain).putInt(0, 0xdead);
         Files.write(idx, deadPlain);
         RepoFormatException ep = assertThrows(RepoFormatException.class, () -> Revlog.open(idx, dat));
         assertThat(ep.getMessage()).startsWith("unknown version (57005) in revlog f.i");
-        // 판 57005 에 표시
+        // version 57005 with flags
         byte[] dead = good.clone();
         ByteBuffer.wrap(dead).putInt(0, (3 << 16) | 0xdead);
         Files.write(idx, dead);
@@ -400,13 +400,13 @@ class RevlogFormatTest {
         TestRevlogWriter w = new TestRevlogWriter(true, true);
         w.addFull(b("normal"), -1, -1, 0, ZLIB);
         int c = w.addFull(tomb, 0, -1, Revlog.FLAG_CENSORED, ZLIB);
-        w.corruptNode(c); // 검열 개정의 node 는 지워진 원래 글의 것이다
+        w.corruptNode(c); // the node of a censored revision belongs to the original text that was erased
         Revlog r = open(w);
         assertThat(r.rawText(1)).isEqualTo(tomb);
         RepoFormatException e = assertThrows(RepoFormatException.class, () -> Filelog.of(r, false).content(1));
         assertThat(e.kind()).isEqualTo(HgErrorKind.CENSORED);
         assertThat(e.getMessage()).startsWith("censored node: ").hasSize("censored node: ".length() + 12);
-        // F-37a censor.policy=ignore: 빈 내용, 저장 글과 node 는 그대로
+        // F-37a censor.policy=ignore: empty content; the stored text and node are unchanged
         assertThat(Filelog.of(r, true).content(1)).isEmpty();
         assertThat(Filelog.of(r, true).metadata(1)).isEmpty();
         assertThat(r.rawText(1)).isEqualTo(tomb);
@@ -434,7 +434,7 @@ class RevlogFormatTest {
         w.addFull(stored, -1, -1, 0, ZLIB);
         w.addFull(escaped, -1, -1, 0, ZLIB);
         w.addFull(plain, -1, -1, 0, ZLIB);
-        w.addFull(b("\1\nnever ends"), -1, -1, 0, ZLIB); // 머리가 닫히지 않음: 손상
+        w.addFull(b("\1\nnever ends"), -1, -1, 0, ZLIB); // the header is never closed: corruption
         Revlog r = open(w);
         Filelog f = Filelog.of(r, false);
         assertThat(f.content(0)).isEqualTo(b("body\n"));
@@ -445,7 +445,7 @@ class RevlogFormatTest {
         assertThat(f.metadata(2)).isEmpty();
         assertThrows(IOException.class, () -> f.content(3));
         assertThrows(IOException.class, () -> f.metadata(3));
-        // 흘려 쓰기도 같다
+        // streamed reads give the same result
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         assertThat(f.content(0, out)).isEqualTo(5);
         assertThat(out.toByteArray()).isEqualTo(b("body\n"));
@@ -487,7 +487,7 @@ class RevlogFormatTest {
                 }
             }
         }
-        // 한 글자 접두어는 40개 개정 가운데 여럿에 맞는다(0/1/여럿을 구별: 길이로)
+        // a one-character prefix matches several of the 40 revisions (distinguish 0, 1 and many by length)
         int many = 0;
         for (char c : "0123456789abcdef".toCharArray()) {
             many = Math.max(many, r.findByPrefix(String.valueOf(c)).length);
@@ -496,7 +496,7 @@ class RevlogFormatTest {
         assertThat(r.findByPrefix("")).hasSize(r.count());
         assertThat(r.findByPrefix("zz")).isEmpty();
         assertThat(r.findByPrefix("0".repeat(41))).isEmpty();
-        // 저장된 delta: 개정 1 은 개정 0 에 대한 delta, 개정 0 은 전체 글
+        // stored delta: revision 1 is a delta against revision 0, revision 0 is a full text
         assertThat(r.deltaParent(1)).isEqualTo(0);
         assertThat(r.storedDelta(1)).isEqualTo(delta(4, 8, b("XXXX")));
         assertThat(r.deltaParent(0)).isEqualTo(-1);

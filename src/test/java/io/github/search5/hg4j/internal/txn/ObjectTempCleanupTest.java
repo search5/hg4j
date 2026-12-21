@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 객체 폴더에 객체를 쓰다 죽은 프로세스가 남긴 임시 파일의 정리(S09 L-4a). 살아 있는 다른 프로세스가 쓰는 것과
- * 이 라이브러리의 것이 아닌 파일은 지우지 않는다.
+ * Cleanup of temporary files left in the object folder by a process that died while writing an object (S09 L-4a). Files being written by another live process
+ * and files that do not belong to this library are not deleted.
  */
 @Tag("serial")
 class ObjectTempCleanupTest {
@@ -160,7 +160,7 @@ class ObjectTempCleanupTest {
                     assertThat(ProcSupport.java(Bundler.class, repo.toString(), folder.resolve("b.hg").toString(), "die").rc())
                             .isEqualTo(9);
                 }
-                // 같은 폴더에 다시 만들면 지운다
+                // recreating it in the same folder deletes it
                 assertThat(ProcSupport.java(Bundler.class, repo.toString(), folder.resolve("b.hg").toString(), "ok").rc()).isZero();
                 assertThat(files(folder)).containsExactly(".hg4j-bundle-mine.tmp", "b.hg");
                 assertThat(Files.getPosixFilePermissions(folder.resolve("b.hg")))
@@ -190,7 +190,7 @@ class ObjectTempCleanupTest {
         }
     }
 
-    /** 객체 하나를 쓰는 다른 JVM. mark, go 가 없으면 도중에 끝나고, 있으면 도중에 mark 를 만들고 go 를 기다린 뒤 마저 쓴다. */
+    /** Another JVM that writes one object. Without mark and go it ends midway; with them it creates mark midway, waits for go and then finishes writing. */
     public static final class Writer {
         private Writer() {}
 

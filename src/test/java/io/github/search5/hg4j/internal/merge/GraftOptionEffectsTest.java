@@ -32,8 +32,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 호출 시험이 없던 {@code GraftCommand.setLogSourceNote} 와 {@code setSkipEmpty} 의 효과. 저장소는 실제 hg 로 만들고(저장소를
- * 만드는 도구일 뿐 기대값은 명세 문장: 설명 뒤에 {@code \n(grafted from <40자>)}, 빈 결과는 기본이 빈 changeset 을 만들고 skipEmpty 면 만들지 않음).
+ * Effects of {@code GraftCommand.setLogSourceNote} and {@code setSkipEmpty}, which had no calling test. The repository is built
+ * with a real hg (only as a tool to build it; the expected values come from the specification text: {@code \n(grafted from <40 characters>)}
+ * after the description, and an empty result creates an empty changeset by default but none with skipEmpty).
  */
 class GraftOptionEffectsTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -55,7 +56,7 @@ class GraftOptionEffectsTest {
         return NodeId.fromHex(sh(r, "hg log -r " + rev + " -T '{node}'"));
     }
 
-    /** 0 뿌리, 1 목적지(x 더함), 2 원본(a 의 line 3 을 바꿈), 3 목적지 쪽에서 같은 변경을 따로 한 것(2 를 graft 하면 빈 결과). */
+    /** 0 root, 1 destination (adds x), 2 source (changes line 3 of a), 3 the same change made separately on the destination side (grafting 2 gives an empty result). */
     private static Path repo(Path work) throws Exception {
         Path r = Files.createDirectories(work.resolve("r"));
         sh(r, "hg init .\ntext > a; c base\necho x > x; c dest\nat 0; sed -i 's/line 3/SRC/' a; c src\n"
@@ -74,7 +75,7 @@ class GraftOptionEffectsTest {
                 var plain = (GraftOutcome.Applied) hg.graft().setDestination(node(r, 1)).setSources(List.of(src)).setUser(USER).setDate(WHEN).setDryRun(true).call();
                 var noted = (GraftOutcome.Applied) hg.graft().setDestination(node(r, 1)).setSources(List.of(src)).setUser(USER).setDate(WHEN)
                         .setLogSourceNote(true).setDryRun(true).call();
-                // 설명이 다르므로 만들어질 node 가 다르다
+                // the description differs, so the node to be created differs
                 assertThat(noted.steps().get(0).result()).isNotEqualTo(plain.steps().get(0).result());
                 var real = (GraftOutcome.Applied) hg.graft().setDestination(node(r, 1)).setSources(List.of(src)).setUser(USER).setDate(WHEN)
                         .setLogSourceNote(true).call();

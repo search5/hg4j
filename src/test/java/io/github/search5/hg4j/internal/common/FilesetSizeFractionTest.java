@@ -21,8 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 
 /**
- * S16 M-6c: 단위가 붙은 소수 값 하나는 마지막 쓴 자릿수를 1 올린 값 앞까지의 구간이고, 단위 없는 소수는 어느 자리에서든 오류다.
- * 기대값은 hg 7.2 의 {@code hg files "set:size(...)"} 관찰.
+ * S16 M-6c: a single decimal value with a unit selects the range up to just before the value with its last written digit incremented
+ * by one, and a decimal without a unit is an error in any position. Expected values were observed from {@code hg files "set:size(...)"}
+ * of hg 7.2.
  */
 class FilesetSizeFractionTest {
     @Test

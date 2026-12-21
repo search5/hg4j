@@ -44,7 +44,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 객체 받기의 규칙(S08 R-90, R-90a, R-90b): 못 받아도 계속 받고, 선언보다 긴 본문과 틀린 이름은 저장소에 남지 않는다. */
+/** Rules for receiving objects (S08 R-90, R-90a, R-90b): receiving continues when an object cannot be fetched, and a body longer than declared or a malformed name never remains in the repository. */
 class S08RemoteObjectsTest {
     private Path work;
     private HttpServer server;
@@ -96,7 +96,7 @@ class S08RemoteObjectsTest {
             } else if (path.equals("/o/" + goodOid)) {
                 body = "hello lfs".getBytes(StandardCharsets.UTF_8);
             } else if (path.equals("/o/" + longOid)) {
-                body = "a".repeat(3000).getBytes(StandardCharsets.UTF_8); // 선언(3 바이트)보다 길다
+                body = "a".repeat(3000).getBytes(StandardCharsets.UTF_8); // longer than the declaration (3 bytes)
             } else {
                 body = new byte[0];
                 status = 404;
@@ -129,7 +129,7 @@ class S08RemoteObjectsTest {
                     new ObjectFetch.Want(false, "../../../etc/passwd", 4, "d".getBytes(StandardCharsets.UTF_8), null),
                     new ObjectFetch.Want(false, good, 9, "again".getBytes(StandardCharsets.UTF_8), null)));
             ObjectFetch.Result r = RemotePull.fetchObjects(p, wants);
-            assertThat(r.fetchedCount()).isEqualTo(2); // 같은 객체를 가리키는 두 항목
+            assertThat(r.fetchedCount()).isEqualTo(2); // two entries pointing to the same object
             assertThat(r.failures()).extracting(f -> f.want().id() + ":" + f.reason()).containsExactlyInAnyOrder(
                     longer + ":MISMATCH", err + ":MISSING_AT_SOURCE", "../../../etc/passwd:NOT_AVAILABLE");
             LfsObjectDir dir = LfsObjectDir.of(repo.layout());
@@ -139,12 +139,12 @@ class S08RemoteObjectsTest {
                 assertThat(s.filter(Files::isRegularFile).map(x -> x.getFileName().toString())
                         .filter(n -> n.contains("tmp") || n.contains("lfs-") || n.startsWith("recv")).toList()).isEmpty();
             }
-            // 형식이 틀린 이름은 경로나 요청에 쓰지 않고, 같은 oid 는 한 번만 묻고 받는다(R-90b)
+            // a malformed name is never used in a path or request, and the same oid is asked for and fetched only once (R-90b)
             assertThat(requests).noneMatch(x -> x.contains("passwd"));
             assertThat(batchBodies).hasSize(1);
             assertThat(batchBodies.get(0)).doesNotContain("passwd");
             assertThat(batchBodies.get(0).split(good, -1)).hasSize(2);
-            // 응답이 준 header 만 객체 요청에 붙는다
+            // only headers given by the response are attached to the object request
             assertThat(requests).contains("GET /o/" + good + " 1");
         } finally {
             repo.close();
@@ -163,11 +163,11 @@ class S08RemoteObjectsTest {
             var p = new RemotePull.Params(repo, RemoteUrl.parse("ssh://u@127.0.0.1:1/repo"));
             p.policy = AddressPolicy.builder().allow("127.0.0.1").build();
             List<ObjectFetch.Want> wants = List.of(new ObjectFetch.Want(false, good, 9, "a".getBytes(StandardCharsets.UTF_8), null));
-            // lfs 주소가 없으면 hg 처럼 받을 길이 없다(S09 L-39): 못 받음으로 남고 접속하지 않는다
+            // without an lfs address there is no way to fetch, as in hg (S09 L-39): it stays unreceived and no connection is made
             ObjectFetch.Result none = RemotePull.fetchObjects(p, wants);
             assertThat(none.failures()).extracting(f -> f.reason().name()).containsExactly("NO_SOURCE");
             assertThat(requests).isEmpty();
-            // 응용이 준 주소가 있으면 그것으로 받는다
+            // if the application supplies an address, it is used for fetching
             p.lfsUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/lfs";
             ObjectFetch.Result got = RemotePull.fetchObjects(p, wants);
             assertThat(got.fetchedCount()).isEqualTo(1);
@@ -212,7 +212,7 @@ class S08RemoteObjectsTest {
                 new ObjectFetch.Want(false, good, 9, "a".getBytes(StandardCharsets.UTF_8), null))));
     }
 
-    /** R-121: 여러 번 해도 같고(두 번째는 받을 것이 없음), 동시에 해도 서로 망치지 않는다(객체 하나가 온전하고 임시 파일이 안 남음). */
+    /** R-121: repeating gives the same result (the second run has nothing to fetch), and concurrent runs do not corrupt each other (one intact object and no temporary file left). */
     @Test
     void refetchingIsRepeatableAndSafeWhenRunConcurrently() throws Exception {
         String good = sha256("hello lfs".getBytes(StandardCharsets.UTF_8));
@@ -224,7 +224,7 @@ class S08RemoteObjectsTest {
             ObjectFetch.Result again = fetch(repo, good);
             assertThat(again.failures()).isEmpty();
             assertThat(LfsObjectDir.of(repo.layout()).length(good)).isEqualTo(9);
-            // 지우고 네 갈래가 동시에 받는다
+            // delete it, then four parallel tasks fetch at the same time
             Path obj = work.resolve("dst/.hg/store/lfs/objects/" + good.substring(0, 2) + "/" + good.substring(2));
             Files.delete(obj);
             java.util.concurrent.ExecutorService pool = Executors.newFixedThreadPool(4);
@@ -252,7 +252,7 @@ class S08RemoteObjectsTest {
         }
     }
 
-    /** R-92: 사용자 캐시를 켜도 원격에서 받는 길은 캐시를 원본으로 보지 않고(원본에 요청이 감) 받은 객체를 캐시에 두지도 않는다. */
+    /** R-92: even with the user cache enabled, the remote fetch path does not treat the cache as the source (the request goes to the origin) and does not store fetched objects in the cache. */
     @Test
     void theUserCacheIsNeitherReadNorWrittenByAnObjectFetch() throws Exception {
         String good = sha256("hello lfs".getBytes(StandardCharsets.UTF_8));
@@ -278,9 +278,9 @@ class S08RemoteObjectsTest {
     }
 
     /**
-     * R3b2-15: LFS batch 응답의 이상한 모양(요청하지 않은 oid, 같은 oid 두 번, 다른 size, 상대나 빈 href, 모르는 scheme, 금지 머리, 모자란
-     * 객체 수)은 작업을 망가뜨리지 않는다. 받은 객체는 해시와 크기가 맞는 것만 남고 요청한 객체 가운데 못 받은 것은 목록에 남는다.
-     * 응답이 준 {@code Host}, {@code Content-Length} 머리는 요청에 실리지 않는다(요청 오염과 호스트 바꿔치기).
+     * R3b2-15: unusual shapes of an LFS batch response (an oid that was not requested, the same oid twice, a different size, a relative or empty href, an unknown scheme, a forbidden header, too few
+     * objects) do not break the job. Only fetched objects whose hash and size match are kept, and requested objects that could not be fetched stay in the list.
+     * The {@code Host} and {@code Content-Length} headers given by the response are not carried into the request (request contamination and host spoofing).
      */
     @Test
     void oddBatchAnswersAreSurvivedAndForbiddenHeadersAreNotSent() throws Exception {

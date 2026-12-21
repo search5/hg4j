@@ -25,7 +25,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S18 시험 공용: 정답 저장소 묶음(vectors/S18/repos.tar.xz)에서 복사본을 열고 개정 번호의 node 를 찾는다. */
+/** Shared S18 test support: opens copies of the recorded repositories (vectors/S18/repos.tar.xz) and finds the node of a revision number. */
 final class S18Support {
     static final HgScope V = HgScope.VISIBLE;
     static final HgScope S = HgScope.INCLUDING_SECRET;
@@ -43,12 +43,12 @@ final class S18Support {
         return Hg.open(root.resolve(name), OpenOptions.defaults().scope(scope));
     }
 
-    /** 가려진 것까지 모두 보이는 핸들로 개정 번호의 node 를 얻는다. */
+    /** Returns the node of a revision number, using a handle that sees everything including hidden revisions. */
     static NodeId node(Hg hg, long rev) throws Exception {
         return hg.includingSecretAndHidden().resolve().setSelector(new RevisionSelector.Rev(rev)).call();
     }
 
-    /** 풀이 결과의 오류 종류(풀리면 "OK"). */
+    /** Error kind of a resolution, or "OK" when it resolves. */
     static String kind(Hg hg, RevisionSelector sel) throws Exception {
         try {
             hg.resolve().setSelector(sel).call();

@@ -30,7 +30,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-/** S11 정답 중 파일과 manifest 묶음: cat, manifest, entry, tree, info, copysource, ancestors. */
+/** The file and manifest group of the S11 reference vectors: cat, manifest, entry, tree, info, copysource and ancestors. */
 class S11FilesVectorTest {
     private interface Handler {
         List<String> answer(Query q, RepoState st, List<?> a) throws Exception;
@@ -44,7 +44,7 @@ class S11FilesVectorTest {
                 continue;
             }
             if ("big".equals(row.get("repo"))) {
-                continue; // heavyTest 가 맡는다
+                continue; // covered by the heavy test
             }
             total++;
             boolean secret = row.get("s") != null && ((Number) row.get("s")).intValue() == 1;

@@ -24,9 +24,9 @@ import java.nio.file.Path;
 import java.util.Set;
 
 /**
- * 규모 측정용 실행 파일(시험이 아님; V12). 별도 JVM 으로 띄워 /usr/bin/time 으로 시간과 최대 RSS 를 잰다.
- * 사용: {@code ssh-serve 작업폴더}(작업폴더/src 가 서버 저장소; 포트, 지문, 키 파일을 한 줄로 찍고 표준 입력이 닫힐 때까지 대기),
- * {@code pull-http URL 대상저장소}, {@code pull-ssh 포트 지문 키파일 대상저장소 경로}.
+ * Scale-measurement launcher (not a test; V12). Run it in a separate JVM under /usr/bin/time to measure elapsed time and peak RSS.
+ * Usage: {@code ssh-serve workdir} (workdir/src is the server repository; prints port, fingerprint and key file on one line, then waits until standard input closes),
+ * {@code pull-http URL targetRepo}, {@code pull-ssh port fingerprint keyFile targetRepo path}.
  */
 public final class PullBench {
     private PullBench() {}

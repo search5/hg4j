@@ -32,9 +32,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S11 9절(읽기 보강 27번): 이 라이브러리가 만든 tar 계열과 zip 계열을 우리 시험 도구가 아닌 독립 도구(파이썬 {@code tarfile},
- * {@code zipfile}, 시스템의 {@code tar}, {@code unzip}, {@code 7z})로 읽고, 실제 hg 가 같은 개정으로 만든 같은 종류의 압축 파일을 같은 도구로
- * 읽은 결과와 구성원 단위로 견준다(이름, 종류, 모드, 크기, SHA-1, 시각, 링크 대상).
+ * S11 section 9 (read hardening item 27): the tar-family and zip-family archives made by this library are read with independent
+ * tools rather than our own test helpers (Python {@code tarfile} and {@code zipfile}, the system {@code tar}, {@code unzip} and
+ * {@code 7z}) and compared member by member (name, type, mode, size, SHA-1, time, link target) with the same kind of archive that
+ * real hg makes from the same revision and reads with the same tools.
  */
 class S11ArchiveCrossReadTest {
     private static final String NODE = "2fbd8bdd5c44e9c9fe3743840902b79bea3568c1";
@@ -109,7 +110,7 @@ class S11ArchiveCrossReadTest {
                     String b = run(scripts, "python3", "-I", py.toString(), theirs.toString(), type);
                     assertThat(a).as("독립 도구로 읽은 %s 구성원", type).isEqualTo(b);
                     assertThat(a).contains("x/");
-                    // 시스템 도구의 무결성 검사
+                    // integrity check by the system tools
                     switch (type) {
                         case "tar", "tgz", "tbz2", "txz" -> {
                             List<String> ours1 = new ArrayList<>(List.of(run(scripts, "tar", "-tvf", ours.toString()).split("\n")));
@@ -134,7 +135,7 @@ class S11ArchiveCrossReadTest {
         }
     }
 
-    /** 100바이트를 넘는 긴 이름, UTF-8 아닌 이름, symlink 가 든 개정을 독립 도구로 읽어 hg 의 압축 파일과 견준다. */
+    /** Reads a revision containing a name longer than 100 bytes, a non-UTF-8 name and a symlink with independent tools and compares it with hg's archive. */
     @Test
     void longNonUtf8AndSymlinkMembersReadTheSameAsHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available() && has("python3"));
@@ -150,7 +151,7 @@ class S11ArchiveCrossReadTest {
                     + "echo latin > \"$(printf 'caf\\351')\"; echo han > '\ud55c\uae00'; ln -s $d/$d/$n longlink; ln -s \"$(printf 'caf\\351')\" rawlink; "
                     + "echo x > exe; chmod +x exe; /usr/bin/hg commit -A -q -u t -d '1700000000 0' -m names");
             String node = run(repo, "bash", "-c", "HGRCPATH=/dev/null /usr/bin/hg log -r tip -T '{node}'").trim();
-            // 표준판 hg 7.2 는 UTF-8 아닌 이름이 든 zip 을 만들다 예외로 끝나므로 zip 은 그 두 구성원을 뺀 자식 개정으로 견준다
+            // standard hg 7.2 ends with an exception while building a zip that contains non-UTF-8 names, so the zip is compared on a child revision without those two members
             run(repo, "bash", "-c", "set -e; export HGRCPATH=/dev/null; /usr/bin/hg rm -q \"$(printf 'caf\\351')\" rawlink; /usr/bin/hg commit -q -u t -d '1700000000 0' -m utf8");
             String utf8Node = run(repo, "bash", "-c", "HGRCPATH=/dev/null /usr/bin/hg log -r tip -T '{node}'").trim();
             String[][] kinds = {{"tar", "x.tar"}, {"tgz", "x.tgz"}, {"zip", "x.zip"}};
@@ -175,7 +176,7 @@ class S11ArchiveCrossReadTest {
         }
     }
 
-    /** {@code tar -tvf} 줄에서 날짜와 시각 칸을 뺀다(소유자 칸 이후 크기까지만 비교). */
+    /** Removes the date and time columns from a {@code tar -tvf} line (only the part from the owner column up to the size is compared). */
     private static List<String> stripTimes(List<String> lines) {
         List<String> out = new ArrayList<>();
         for (String l : lines) {

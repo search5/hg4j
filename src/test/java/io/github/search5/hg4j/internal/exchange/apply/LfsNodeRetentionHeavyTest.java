@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 받기는 LFS 개정마다의 node 확인 자료를 요청 끝까지 쥔다. 원격이 준 긴 포인터 글(추가 키, 복사 경로)을 그대로 쥐지
- * 않아야 하고, 개정 20만 개도 -Xmx256m 안이어야 한다.
+ * The receive path keeps per-revision node verification data for every LFS revision until the request ends. It must not retain the long pointer text supplied by the remote (extra keys, copy paths),
+ * and 200,000 revisions must still fit in {@code -Xmx256m}.
  */
 @Tag("heavy")
 class LfsNodeRetentionHeavyTest {

@@ -40,8 +40,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 병합, graft 가 새로 쓰는 LFS 개정의 128 MiB 글도 {@code -Xmx256m} 에서 객체 폴더에 놓인다
- * (이전에는 {@code LfsObjectAccess.read} 가 크기 짐작 없이 자라는 배열로 읽어 힙에 한 글의 두 배가 순간 들었다).
+ * A 128 MiB LFS revision newly written by merge or graft is placed into the object directory under {@code -Xmx256m}
+ * (the content is streamed instead of being read through a growing array, so the heap never holds two copies of one file).
  */
 class MergeLfsBigHeavyTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -69,7 +69,7 @@ class MergeLfsBigHeavyTest {
         return dir;
     }
 
-    /** 이력은 달라도 내용이 같은 128 MiB LFS 파일을 병합하면 부모가 둘인 새 LFS 개정을 쓴다. */
+    /** Merging a 128 MiB LFS file whose histories differ but whose contents are equal writes a new LFS revision with two parents. */
     @Test
     @Tag("heavy")
     void 병합이_쓰는_128MiB_LFS_개정은_힙에_두_벌_올리지_않는다() throws Exception {
@@ -95,7 +95,7 @@ class MergeLfsBigHeavyTest {
         }
     }
 
-    /** 128 MiB LFS 파일을 바꾼 changeset 을 graft 하면 새 LFS 개정을 쓴다(부모가 다르므로). */
+    /** Grafting a changeset that changed a 128 MiB LFS file writes a new LFS revision (its parent differs). */
     @Test
     @Tag("heavy")
     void graft_가_옮기는_128MiB_LFS_개정은_힙에_두_벌_올리지_않는다() throws Exception {
@@ -120,8 +120,8 @@ class MergeLfsBigHeavyTest {
     }
 
     /**
-     * 두 쪽이 서로 다른 줄을 바꾼 LFS 글의 줄 병합. 기본 20 MiB 는 {@code -Xmx256m}. 다른 크기는 환경 변수
-     * {@code LFS_LINE_MIB}(최소 힙 측정: {@code -Pheavy.xmx}).
+     * Line-level merge of an LFS file whose two sides changed different lines. The default size is 20 MiB under {@code -Xmx256m}; another size comes from the environment variable
+     * {@code LFS_LINE_MIB} (for measuring the minimum heap, combine it with {@code -Pheavy.xmx}).
      */
     @Test
     @Tag("heavy")
@@ -129,7 +129,7 @@ class MergeLfsBigHeavyTest {
         Assumptions.assumeTrue(TestHg.available());
         long bytes = Long.parseLong(System.getenv().getOrDefault("LFS_LINE_MIB", "20")) << 20;
         long last = bytes / 64 - 1;
-        // 흘려 만드는 글(시험 쪽이 힙에 들지 않음): 64바이트 줄, 이쪽은 첫 줄, 저쪽은 마지막 줄을 바꾼다
+        // the content is generated as a stream so the test itself stays off the heap: 64-byte lines; ours changes the first line, theirs changes the last
         Path work = SafeFiles.newTempDir("mlfsline");
         try {
             Path dir = newRepo(work);

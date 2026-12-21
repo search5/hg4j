@@ -23,9 +23,9 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * S01 F-49 읽기 쪽(R3-03): 명세 S16 T-5 와 S15 V-13 의 규칙을 구현이 지키는지 확인한다. 시각이 수로 읽히면(소수, 지수 꼴, 음수,
- * 32비트 밖) 정수로 받고 범위를 검사하지 않으며, 시간대가 정수가 아니면 0, 정수이면 범위 밖이어도 그 값이다. 시각이 수가 아니거나
- * 시간대 칸이 없으면 해석할 수 없는 글이다. (이 읽기 규칙은 S01 F-49 의 "읽는 규칙 정리"에 올라 있다.)
+ * S01 F-49 read side (R3-03): verifies that the implementation follows the rules of spec S16 T-5 and S15 V-13. If the timestamp parses as a number (fractional, exponent form, negative,
+ * outside 32 bits) it is accepted as an integer without a range check; a time zone that is not an integer reads as 0, and an integer time zone is kept even if out of range. A timestamp that is not a number, or a missing
+ * time zone field, makes the text unparseable. (These read rules are part of the S01 F-49 reading rules.)
  */
 class ChangesetDateReadTest {
     private static ChangesetData parse(String date) throws IOException {
@@ -42,7 +42,7 @@ class ChangesetDateReadTest {
         assertThat(parse("-99999999999 0").time()).isEqualTo(-99999999999L);
     }
 
-    /** 정규식 없이 푸는 빠른 길(큰 훑기용)이 원래 규칙과 같은 값을 낸다. */
+    /** The fast path that parses without a regular expression (used for large scans) gives the same values as the original rules. */
     @Test
     void 정수_꼴_시각의_빠른_길은_원래_규칙과_같다() throws Exception {
         assertThat(parse("0 0").time()).isZero();
@@ -56,7 +56,7 @@ class ChangesetDateReadTest {
         }
     }
 
-    /** 머리만 읽는 길은 같은 머리 필드와 같은 오류를 내고 파일 목록과 설명만 비운다. */
+    /** Reading only the header yields the same header fields and the same errors as a full read, and leaves just the file list and the description empty. */
     @Test
     void 머리만_읽으면_extra_는_같고_파일과_설명은_비어_있다() throws Exception {
         byte[] text = ("0".repeat(40) + "\nuser <u@e>\n5 0 branch:b\0close:1\nf1\nf2\n\nmessage\nmore").getBytes(StandardCharsets.ISO_8859_1);
@@ -90,7 +90,7 @@ class ChangesetDateReadTest {
         }
     }
 
-    /** 실제 hg 7.2 는 extra 의 모르는 이스케이프와 홀로 있는 끝 백슬래시에 예외로 죽는다(관찰 2026-12-04): 조용히 고치지 않고 거절한다. */
+    /** A real hg 7.2 crashes with an exception on an unknown escape in {@code extra} and on a lone trailing backslash; this library does not silently repair such text but rejects it. */
     @Test
     void extra_의_모르는_이스케이프와_끝의_홀로_있는_백슬래시는_거절한다() throws Exception {
         for (String bad : new String[] {"k:a\\x", "k:a\\", "k\\q:v"}) {

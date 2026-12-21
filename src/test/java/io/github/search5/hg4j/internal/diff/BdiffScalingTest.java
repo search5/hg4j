@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
-/** 길게 이어진 맞는 줄에서 작업량이 줄 수에 거의 선형이어야 한다(성능 단위: 창마다 창 길이의 제곱을 하던 것을 고침). */
+/** On long runs of matching lines the amount of work must be nearly linear in the number of lines (a performance unit: this fixed a quadratic cost per window of the window length). */
 class BdiffScalingTest {
     private static byte[] text(int lines, int variantLine) {
         StringBuilder sb = new StringBuilder(lines * 14);

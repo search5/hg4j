@@ -34,9 +34,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S07 1절 4항: 변경 파트가 없는 bundle2 {@code unbundle} 에서도 hg 처럼 트랜잭션을 열고
- * {@code prewlock, prelock, pretxnopen, pretxnclose, txnclose} 훅을 돌린다. 단 바뀐 것이 없으면 {@code undo} 를 덮지 않는다
- * (S02 A-63, S13 X-10; hg 는 빈 undo 로 덮는다: 의도적 차이).
+ * S07 section 1 item 4: a bundle2 {@code unbundle} with no change parts still opens a transaction and runs the {@code
+ * prewlock, prelock, pretxnopen, pretxnclose, txnclose} hooks, as hg does. Unlike hg, which overwrites {@code undo}
+ * with an empty one, nothing changed here, so {@code undo} is left alone (S02 A-63, S13 X-10; an intentional
+ * difference).
  */
 class EmptyBundle2TxnHooksHgTest {
     private static byte[] i32(int v) {

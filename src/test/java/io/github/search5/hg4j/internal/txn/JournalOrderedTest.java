@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 닫을 때 {@code journal} 을 늘어놓는 임시 파일 {@code journal.ordered}(절 6606; S02 A-83): 그 파일을 쓰거나 바꾸는 호출에서
- * 죽어도 hg 와 라이브러리의 {@code recover} 가 작업 전으로 되돌리고, 남은 파일(다른 사용자의 것이라 쓸 수 없어도)이 다음 쓰기를 막지 않는다.
+ * The temporary file {@code journal.ordered} that lists {@code journal} at close time (section 6606; S02 A-83): if the process dies in a call that writes or changes it,
+ * both hg and the library {@code recover} return to the pre-operation state, and a leftover file (even one owned by another user and unwritable) does not block the next write.
  */
 class JournalOrderedTest {
     private Path root;
@@ -74,7 +74,7 @@ class JournalOrderedTest {
         assumeThat(ProcSupport.straceAvailable()).isTrue();
         Map<String, byte[]> before = ProcSupport.files(repo);
         int journals = 0;
-        for (int k = 1; k <= 2; k++) { // 1: 임시 파일 쓰기, 2: 이름 바꾸기
+        for (int k = 1; k <= 2; k++) { // 1: writing the temporary file, 2: renaming it
             Path r = root.resolve("k" + k);
             ProcSupport.copyTree(repo, r);
             Path temp = r.toRealPath().resolve(".hg/store/journal.ordered");
@@ -98,7 +98,7 @@ class JournalOrderedTest {
             }
             for (Path x : List.of(byHg, r)) {
                 Map<String, byte[]> after = ProcSupport.files(x);
-                after.remove("store/journal.ordered"); // 남은 임시 파일은 허용(A-46)
+                after.remove("store/journal.ordered"); // a leftover temporary file is allowed (A-46)
                 assertThat(ProcSupport.diff(before, after)).as(x.toString()).isNull();
                 assertThat(ProcSupport.hg(x, "verify", "-q").out()).isBlank();
             }

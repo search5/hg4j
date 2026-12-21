@@ -21,7 +21,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.zip.Inflater;
 
-/** diff 정답 비교 도구: git 이진 패치의 압축 줄을 풀린 내용의 SHA-1 과 길이로 바꾼다(DF-16, 재생기의 정규화와 같음). */
+/** Helper for comparing diff output with the reference: replaces the compressed lines of a git binary patch with the SHA-1 and length of the decompressed content (DF-16), the same normalization the reference replayer applies. */
 public final class DiffText {
     private static final HexFormat HEX = HexFormat.of();
 

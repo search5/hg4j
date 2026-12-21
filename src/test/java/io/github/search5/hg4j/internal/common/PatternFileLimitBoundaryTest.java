@@ -25,7 +25,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S16 S-8a: 모양 파일 한도의 직전은 받고 직후는 거절한다(R3b2-51). */
+/** S16 S-8a: a pattern file just below its limits is accepted and one just above is rejected (R3b2-51). */
 class PatternFileLimitBoundaryTest {
     private static boolean matches(Path root, String file) {
         return FilePatterns.pathArguments(root, List.of("include:" + file), null).matches("x".getBytes(StandardCharsets.UTF_8));
@@ -55,7 +55,7 @@ class PatternFileLimitBoundaryTest {
             assertThat(matches(root, "full")).isTrue();
             Files.writeString(root.resolve("over"), line + "#".repeat((1 << 20) - line.length() + 1));
             refused(root, "over");
-            // 세는 것에는 인자로 준 include: 하나도 든다
+            // the count includes the one include: given as an argument
             Files.writeString(root.resolve("many"), "x\n".repeat(99_999));
             assertThat(matches(root, "many")).isTrue();
             Files.writeString(root.resolve("more"), "x\n".repeat(100_000));

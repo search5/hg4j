@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * lfsFiles ALL 의 색인 캐시 측정: LFS 파일이 많은 저장소에서 ALL 조회가 개정마다 파일 목록(filelog)을 열어 얼마나
- * 걸리는지 잰다. 파일 수는 환경 변수 {@code LFSALL_FILES}(기본 3000). 결과는 표준 출력에 낸다(합격 기준 없음, 정상 동작만 확인).
+ * Index-cache measurement for lfsFiles ALL: on a repository with many LFS files, measures how long an ALL query takes when it opens the file list (filelog) of every revision.
+ * The number of files comes from the environment variable {@code LFSALL_FILES} (default 3000). Results go to standard output (no pass criterion; only correct operation is checked).
  */
 @Tag("measure")
 class LfsFilesAllMeasureTest {

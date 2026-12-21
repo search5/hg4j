@@ -25,10 +25,10 @@ import java.util.List;
 import vectors.Hex;
 
 /**
- * S05 wire 응답의 비교용 표준형. bundle2 는 파트 종류
- * (필수/권고), 파라미터, changeset/manifest/파일의 node, 부모, linknode, flags, 그 밖 파트의 내용을 보고 파트 순서, delta base,
- * {@code hgtagsfnodes} 와 {@code cache:rev-branch-cache}, stream 의 캐시와 nodemap 은 비교하지 않는다. wire 서버 시험(S05, 이후
- * S06, S09 서빙)이 함께 쓴다.
+ * Canonical forms of S05 wire responses, used for comparison. For bundle2 the canonical form records the part kind
+ * (mandatory or advisory), the parameters, the node, parents, linknode and flags of changeset, manifest and file entries, and the contents of other parts. It ignores part order, delta bases,
+ * the {@code hgtagsfnodes} and {@code cache:rev-branch-cache} parts, and the caches and nodemap in stream responses. Shared by the wire server tests (S05, and the S06 and S09 serving tests).
+ *
  */
 public final class WireCanon {
     private WireCanon() {}
@@ -38,8 +38,8 @@ public final class WireCanon {
     }
 
     /**
-     * 응답 bundle 의 개정마다 delta 를 풀어 node 를 다시 계산해 틀린 것을 {@code BAD-NODE <node>} 로 모은다(V09).
-     * 바탕은 서버 저장소에서 읽는다. 검열 개정과 LFS 개정(플래그가 0 이 아님)과 stream 응답은 건너뛴다.
+     * Resolves the delta of every revision in a response bundle, recomputes its node, and collects the mismatches as {@code BAD-NODE <node>} (V09).
+     * Delta bases are read from the server repository. Censored revisions, LFS revisions (non-zero flags) and stream responses are skipped.
      */
     public static List<String> badNodes(byte[] data, java.nio.file.Path repo) throws IOException {
         byte[] input = data;
@@ -65,7 +65,7 @@ public final class WireCanon {
         return bad;
     }
 
-    /** bundle2 또는 머리 없는 changegroup 01 의 표준형. */
+    /** Canonical form of a bundle2, or of a changegroup 01 without a bundle header. */
     public static List<String> bundle(byte[] data) throws IOException {
         if (data.length < 4 || !new String(data, 0, 4, StandardCharsets.ISO_8859_1).equals("HG20")) {
             byte[] withHead = new byte[data.length + 6];
@@ -214,7 +214,7 @@ public final class WireCanon {
         return out;
     }
 
-    /** {@code stream_out} 답의 표준형: 상태 줄이 {@code 0} 이 아니면 글 그대로, 아니면 항목 집합. */
+    /** Canonical form of a {@code stream_out} response: the text as is if the status line is not {@code 0}, otherwise the set of entries. */
     public static List<String> streamOut(byte[] data) throws IOException {
         if (data.length < 2 || data[0] != '0' || data[1] != '\n') {
             return List.of(new String(data, StandardCharsets.ISO_8859_1));

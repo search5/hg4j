@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** V22(R3b2-41 외): {@code .hgtags} 줄의 가장자리 모양에서 실제 hg 의 {@code tag} 와 이 라이브러리의 태그가 같은 node 를 만든다(같은 입력이면 changeset node 가 같다). */
+/** V22 (R3b2-41 and others): for edge-case shapes of {@code .hgtags} lines, the library's tag command must create the same changeset node as the real hg {@code tag} (identical input gives an identical node), or fail whenever hg fails. Skipped without hg. */
 class V22HgtagsShapesHgTest {
     private static final HgUser USER = new HgUser("t");
     private static final OffsetDateTime EPOCH = OffsetDateTime.of(1970, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);

@@ -43,8 +43,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 2026-12-07 에 보강된 S11 규칙(AN-7a, AN-11a, AN-13, H-8(다), H-8(다-1), T-10, DF-23)을 실제 hg(블랙박스)가 만든 저장소에서 hg 의 출력과
- * 견준다(AN-13 은 hg 의 {@code -B} 가 효과가 없어 견주지 않고 기대 출력을 직접 단언한다).
+ * Compares the S11 rules AN-7a, AN-11a, AN-13, H-8(c), H-8(c-1), T-10 and DF-23 with hg's output on repositories built by real hg
+ * (a black box). AN-13 is not compared, because hg's {@code -B} has no effect; the expected output is asserted directly instead.
  */
 class IQueryHistoryHgTest {
     private static final String PRELUDE = """
@@ -116,7 +116,7 @@ class IQueryHistoryHgTest {
         return run(repo, a.toArray(String[]::new));
     }
 
-    /** 파일이 있는 모든 보이는 개정에서 hg 와 같다. */
+    /** Matches hg at every visible revision that has the file. */
     private static int compareAnnotate(Path repo, Hg hg, String path) throws Exception {
         List<NodeId> all = nodes(repo);
         List<String> revs = run(repo, "log", "-r", "all()", "-T", "{rev}\n").lines().toList();
@@ -177,7 +177,7 @@ class IQueryHistoryHgTest {
                     assertThat(ours(g)).isEqualTo("0 f:1\n1 f:2\n2 g:3\n");
                     assertThat(compareAnnotate(repo, hg, "g")).isEqualTo(1);
                     assertThat(compareAnnotate(repo, hg, "f")).isEqualTo(2);
-                    // 객체가 없으면 원격에서 받지 않고 객체 없음 오류(AN-11a)
+                    // when the object is missing it is not fetched from the remote; the error is "object missing" (AN-11a)
                     try (var walk = java.nio.file.Files.walk(repo.resolve(".hg/store/lfs/objects"))) {
                         for (Path o : walk.filter(java.nio.file.Files::isRegularFile).toList()) {
                             java.nio.file.Files.delete(o);
@@ -189,7 +189,7 @@ class IQueryHistoryHgTest {
                 });
     }
 
-    /** AN-13(2026-12-08): {@code -B} 는 빈 줄만 다른 구간의 빈 줄이 아닌 줄을 이어 맞춘다(hg 의 -B 는 효과가 없는 버그라 견주지 않는다). */
+    /** AN-13: {@code -B} keeps the origin of non-blank lines across ranges that differ only in blank lines (hg's -B has no effect because of a bug, so it is not compared). */
     @Test
     void ignoreBlankLinesKeepsTheOriginOfLinesMovedAcrossBlankOnlyChanges() throws Exception {
         scene("printf 'p\\ny\\n\\nq\\n' > f; c; printf 'p\\n\\ny\\nq\\n' > f; c", (repo, hg) -> {
@@ -199,7 +199,7 @@ class IQueryHistoryHgTest {
         });
     }
 
-    // ------------------------------------------------------------------ status 의 복사 원본
+    // ------------------------------------------------------------------ copy sources in status
 
     private static TreeSet<String> parseStatus(String out) {
         TreeSet<String> s = new TreeSet<>();
@@ -254,7 +254,7 @@ class IQueryHistoryHgTest {
 
     @Test
     void crissCrossUsesTheCommonAncestorWithTheSmallestNode() throws Exception {
-        // 두 가지가 각각 파일을 더하고 서로 병합한 두 끝. 내용을 바꿔 node 의 크기 순서를 여러 가지로 만든다
+        // two branches each add a file and are then merged into each other; changing the contents varies the ordering of the node values
         for (int variant = 0; variant < 4; variant++) {
             scene("echo r > r; c; printf 'a" + variant + "\\n' > na; c; at 0; printf 'b" + variant + "\\n' > nb; c; "
                     + "at 1; mg 2; c; at 2; mg 1; c; at 3; hg mv na xa; hg mv nb xb; c", (repo, hg) -> {
@@ -336,17 +336,17 @@ class IQueryHistoryHgTest {
         }
     }
 
-    /** 대상이 조상에 있는 이름, 폴더 단위 이동, 교차 병합과 겹친 이름 바꾸기. */
+    /** Scripts for names that already exist in the ancestor, folder-wide moves, criss-cross merges and overlapping renames. */
     private static final List<String> EDGE_SCRIPTS = List.of(
-            // d 가 조상에도 있고 k 는 조상에 없던 이름
+            // d exists in the ancestor too, while k is a name that the ancestor did not have
             "echo v > v; echo d > d; c; hg rm d; hg cp v d; c; at 0; hg mv d k; c",
             "echo v > v; echo d > d; c; echo more >> d; c; at 0; hg mv v k; hg rm d; c",
-            // 폴더 단위 이동
+            // folder-wide move
             "mkdir p; echo a > p/a; echo b > p/b; c; hg mv p q; c; at 0; echo more >> p/a; echo n > p/n; c; at 1; mg 2; c",
-            // 교차 병합 뒤의 이름 바꾸기
+            // rename after a criss-cross merge
             "echo v > v; c; echo l > l; hg mv v x; c; at 0; echo r > r; c; at 1; mg 2; c; at 2; mg 1; c; at 3; hg mv x y; c; at 4; echo z >> x; c");
 
-    /** 대상이 조상에 있는 이름, 폴더 단위 이동, 교차 병합과 겹친 이름 바꾸기. */
+    /** Names that exist in the ancestor, folder-wide moves, criss-cross merges and overlapping renames match hg for every revision pair. */
     @Test
     void folderMovesCrissCrossAndOldTargetNamesMatchHgForEveryPair() throws Exception {
         List<String> diffs = new ArrayList<>();
@@ -356,7 +356,7 @@ class IQueryHistoryHgTest {
         assertThat(diffs).isEmpty();
     }
 
-    /** 같은 모양을 두 개정이 서로 다른 저장소(각각 그 개정까지만 가진 fork)에 있을 때도 hg 의 한 저장소 결과와 견준다. */
+    /** The same scenes are compared with hg's single-repository result even when the two revisions live in different repositories (forks that each hold history only up to their revision). */
     @Test
     void theSameShapesAcrossTwoForksMatchHg() throws Exception {
         List<String> diffs = new ArrayList<>();
@@ -389,8 +389,8 @@ class IQueryHistoryHgTest {
     }
 
     /**
-     * B 쪽 파일 이력이 A 의 manifest 항목(d)과 공통 조상 C 의 항목(v)을 모두 지나 두 일치가 다른 경로를 주는 이력.
-     * 새 이름(A 항목)과 양쪽에 있는 이름(M 항목), A 쪽이 d 를 복사로 만들었는지 옮겨 만들었는지를 바꿔 모든 개정 쌍을 견준다.
+     * Histories where the file history on side B passes through both the manifest entry of A (d) and the entry of the common ancestor C (v), so the two matches give different paths.
+     * It varies the new name (an A entry), the name present on both sides (an M entry), and whether side A created d by copy or by move, and compares every revision pair.
      */
     @Test
     void historiesWhereTheAncestorMatchAndTheOtherSideMatchNameDifferentPathsMatchHg() throws Exception {
@@ -402,7 +402,7 @@ class IQueryHistoryHgTest {
                         (repo, hg) -> compareAllPairs(repo, hg).forEach(d -> diffs.add(a + " | " + b + " : " + d)));
             }
         }
-        // A 쪽 이름 바꾸기의 대상이 B 에도 있지만 같은 원본에서 만든 것이 아닌 모양
+        // shapes where the target of A's rename also exists on side B but was not made from the same source
         for (String a : List.of("hg rm w; c; hg mv v w", "hg mv v k")) {
             for (String b : List.of("echo x > y", "echo own > k", "echo x >> w")) {
                 scene("echo v > v; echo w > w; c; " + a + "; c; at 0; " + b + "; c",
@@ -412,7 +412,7 @@ class IQueryHistoryHgTest {
         assertThat(diffs).isEmpty();
     }
 
-    /** UTF-8 아닌 이름이 든 {@code --stat} 의 이름 칸 폭. */
+    /** Width of the name column of {@code --stat} when names are not UTF-8. */
     @Test
     void statPadsNamesThatAreNotUtf8LikeHg() throws Exception {
         scene("n=$(printf 'caf\\351\\351\\351'); echo 1 > \"$n\"; echo 1 > abcdefgh; echo 1 > '한글'; c; "
@@ -427,7 +427,7 @@ class IQueryHistoryHgTest {
                 });
     }
 
-    // ------------------------------------------------------------------ tag 순서(T-10)
+    // ------------------------------------------------------------------ tag order (T-10)
 
     @Test
     void tagsAreOrderedByRevisionThenUtf8NameAndNonUtf8NamesMergeWithTheirUtf8Form() throws Exception {

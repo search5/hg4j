@@ -29,16 +29,16 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * S13 정답 재생 전용: 정답의 graft 인자(hg 명령줄의 revset 식)를 library 가 받는 40자 node 로 푼다. 라이브러리 자체는 revset 식을
- * 받지 않는다(S11 D-1). 이 시험 도구가 아는 식은 정답 장면에 나온 것뿐이다: 이름, {@code a+b}, {@code a:b}, {@code a::b},
- * {@code none()}. 이름 해석은 라이브러리의 S11 해석({@link Query#resolve})을 그대로 쓴다.
+ * For S13 golden replay only: resolves the golden graft arguments (revset expressions from the hg command line) into the 40-character nodes the library accepts. The library itself does not
+ * accept revset expressions (S11 D-1). The expressions this test tool understands are only those that appear in the golden scenes: a name, {@code a+b}, {@code a:b}, {@code a::b} and
+ * {@code none()}. Name resolution reuses the library's S11 resolution ({@link Query#resolve}) unchanged.
  */
 final class ReplayRevsets {
     private static final HexFormat HEX = HexFormat.of();
 
     private ReplayRevsets() {}
 
-    /** 식이 모르는 모양이거나 이름이 풀리지 않으면 {@link QueryException} 이다(hg 는 abort). */
+    /** An expression of an unknown shape, or a name that does not resolve, gives a {@link QueryException} (hg aborts). */
     static List<String> eval(OpenRepo repo, String expr) throws IOException {
         RepoState st = RepoState.of(repo);
         Query q = Query.of(st, io.github.search5.hg4j.HgScope.INCLUDING_SECRET);
@@ -54,7 +54,7 @@ final class ReplayRevsets {
         return hexes;
     }
 
-    /** 한 이름을 40자 node 로(graft 의 목적지와 base). 영 node 이면 40개의 0. */
+    /** One name to a 40-character node (the graft destination and base); the null node gives 40 zeros. */
     static String one(OpenRepo repo, String name) throws IOException {
         RepoState st = RepoState.of(repo);
         Query.Resolved r = Query.of(st, io.github.search5.hg4j.HgScope.INCLUDING_SECRET).resolve(name);

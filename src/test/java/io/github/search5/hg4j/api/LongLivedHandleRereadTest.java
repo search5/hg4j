@@ -29,9 +29,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 오래 사는 핸들. 계약: 연 핸들은 한 시점의 파일과 모순되지 않게 읽고, 다시 열면 바깥 변경이
- * 보인다. 바깥 hg 의 커밋, amend(marker), obsstore 교체, bookmark, phase(share 이면 원본에서)를 사이에 두고, 두고 쓰는 핸들의 조회가
- * 어느 한 시점의 답이고(섞이지 않음), 그 핸들의 쓰기가 바깥 변경을 지우지 않는다.
+ * Long-lived handles. Contract: an opened handle reads consistently with the files at a single point in time, and reopening shows outside changes.
+ * With outside hg commits, amend (markers), obsstore replacement, bookmarks and phases (from the original when shared) in between, queries on a retained handle
+ * must answer as of one point in time (never a mixture), and writes through that handle must not erase outside changes.
  */
 class LongLivedHandleRereadTest {
     private static void hg(Path repo, String... args) throws Exception {
@@ -87,7 +87,7 @@ class LongLivedHandleRereadTest {
                 assertThat(seen(kept)).isEqualTo(states.get(0));
                 tipOnly.tip().call();
                 List<String[]> steps = List.of(new String[] {"ci", "-qm", "two"}, new String[] {"ci", "-q", "--amend", "-m", "two!"},
-                        // 표식 하나를 지우면 obsstore 가 새 파일로 바뀌어 감춰진 changeset 이 다시 보인다
+                        // deleting one marker replaces the obsstore with a new file, so a hidden changeset becomes visible again
                         new String[] {"debugobsolete", "--delete", "0"}, new String[] {"bookmark", "-r", "0", "m"},
                         new String[] {"phase", "-p", "-r", "0"});
                 int i = 2;
@@ -98,7 +98,7 @@ class LongLivedHandleRereadTest {
                     assertThat(seen(kept)).as(String.join(" ", step)).isIn(states);
                     assertThat(seen(tipOnly)).as("tip 만 읽은 핸들: " + String.join(" ", step)).isIn(states);
                 }
-                // 낡은 핸들의 쓰기: 바깥에서 생긴 changeset, bookmark, phase 가 남아야 한다
+                // a write through a stale handle: changesets, bookmarks and phases created outside must survive
                 String before = hgView(read);
                 kept.bookmark().setName("mine").setTarget(kept.tip().call()).call();
                 tipOnly.commit().setParent(new io.github.search5.hg4j.write.ParentSpec.Node(tipOnly.tip().call()))

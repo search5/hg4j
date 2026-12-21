@@ -34,8 +34,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-65a 의 구현 시험 항목과 S09 L-3, L-9: 이 라이브러리가 쓴 요구 줄, 포인터 글, 객체 위치를 실제 hg(블랙박스)가 읽는다.
- * store 가 있는 배치와 없는 옛 배치에서 실제 hg 의 {@code cat} 과 {@code verify} 가 통과해야 한다.
+ * Implementation tests for S01 F-65a plus S09 L-3 and L-9: the requirement line, the pointer text and the object
+ * location written by this library must be readable by a real hg used as a black box. Both with the {@code store}
+ * directory layout and with the older layout that has none, the real hg's {@code cat} and {@code verify} must pass.
  */
 class LfsHgInteropTest {
     private static final byte[] DATA = "interop large content\nsecond line\n".getBytes(StandardCharsets.UTF_8);
@@ -69,7 +70,7 @@ class LfsHgInteropTest {
         return repo;
     }
 
-    /** 일반 개정의 저장 글을 포인터로 갈아 끼우고 표시 0x2000 을 켠다(node 는 실제 내용의 해시라 그대로 맞다). */
+    /** Replaces the stored text of an ordinary revision with the pointer and sets the flag 0x2000; the node is the hash of the real content, so it stays valid. */
     private static void turnIntoLfs(Path index, LfsPointer pointer) throws IOException {
         byte[] old = Files.readAllBytes(index);
         assertThat(old[3] & 1).as("inline revlog").isEqualTo(1);

@@ -35,7 +35,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** O-9: 충돌이 아닌 경고(다른 이름으로 바꿈, 삭제 대 이름 바꾸기, 기준 없는 실행 비트 차이)가 tree 시험 결과로 나간다. */
+/** O-9: warnings that are not conflicts (renamed under a different name, delete versus rename, an executable-bit difference with no base) are returned in the tree merge result. */
 class MergeWarningsTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);

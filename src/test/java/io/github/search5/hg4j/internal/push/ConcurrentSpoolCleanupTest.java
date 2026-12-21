@@ -35,8 +35,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * 동시 push 에서 한 요청의 "남은 받기 임시 파일 지우기"(R-101a)가 다른 요청이 막 만든 임시 파일을 지우거나 잠그면 안 된다.
- * 몸통이 bundle 이 아니라 결과는 늘 거절 {@code 0} 이며, 어떤 요청도 예외로 끝나지 않아야 한다.
+ * In concurrent pushes, one request's cleanup of leftover receive temp files (R-101a) must neither delete nor lock a temp file another request has just created.
+ * The body is not a bundle, so the result is always a rejection {@code 0}, and no request may end with an exception.
  */
 class ConcurrentSpoolCleanupTest {
     @Test
@@ -84,7 +84,7 @@ class ConcurrentSpoolCleanupTest {
         }
     }
 
-    /** 죽은 프로세스가 남긴(아무도 잠그지 않은) 임시 파일은 여전히 지운다. */
+    /** A temp file left by a dead process (locked by nobody) is still deleted. */
     @Test
     void anAbandonedSpoolIsStillRemoved(@TempDir Path dir) throws Exception {
         assumeTrue(TestHg.available());

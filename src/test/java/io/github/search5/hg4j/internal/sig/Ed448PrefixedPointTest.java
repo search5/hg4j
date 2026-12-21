@@ -35,8 +35,8 @@ import org.bouncycastle.openpgp.operator.bc.BcKeyFingerprintCalculator;
 import org.junit.jupiter.api.Test;
 
 /**
- * S12 V-6(175절 8604): 알고리즘 22 의 Ed448 점은 접두사 없는 57바이트(gpg)와 {@code 0x40} 접두사를 붙인 58바이트 두 형식을 모두 받는다.
- * gpg 는 58바이트 형식을 만들지 않으므로 키와 서명을 여기서 만든다(정답은 gpg 가 아니라 Ed448 서명 자체의 참거짓이다).
+ * S12 V-6 (section 175, line 8604): an Ed448 point for algorithm 22 is accepted in both forms, the 57 bytes without a prefix (gpg) and the 58 bytes with a {@code 0x40} prefix.
+ * gpg never produces the 58-byte form, so the key and signature are built here (the correct answer is whether the Ed448 signature itself is valid, not what gpg says).
  */
 class Ed448PrefixedPointTest {
     @Test

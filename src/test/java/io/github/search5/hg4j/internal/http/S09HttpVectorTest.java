@@ -38,13 +38,17 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S09 정답 {@code http.json.xz} 65장면(원시 요청 205단계; 기록만 하는 장면과 단계는 뺀다)을 시험용 최소 서블릿 컨테이너 위의 {@code HgHttpServer} 에 보내 견준다
- * (명세 12절: 상태, media type, JSON(href 의 호스트는 HOST, expires_at 은 형식만, error 는 code 만) 또는 본문 길이와 SHA-256,
- * 장면 뒤 객체 폴더, largefiles, 사용자 캐시, changeset 목록과 요구, 저장소 불변, 남는 임시 파일 없음). 한 장면만:
- * 환경 변수 {@code S09_ONLY=<이름 일부>}.
+ * Replays the S09 reference vectors from {@code http.json.xz} (65 scenes, 205 raw request steps; scenes and steps that
+ * only record are skipped) against {@code HgHttpServer} running on the minimal test servlet container, and compares the
+ * results with the reference (spec section 12): status, media type, JSON (the {@code href} host is normalised to HOST,
+ * {@code expires_at} is checked for format only, and {@code error} for its {@code code} only) or body length and
+ * SHA-256, then the object folder after the scene, largefiles, the user cache, the changeset list and requirements,
+ * that the repository is unchanged, and that no temporary file remains. To run one scene only, set the environment
+ * variable {@code S09_ONLY=<part of the scene name>}.
  *
- * <p>정답 처리(명세 L-5): {@code cache-get}, {@code cache-upload-batch} 는 hg 가 읽기에서 객체를 저장소로 링크한 결과를 기대하지만 이
- * 서버는 읽기에서 링크하지 않으므로 끝 상태의 저장소 객체에서 그 객체 하나를 뺀다.
+ * <p>Reference adjustment (spec L-5): for {@code cache-get} and {@code cache-upload-batch} hg is expected to link the
+ * object into the repository on a read, but this server does not link on reads, so that one object is removed from the
+ * expected final repository objects.
  */
 class S09HttpVectorTest {
     private static final String LINKED_BY_HG = "d5e5c877b5f66be85eadb8b0c1ae45c3d03f86cb1d2146f0d3a73d81acb19814";
@@ -65,7 +69,7 @@ class S09HttpVectorTest {
             }
             List<Object> all = Json.list(sc.get("steps"));
             if (all.stream().allMatch(x -> Boolean.TRUE.equals(Json.map(x).get("record")))) {
-                continue; // 기록만 하는 장면(명세 재생기도 건너뛴다)
+                continue; // record-only scene (the spec's own replayer skips it too)
             }
             Path work = SafeFiles.newTempDir("s09-");
             try {
@@ -73,7 +77,7 @@ class S09HttpVectorTest {
                 String before = S06Scenes.stateHash(repo);
                 Map<String, Object> opts = new java.util.HashMap<>(Json.map(sc.get("opts")));
                 if (Json.str(sc.get("src")).equals("hg")) {
-                    opts.remove("userhdr"); // hg 는 X-Test-User 머리를 사용자로 보지 않는다: hg 정답 장면은 사용자 판정 없이 재생
+                    opts.remove("userhdr"); // hg does not treat the X-Test-User header as a user, so the hg reference scenes are replayed without user resolution
                 }
                 try (Hg hg = Hg.open(repo); MiniContainer c = new MiniContainer(S06HttpVectorTest.servletFor(hg, opts))) {
                     List<Object> steps = Json.list(sc.get("steps"));
@@ -153,7 +157,7 @@ class S09HttpVectorTest {
         return s.length() > 160 ? s.substring(0, 160) + "..." : s;
     }
 
-    // ------------------------------------------------------------------ 장면 준비
+    // ------------------------------------------------------------------ scene setup
 
     static Path unpack(Map<String, Object> sc, RepoBundle repos, Path work) throws IOException {
         String name = Json.str(sc.get("repo"));
@@ -181,7 +185,7 @@ class S09HttpVectorTest {
         return repo;
     }
 
-    /** 객체 폴더의 {oid: 내용의 SHA-256}. 다른 모양은 {@code stray:상대경로}. 폴더가 없으면(사용자 캐시처럼) 빈 맵이다. */
+    /** Maps each object in the folder from its oid to the SHA-256 of its content. Anything of another shape is reported as {@code stray:<relative path>}. A missing folder (as with the user cache) gives an empty map. */
     private static Map<String, String> objects(Path top) throws IOException {
         Map<String, String> out = new TreeMap<>();
         if (!Files.isDirectory(top)) {
@@ -217,7 +221,7 @@ class S09HttpVectorTest {
         }
     }
 
-    // ------------------------------------------------------------------ 한 단계
+    // ------------------------------------------------------------------ single step
 
     private static String step(int port, Map<String, Object> step) throws Exception {
         List<String[]> headers = new ArrayList<>();
@@ -285,9 +289,10 @@ class S09HttpVectorTest {
     }
 
     /**
-     * 정답의 unbundle 몸통은 생성기가 만든 bundle2 로 {@code replycaps} 파트가 없다(hg 는 적용한 뒤 응답에서 실패해 변경이 남는다).
-     * S07 D-1 은 {@code replycaps} 없는 bundle2 를 거절하므로 맨 앞에 파트를 더해 재생한다(변경이 적용되는지가 이 정답이 보려는
-     * 것이다; 명세 12절의 "unbundle 단계의 응답은 보지 않는다").
+     * The reference unbundle bodies are bundle2 streams produced by the generator and lack a {@code replycaps} part (hg
+     * applies the changes and only then fails while writing the response, so the changes remain). S07 D-1 rejects a
+     * bundle2 without {@code replycaps}, so a leading part is prepended before replaying. What the reference checks is
+     * that the changes get applied; the response of an unbundle step is not examined (spec section 12).
      */
     static byte[] withReplycaps(byte[] bundle) {
         if (bundle.length < 8 || bundle[0] != 'H' || bundle[1] != 'G' || bundle[2] != '2' || bundle[3] != '0') {

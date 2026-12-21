@@ -38,7 +38,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 14.5: dirstate-v2 쓰기. 불변식은 독립한 검사기로, 읽기는 이 라이브러리와 실제 hg 두 판으로 확인한다. */
+/** S01 14.5: writing dirstate-v2. Invariants are checked by an independent checker; reading is verified with this library and with two builds of real hg. */
 class DirstateWriterTest {
     private static final String[] SLOW = {"--config", "storage.dirstate-v2.slow-path=allow", "--config",
         "storage.revlog.persistent-nodemap.slow-path=allow"};
@@ -69,7 +69,7 @@ class DirstateWriterTest {
         return out;
     }
 
-    /** 데이터 파일을 독립으로 걷는 검사기: 정렬, 개수, 후손 수, 중간 디렉터리 노드. */
+    /** An independent checker that walks the data file: ordering, counts, descendant counts and intermediate directory nodes. */
     private static void checkInvariants(Path hgDir, int expectEntries, int expectCopies) throws IOException {
         byte[] docket = Files.readAllBytes(hgDir.resolve("dirstate"));
         ByteBuffer d = ByteBuffer.wrap(docket);
@@ -88,7 +88,7 @@ class DirstateWriterTest {
         assertThat(sub[0]).isEqualTo(expectEntries);
     }
 
-    /** 반환: {항목 있는 노드 수(이 배열 아래 전부), 작업추적 수}. */
+    /** Returns {number of nodes with entries (everything under this array), tracked count}. */
     private static long[] walk(ByteBuffer n, byte[] data, long pos, long count, String parentPath, int[] totals) {
         long entries = 0;
         long tracked = 0;
@@ -143,7 +143,7 @@ class DirstateWriterTest {
             List<DirstateEntry> es = List.of(e("a", true, true, false, null), e("a.b", true, false, false, "a"),
                     e("a-b/c/d", true, true, true, null), e("a/x/y/z", false, true, false, null), e("z", true, false, true, null),
                     e("é/유니", true, true, false, null), e("a0", true, false, false, "a.b"));
-            // a 는 파일이면서 디렉터리일 수 없으므로 a/... 대신 다른 이름을 쓴다
+            // a cannot be both a file and a directory, so another name is used instead of a/...
             List<DirstateEntry> ok = new ArrayList<>(es);
             ok.removeIf(x -> new String(x.path(), StandardCharsets.UTF_8).startsWith("a/"));
             ok.add(e("q/x/y/z", false, true, false, null));
@@ -301,7 +301,7 @@ class DirstateWriterTest {
                 int bits = 1 + r.nextInt(7);
                 es.add(e(p, (bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, copy));
             }
-            // 나중에 디렉터리가 된 이름의 파일 항목을 걸러 낸다
+            // drops file entries whose name later became a directory
             List<DirstateEntry> clean = new ArrayList<>();
             for (DirstateEntry x : es) {
                 String p = new String(x.path(), StandardCharsets.UTF_8);
@@ -334,7 +334,7 @@ class DirstateWriterTest {
         return o.out();
     }
 
-    /** debugstate 의 상태 문자와 이름(mode, size, 시각은 뺀다), 복사 줄. */
+    /** The state character and name from debugstate (mode, size and time are dropped), and the copy lines. */
     private static List<String> stateNames(String hg, Path cwd, boolean slow) throws Exception {
         List<String> out = new ArrayList<>();
         for (String line : run(hg, cwd, slow, "debugstate").split("\n")) {
@@ -389,7 +389,7 @@ class DirstateWriterTest {
                 assertThat(run(hg, repo, slow, "status", "-A")).as("status -A " + hg).isEqualTo(statusBefore);
                 assertThat(run(hg, repo, slow, "verify", "-q")).as("verify " + hg).isEmpty();
             }
-            // 쓴 뒤 hg 가 다시 쓴 dirstate 도 이 라이브러리가 읽는다
+            // the library can also read the dirstate that hg rewrites after our write
             run(rust, repo, false, "commit", "-m", "m2");
             assertThat(described(Dirstate.readEntries(RepoLayout.open(repo)))).isNotEmpty();
         } finally {

@@ -33,11 +33,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S11 M-2(재감사 2차 ② 공백, T-2): 65535 개를 넘는 zip 은 zip64 로 쓴다. 구성원이 6만 개가 넘어 오래 걸리므로 환경 변수
- * {@code HG4J_ZIP64=1} 일 때만 돈다.
+ * S11 M-2 (T-2): a zip with more than 65535 members is written as zip64. It has over 60,000 members and takes long, so it runs only when the
+ * environment variable {@code HG4J_ZIP64=1} is set.
  */
 class S11Zip64GapTest {
-    /** count 개 파일을 한 changeset 에 담아 zip 으로 만들고 (커밋 시간, archive 시간, 파일 수)를 돌려준다. */
+    /** Commits {@code count} files in one changeset, archives it as a zip and returns (commit ms, archive ms, file count, whether a zip64 locator precedes the end record). */
     static long[] zipOfMany(int count) throws Exception {
         Path work = SafeFiles.newTempDir("s11m2");
         try {
@@ -66,7 +66,7 @@ class S11Zip64GapTest {
         }
     }
 
-    // ---- S11 M-2: 65535 개를 넘는 zip 은 zip64 로 쓴다(HG4J_ZIP64=1 일 때만)
+    // ---- S11 M-2: a zip with more than 65535 members is written as zip64 (only with HG4J_ZIP64=1)
     @Test
     void m2ZipWithMoreThan65535MembersIsWrittenAsZip64() throws Exception {
         assumeTrue("1".equals(System.getenv("HG4J_ZIP64")), "HG4J_ZIP64=1 일 때만(약 15분)");

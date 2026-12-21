@@ -23,8 +23,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * S12 V-8a: (가) 발행 키 id 를 알 수 없는 서명(판 4 서명에서 발행 키 id 하위 packet 을 지운 것)은 키 id 를 빈 값으로 두고
- * {@code unknownkey}. (나) 서명 종류가 0x00, 0x01 이 아니면 다른 조건(키가 목록에 있고 서명이 유효함)과 관계없이 {@code unsupported}.
+ * S12 V-8a: (a) a signature whose issuer key id cannot be known (a version 4 signature with the issuer key id subpacket
+ * removed) leaves the key id empty and is {@code unknownkey}; (b) a signature type other than 0x00 or 0x01 is {@code
+ * unsupported} regardless of other conditions (the key is listed and the signature is valid).
  */
 class SigVerifierV8aTest {
     private static final byte[] TEXT = "signed text\n".getBytes(StandardCharsets.ISO_8859_1);
@@ -39,29 +40,32 @@ class SigVerifierV8aTest {
             try {
                 sig = KeyForge.sign(k.signing(), type, TEXT);
             } catch (Exception cannotForge) {
-                continue; // 생성기가 만들기를 거절하는 종류는 거절 쪽이 시험 대상이 아니다
+                continue; // skip types the generator refuses to build; the refusal is not what is under test
             }
             List<SigResult> r = SigVerifier.verify(keys, sig, TEXT, NOW);
             assertThat(r).as("type 0x%02x", type).extracting(SigResult::status).containsExactly(SigStatus.UNSUPPORTED);
         }
-        // 대조: 0x00 은 같은 키와 글로 유효하다
+        // Control case: type 0x00 is valid with the same key and text.
         assertThat(SigVerifier.verify(keys, KeyForge.sign(k.signing(), 0, TEXT), TEXT, NOW)).extracting(SigResult::status)
                 .containsExactly(SigStatus.GOOD);
     }
 
-    /** v4 서명 packet 에서 발행 키 id 하위 packet(16)을 지운다(unhashed 영역은 서명 계산에 들지 않는다). */
+    /**
+     * Removes the issuer key id subpacket (16) from a version 4 signature packet; the unhashed area does not take part
+     * in the signature computation.
+     */
     private static byte[] withoutIssuerKeyId(byte[] packet) {
         int pos = 0;
         int b0 = packet[pos++] & 0xff;
         int len;
-        if ((b0 & 0x40) != 0) { // 새 형식
+        if ((b0 & 0x40) != 0) { // new format
             int l = packet[pos++] & 0xff;
             if (l < 192) {
                 len = l;
             } else {
                 len = ((l - 192) << 8) + (packet[pos++] & 0xff) + 192;
             }
-        } else { // 옛 형식
+        } else { // old format
             int t = b0 & 3;
             len = 0;
             int n = t == 0 ? 1 : t == 1 ? 2 : 4;

@@ -21,8 +21,8 @@ import java.nio.file.Path;
 import java.util.Arrays;
 
 /**
- * annotate 시간 측정용 실행 파일(시험이 아님; A1). 사용: {@code AnnotateBench 저장소 파일경로 개정 반복수}. 첫 호출(차가운 값)과 이어 부른 값들의 시간(ms)과
- * 줄 수, 서로 다른 기원 changeset 수를 한 줄로 찍는다.
+ * Runnable annotate timing tool, not a test (A1). Usage: {@code AnnotateBench REPO FILE_PATH REVISION REPEATS}. Prints one line with the time in ms of the first (cold) call and of the following calls,
+ * the line count, and the number of distinct origin changesets.
  */
 public final class AnnotateBench {
     private AnnotateBench() {}

@@ -31,8 +31,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SSH 서버만 쓰는 응용은 서블릿 API 를 classpath 에 두지 않는다(서블릿 API 는 제품의 compileOnly 의존이다). 서블릿 클래스가 없는 클래스
- * 로더에서 {@code HgSshServer} 를 만들고 세션을 처리해도 {@code NoClassDefFoundError} 가 나지 않는다(V15 에서 측정 실행 파일이 발견).
+ * An application that uses only the SSH server does not put the servlet API on its classpath (the servlet API is a
+ * compileOnly dependency of the product). Building an {@code HgSshServer} and serving a session in a class loader that
+ * has no servlet classes must not raise {@code NoClassDefFoundError} (found by the measurement program in V15).
  */
 class SshServerWithoutServletApiTest {
     @Test
@@ -62,7 +63,7 @@ class SshServerWithoutServletApiTest {
         }
     }
 
-    /** hello 만이 아니라 getbundle(HG10)과 unbundle 도 서블릿 클래스 없이 끝까지 돈다. */
+    /** Not only hello: getbundle (HG10) and unbundle also run to the end without servlet classes. */
     @Test
     void getbundleAndUnbundleWorkWithoutServletClasses() throws Exception {
         Path tmp = SafeFiles.newTempDir("ssh-noservlet2-");

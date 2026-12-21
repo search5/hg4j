@@ -40,13 +40,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * S02 A-72, A-73: 한 요청이 changeset 여럿과 bookmark, phase, marker, fncache 를 함께 바꿔도 트랜잭션은 하나이고 rollback 한 번(라이브러리와
- * 실제 {@code hg rollback -f})으로 요청 전의 파일로 돌아간다.
+ * S02 A-72, A-73: even when one request changes several changesets plus bookmarks, phases, markers and fncache together, it is a single transaction,
+ * and one rollback (by the library or by real {@code hg rollback -f}) restores the files to their state before the request.
  */
 class GapSingleTransactionTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
-    /** fncache 의 해시 이름 길까지 타는 긴 이름. */
+    /** A long name that also reaches the hashed-name path of fncache. */
     private static final String LONG = "Deep.Dir/" + "VeryLongName_".repeat(12) + ".txt";
 
     private static OpenOptions options() {
@@ -82,7 +82,7 @@ class GapSingleTransactionTest {
             }
             Files.writeString(repo.resolve(".hg/hgrc"), "[experimental]\nevolution=all\n[phases]\npublish=false\n");
             if (op.equals("pull-everything")) {
-                // 같은 뿌리를 가진 복제본: 새 changeset, bookmark 둘, public 승격, obsolete marker 를 한 번의 pull 로 받는다
+                // a copy with the same root: one pull receives a new changeset, two bookmarks, a public promotion and obsolete markers
                 OperationRollbackTest.copyTree(repo, other);
                 try (Hg hg = Hg.open(other, options())) {
                     NodeId d = put(hg, new ParentSpec.Node(b), LONG + ".2", "d");

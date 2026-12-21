@@ -39,8 +39,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 /**
- * 실제 서블릿 컨테이너 위의 {@code HgHttpServer}(S06 12절 항목: 실제 Tomcat 과 Jetty 의 거절 뒤 본문과 100-continue, 요청 헤더 한도).
- * 하위 클래스가 컨테이너를 고른다. 모든 시험은 mktemp 폴더와 127.0.0.1 임시 포트를 쓰고, 일부는 실제 hg 블랙박스(7.2 와 Rust 7.2.4)를 쓴다.
+ * Runs {@code HgHttpServer} on real servlet containers (S06 section 12: request body after a refusal, 100-continue and request header limits on real Tomcat and Jetty).
+ * Subclasses choose the container. Every test uses a temporary directory and an ephemeral port on 127.0.0.1; some also drive real hg binaries (7.2 and Rust 7.2.4) as black boxes.
  */
 abstract class ContainerRulesTest {
     abstract ContainerFx.Maker maker();
@@ -48,8 +48,8 @@ abstract class ContainerRulesTest {
     private static final String ZERO = "0".repeat(40);
 
     /**
-     * V09 의 요청 모양을 실제 컨테이너 위에서: 같은 이름의 {@code X-HgProto-1} 둘은 첫 값(hg 관찰), 압축 수준 설정 오류는
-     * 500(S06 4.2), {@code batch} 의 명령 10만 개(hg 도 모두 답함).
+     * V09 request shapes on a real container: with two {@code X-HgProto-1} headers the first value wins (as observed in hg), a bad compression level setting yields
+     * 500 (S06 4.2), and a {@code batch} of 100,000 commands is answered in full (hg answers all of them too).
      */
     @Test
     void duplicateProtoHeadersBadLevelAndALargeBatch() throws Exception {
@@ -68,7 +68,7 @@ abstract class ContainerRulesTest {
                     .isEqualTo(500);
             assertThat(RawHttp.send(fx.port(), "GET", get, List.<String[]>of(new String[] {"X-HgProto-1", zstd}), null).status())
                     .isEqualTo(200);
-            int n = 100_001; // 10만을 넘는 수
+            int n = 100_001; // just over 100,000
             byte[] args = ("cmds=" + "heads+%3B".repeat(n - 1) + "heads+").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
             RawHttp.Response r = RawHttp.send(fx.port(), "POST", "/?cmd=batch",
                     List.<String[]>of(new String[] {"X-HgArgs-Post", String.valueOf(args.length)}), args);
@@ -77,7 +77,7 @@ abstract class ContainerRulesTest {
         }
     }
 
-    // ------------------------------------------------------------------ 실제 hg 클라이언트 교환
+    // ------------------------------------------------------------------ exchange with real hg clients
 
     private static void clean(S06Scenes.Run r, String what) {
         assertThat(r.code()).as(what + "\n" + r.out() + r.err()).isZero();
@@ -126,7 +126,7 @@ abstract class ContainerRulesTest {
         exchange(S06Scenes.HG_RUST);
     }
 
-    // ------------------------------------------------------------------ 거절한 뒤 요청 본문(T-23)
+    // ------------------------------------------------------------------ request body after a refusal (T-23)
 
     private static void writeRandom(Path file, int bytes) throws IOException {
         byte[] b = new byte[bytes];
@@ -142,19 +142,19 @@ abstract class ContainerRulesTest {
             writeRandom(one.resolve("big"), 3 << 20);
             clean(ContainerFx.hg(hgBinary, dir, one, "-R", one.toString(), "commit", "-Am", "big", "-d", "0 0", "-q"), "commit");
             String before = S06Scenes.stateHash(fx.repo);
-            // 읽기 전용 사용자: 본문을 읽지 않고 403 으로 거절
+            // read-only user: refused with 403 without reading the body
             S06Scenes.Run r = ContainerFx.hg(hgBinary, dir, one, "-R", one.toString(), "push", "-f", fx.url("bob"));
             String all = r.out() + r.err();
             assertThat(r.code()).as(all).isNotZero();
             assertThat(all).as("상태가 클라이언트에 전달됨").contains("abort: HTTP Error 403").doesNotContain("Broken pipe")
                     .doesNotContain("reset");
-            // 익명: 401 로 거절하고 클라이언트는 자격이 없다고 보고함
+            // anonymous user: refused with 401 and the client reports missing credentials
             r = ContainerFx.hg(hgBinary, dir, one, "-R", one.toString(), "push", "-f", fx.url());
             all = r.out() + r.err();
             assertThat(r.code()).as(all).isNotZero();
             assertThat(all.toLowerCase()).as("401 이 전달됨").containsAnyOf("authorization", "authenticat").doesNotContain("broken pipe").doesNotContain("reset by peer");
             assertThat(S06Scenes.stateHash(fx.repo)).as("거절된 쓰기 뒤 저장소 불변").isEqualTo(before);
-            // 컨테이너는 이어서 정상으로 일한다
+            // the container keeps serving normally afterwards
             clean(ContainerFx.hg(hgBinary, dir, one, "-R", one.toString(), "push", "-f", fx.url("alice")), "정상 push");
             assertThat(fx.app.failures).isEmpty();
         }
@@ -172,7 +172,7 @@ abstract class ContainerRulesTest {
         rejectedBigPush(S06Scenes.HG_RUST);
     }
 
-    /** 원시 소켓으로 큰 몸통(여러 크기)을 보내도 거절 상태를 읽을 수 있고 저장소가 안 바뀐다. */
+    /** Large bodies of several sizes sent over a raw socket still let the client read the refusal status and leave the repository unchanged. */
     @Test
     void rawRejectedUnbundleBodiesOfManySizesStillAnswerWithTheStatus() throws Exception {
         try (ContainerFx fx = ContainerFx.linear(maker(), null, 0)) {
@@ -211,7 +211,7 @@ abstract class ContainerRulesTest {
         return b.toString(StandardCharsets.ISO_8859_1);
     }
 
-    /** 머리만 보내고(Expect: 100-continue) 첫 응답이 100 이면 몸통을 보내 최종 응답을 읽는다. 돌려주는 값: 100 을 봤는지와 최종 응답. */
+    /** Sends only the headers ({@code Expect: 100-continue}) and, if the first response is 100, sends the body and reads the final response. Returns whether 100 was seen together with the final response. */
     private record Expect(boolean sawContinue, int status, byte[] body) {}
 
     private static Expect expectContinue(int port, String method, String path, String auth, byte[] body) throws IOException {
@@ -234,7 +234,7 @@ abstract class ContainerRulesTest {
                     s.getOutputStream().write(body);
                     s.getOutputStream().flush();
                 } catch (IOException e) {
-                    // 서버가 먼저 답하고 끊었을 수 있다
+                    // the server may already have answered and closed
                 }
                 rest = s.getInputStream().readAllBytes();
             } else {
@@ -254,7 +254,7 @@ abstract class ContainerRulesTest {
             String path = "/.hg/lfs/objects/" + oid;
             String alice = "Basic " + Base64.getEncoder().encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8));
             String bob = "Basic " + Base64.getEncoder().encodeToString("bob:pw".getBytes(StandardCharsets.UTF_8));
-            // 거절(읽기 전용, 익명): 본문을 읽지 않으므로 100 없이 바로 최종 상태를 받아도 되고 100 뒤에 받아도 된다
+            // refusal (read-only, anonymous): the body is never read, so the final status may arrive without a 100 or after one
             Expect ro = expectContinue(fx.port(), "PUT", path, bob, content);
             System.out.println("[" + getClass().getSimpleName() + "] Expect 읽기 전용 PUT: 100 확인=" + ro.sawContinue + " 상태=" + ro.status);
             assertThat(ro.status).isEqualTo(403);
@@ -262,7 +262,7 @@ abstract class ContainerRulesTest {
             System.out.println("[" + getClass().getSimpleName() + "] Expect 익명 PUT: 100 확인=" + anon.sawContinue + " 상태=" + anon.status);
             assertThat(anon.status).isEqualTo(401);
             assertThat(Files.exists(S09Support.objectFile(fx.repo, oid))).isFalse();
-            // 받아들임: 서버가 몸통을 읽으려 하므로 컨테이너가 100 을 보내고, 클라이언트는 그 뒤 몸통을 보낸다
+            // acceptance: the server intends to read the body, so the container sends 100 and the client then sends the body
             Expect ok = expectContinue(fx.port(), "PUT", path, alice, content);
             System.out.println("[" + getClass().getSimpleName() + "] Expect 정상 PUT: 100 확인=" + ok.sawContinue + " 상태=" + ok.status);
             assertThat(ok.sawContinue).as("받아들일 요청에는 100 을 보낸다").isTrue();
@@ -272,7 +272,7 @@ abstract class ContainerRulesTest {
         }
     }
 
-    // ------------------------------------------------------------------ 길이도 chunked 도 아닌 PUT(S09 L-35)
+    // ------------------------------------------------------------------ PUT with neither length nor chunked encoding (S09 L-35)
 
     @Test
     void aPutWithNeitherLengthNorChunkedIsRejectedAndNothingIsStored() throws Exception {
@@ -295,7 +295,7 @@ abstract class ContainerRulesTest {
                 }
                 assertThat(Files.exists(S09Support.objectFile(fx.repo, oid))).as(version + ": 저장하지 않음").isFalse();
             }
-            // 같은 컨테이너가 길이가 있는 PUT 은 그대로 받는다
+            // the same container still accepts a PUT that has a length
             RawHttp.Response ok = RawHttp.send(fx.port(), "PUT", "/.hg/lfs/objects/" + oid,
                     List.<String[]>of(new String[] {"Authorization", alice}), content);
             assertThat(ok.status()).isIn(200, 201);
@@ -323,7 +323,7 @@ abstract class ContainerRulesTest {
         }
     }
 
-    // ------------------------------------------------------------------ 프록시 뒤 주소(S09 L-28)
+    // ------------------------------------------------------------------ addresses behind a proxy (S09 L-28)
 
     @Test
     void lfsBatchHrefFollowsTheRequestSchemeAndHostAndIgnoresForwardedHeaders() throws Exception {
@@ -332,7 +332,7 @@ abstract class ContainerRulesTest {
             String oid = S09Support.oid(content);
             String alice = "Basic " + Base64.getEncoder().encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8));
             String json = "{\"operation\":\"upload\",\"objects\":[{\"oid\":\"" + oid + "\",\"size\":" + content.length + "}]}";
-            // Host 를 직접 정하려고 원시 소켓으로 보낸다
+            // send over a raw socket to control the Host header
             try (Socket s = new Socket(InetAddress.getLoopbackAddress(), fx.port())) {
                 s.setSoTimeout(15000);
                 byte[] jb = json.getBytes(StandardCharsets.UTF_8);
@@ -354,7 +354,7 @@ abstract class ContainerRulesTest {
         }
     }
 
-    // ------------------------------------------------------------------ 요청 머리 한도(S06 13절)
+    // ------------------------------------------------------------------ request header limits (S06 section 13)
 
     private static RawHttp.Response manyArgHeaders(int port, int count, int size) throws IOException {
         List<String[]> h = new ArrayList<>();
@@ -386,7 +386,7 @@ abstract class ContainerRulesTest {
         }
     }
 
-    // ------------------------------------------------------------------ 동시 요청과 RequestGate
+    // ------------------------------------------------------------------ concurrent requests and RequestGate
 
     @Test
     void manyConcurrentRequestsAllSucceedUnderTheDefaultGate() throws Exception {
@@ -430,12 +430,12 @@ abstract class ContainerRulesTest {
             socket.getOutputStream().flush();
         }
 
-        /** 응답의 앞부분을 읽고 더는 읽지 않는다(서버는 쓰다가 막힌다). */
+        /** Reads the start of the response and then stops reading (the server blocks while writing). */
         int readSome(int bytes) throws IOException {
             return socket.getInputStream().readNBytes(bytes).length;
         }
 
-        /** 연결을 RST 로 끊는다(클라이언트가 응답 도중에 끊는 모습). */
+        /** Closes the connection with an RST, as a client that hangs up mid-response. */
         void reset() throws IOException {
             socket.setSoLinger(true, 0);
             socket.close();
@@ -452,7 +452,7 @@ abstract class ContainerRulesTest {
         return "/?cmd=getbundle&heads=" + tip + "&common=" + ZERO;
     }
 
-    /** 허가가 없어 몸통을 읽지 않고 거절한 큰 push 도 클라이언트는 끊김이 아니라 503 을 본다. */
+    /** A large push refused by the gate without reading its body still shows the client a 503 rather than a broken connection. */
     @Test
     void aLargePushRefusedByTheWriteGateStillSeesTheStatus() throws Exception {
         HgLimits limits = HgLimits.builder().maxConcurrentWriteRequests(1).requestGateWait(Duration.ofMillis(300)).build();
@@ -583,7 +583,7 @@ abstract class ContainerRulesTest {
             Socket holder = stalledUpload(fx.port(), "POST /?cmd=unbundle&heads=666f726365");
             try {
                 Thread.sleep(1000);
-                String before = S06Scenes.stateHash(fx.repo); // 쥔 요청의 임시 파일이 생긴 뒤
+                String before = S06Scenes.stateHash(fx.repo); // taken after the held request has created its temporary file
                 S06Scenes.Run r = ContainerFx.hg(S06Scenes.HG, fx.dir, clone, "push", fx.url("alice"));
                 System.out.println("[PushGate] 거절된 push: " + r.code() + " " + r.out() + r.err());
                 assertThat(r.code()).isNotZero();
@@ -598,7 +598,7 @@ abstract class ContainerRulesTest {
         }
     }
 
-    /** 실제 hg LFS 클라이언트의 객체 올리기가 거절되면 push 는 503 으로 실패하고 서버 저장소(객체 포함)는 바뀌지 않으며, 허가가 풀리면 같은 push 가 성공한다. */
+    /** When the gate refuses the object upload of a real hg LFS client, the push fails with 503 and the server repository (objects included) is unchanged; once permits are released the same push succeeds. */
     @Test
     void aRealLfsClientSeesThe503OfTheUploadGate() throws Exception {
         HgLimits limits = HgLimits.builder().maxConcurrentUploadRequests(1).requestGateWait(Duration.ofMillis(300)).build();
@@ -619,11 +619,11 @@ abstract class ContainerRulesTest {
             Socket holder = stalledUpload(fx.port(), "PUT /.hg/lfs/objects/" + "a".repeat(64));
             try {
                 Thread.sleep(1000);
-                String held = S06Scenes.stateHash(fx.repo); // 붙잡힌 업로드가 만든 임시 파일까지 포함한 기준
+                String held = S06Scenes.stateHash(fx.repo); // baseline that includes the temporary file created by the held upload
                 S06Scenes.Run r = ContainerFx.hg(S06Scenes.HG, fx.dir, clone, with.apply(List.of("push", fx.url("alice"))));
                 System.out.println("[LfsGate] 거절된 push: " + r.code() + " " + r.out() + r.err());
                 assertThat(r.code()).isNotZero();
-                assertThat(r.out() + r.err()).contains("503"); // hg 의 작업자는 예외로 끝난다
+                assertThat(r.out() + r.err()).contains("503"); // the hg worker ends with an exception
                 assertThat(S06Scenes.stateHash(fx.repo)).as("거절된 push 뒤 서버 저장소와 객체 불변(붙잡힌 업로드 이후 기준)").isEqualTo(held);
             } finally {
                 holder.setSoLinger(true, 0);
@@ -650,7 +650,7 @@ abstract class ContainerRulesTest {
                     assertThat(status).isEqualTo("HTTP/1.1 503");
                 }
                 assertThat(RawHttp.get(fx.port(), "/?cmd=heads").status()).isEqualTo(200);
-                // putlfile 도 같은 올리기 허가를 쓴다
+                // putlfile uses the same upload permit
                 Files.writeString(fx.repo.resolve(".hg/requires"), "largefiles\n", java.nio.file.StandardOpenOption.APPEND);
                 try (Socket putlfile = stalledUpload(fx.port(), "POST /?cmd=putlfile&sha=" + "1".repeat(40))) {
                     String status = new String(putlfile.getInputStream().readNBytes(12), StandardCharsets.ISO_8859_1);

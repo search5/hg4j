@@ -24,7 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S05 W-52: 한 요청 안에서 같은 이름의 제외 판정은 같은 답을 쓴다(판정 수단이 부를 때마다 달라져도). */
+/** S05 W-52: within one request, the exclusion decision for a given name yields the same answer, even if the predicate itself varies between calls. */
 class BookmarkExclusionConsistencyTest {
     @Test
     void oneRequestAsksOnceForAName() throws Exception {
@@ -41,7 +41,7 @@ class BookmarkExclusionConsistencyTest {
         }
     }
 
-    /** 목록({@code exchangedBookmarks})은 판정 수단에 UTF-8 이 아닌 이름을 같은 글로 준다: UTF-8 이 아닌 이름이 한쪽에서만 빠지면 안 된다(W-53). */
+    /** The listing ({@code exchangedBookmarks}) passes a non-UTF-8 name to the predicate as the same text as lookup does, so such a name is never dropped by only one of them (W-53). */
     @Test
     void listkeysAndLookupGiveThePredicateTheSameTextForANonUtf8Name() throws Exception {
         try (WireFixture f = WireFixture.of("X-fork", "")) {
@@ -56,7 +56,7 @@ class BookmarkExclusionConsistencyTest {
         }
     }
 
-    /** 판정 수단이 제외한 bookmark 는 {@code lookup} 으로도 찾지 못하고, 제외하지 않으면 찾는다(ASCII 이름과 UTF-8 이 아닌 이름). */
+    /** A bookmark the predicate excludes cannot be found by {@code lookup}, and one it does not exclude can (checked for an ASCII name and a non-UTF-8 name). */
     @Test
     void lookupAppliesTheSameExclusionAsTheListing() throws Exception {
         try (WireFixture f = WireFixture.of("X-fork", "")) {

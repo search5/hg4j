@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * S11 R-2~R-5, S05 W-14: 태그 이름이 개정 번호, node, 접두, 예약 이름과 같은 글일 때 wire {@code lookup} 의 답을 hg 7.2 와 Rust 7.2.4 의
- * {@code serve --stdio} 와 견주고, 견준다.
+ * S11 R-2 to R-5, S05 W-14: when a tag name is the same text as a revision number, node, prefix or reserved name, compares the answer
+ * of wire {@code lookup} with {@code serve --stdio} of hg 7.2 and Rust 7.2.4.
  */
 class WireLookupTagPriorityHgTest {
 
@@ -103,7 +103,7 @@ class WireLookupTagPriorityHgTest {
             }
         }
         assertThat(diffs).isEmpty();
-        // S05 W-14b~W-14f(의도적 차이): secret 에만 맞는 'x' 접두는 없는 이름과 같은 답이다
+        // S05 W-14b to W-14f (intentional difference): a prefix 'x' that matches only a secret changeset gets the same answer as a nonexistent name
         hg(first, dir, "phase", "--force", "--secret", "-r", "3");
         String secretPrefix = "x" + n3.substring(0, 12);
         try (Hg h = Hg.open(dir, OpenOptions.defaults())) {

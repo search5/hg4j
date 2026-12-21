@@ -44,9 +44,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 BC-13: 캐시 쓰기 환경의 실제 실패. 쓰기를 별도 JVM 에서 하고, 그 JVM 의 파일 시스템 보기를 바꾼다. root 없이 되는 사용자 격리
- * (bubblewrap: 작은 tmpfs 를 가득 채움, 읽기 전용 bind mount)을 쓰고, 파일 크기 제한({@code ulimit -f 0}, 쓰기가 {@code EFBIG})
- * 시험은 bubblewrap 과 상관없이 항상 돈다. 그리고 share 저장소(잠금은 원본 store 의 것, 캐시는 share 쪽)를 본다.
+ * S01 BC-13: real failures in the cache-write environment. The write runs in a separate JVM whose view of the file system is altered.
+ * It uses user isolation that works without root (bubblewrap: filling a small tmpfs, a read-only bind mount); the file size limit test
+ * ({@code ulimit -f 0}, writes fail with {@code EFBIG}) always runs, with or without bubblewrap. It also covers a share repository
+ * (the lock belongs to the source store, the cache to the share side).
  */
 class WarmBranchCacheEnvironmentTest {
     private Path root;
@@ -94,11 +95,11 @@ class WarmBranchCacheEnvironmentTest {
         }
     }
 
-    /** 별도 JVM 에서 가열한다: 한 줄 {@code OK <state>} 또는 {@code ERR <예외 종류> <kind>}. */
+    /** Warms in a separate JVM: one line {@code OK <state>} or {@code ERR <exception kind> <kind>}. */
     public static void main(String[] args) throws Exception {
         try (Hg hg = Hg.open(Path.of(args[0]), options(Duration.ZERO))) {
             if (args.length > 1 && args[1].equals("commit")) {
-                // 쓰기 경로의 자동 갱신은 캐시를 쓰지 못해도 삼킨다(BC-7): 커밋은 성공해야 한다
+                // the automatic refresh on the write path swallows a failure to write the cache (BC-7): the commit must succeed
                 hg.commit().setParent(new ParentSpec.Node(hg.tip().call())).setUser(new HgUser("t <t@example.org>")).setMessage("later")
                         .addChange(new FileChange.Put("later", FileContent.of(new byte[] {7}), null)).call();
                 System.out.println("OK COMMITTED");
@@ -125,7 +126,7 @@ class WarmBranchCacheEnvironmentTest {
         return c;
     }
 
-    /** zstd-jni 의 네이티브 라이브러리를 시험 폴더에 미리 풀어 둔다(자식 JVM 이 임시 폴더에 풀지 않아도 되게). */
+    /** Pre-extracts the zstd-jni native library into the test folder (so that the child JVM need not extract it into the temp folder). */
     private Path nativeLib() throws Exception {
         java.security.CodeSource cs = com.github.luben.zstd.Zstd.class.getProtectionDomain().getCodeSource();
         try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(Path.of(cs.getLocation().toURI()).toFile())) {
@@ -149,7 +150,7 @@ class WarmBranchCacheEnvironmentTest {
     }
 
     private static String run(List<String> cmd, Path work) throws Exception {
-        // 출력은 파이프로 받는다(파일 크기 제한 아래에서는 출력 파일도 쓸 수 없다)
+        // output is received through a pipe (under the file size limit even an output file cannot be written)
         Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
         String out;
         try (var in = p.getInputStream()) {
@@ -182,17 +183,17 @@ class WarmBranchCacheEnvironmentTest {
         assumeTrue(bwrapWorks(), "bubblewrap 사용자 격리가 안 되는 환경: 아래의 파일 크기 제한 시험이 대신한다");
         Path cacheDir = repo.resolve(".hg/cache");
         List<String> cmd = bwrap("--size", "65536", "--tmpfs", cacheDir.toString());
-        // 가득 채운 tmpfs 위에서 가열한다(채우기는 No space 로 끝나는 것이 정상)
+        // warm on a completely filled tmpfs (ending with No space is the normal outcome of filling it)
         cmd.addAll(List.of("sh", "-c", "dd if=/dev/zero of='" + cacheDir + "/filler' bs=1k count=1000 2>/dev/null; exec " + quote(javaCommand(repo))));
         assertThat(run(cmd, root)).isEqualTo("ERR HgRepositoryException IO");
         assertThat(cache(repo)).doesNotExist();
         assertThat(repo.resolve(".hg/store/lock")).doesNotExist();
         assertThat(repo.resolve(".hg/wlock")).doesNotExist();
-        // 격리 밖에서는 같은 저장소가 정상으로 쓰인다
+        // outside the isolation the same repository is used normally
         assertThat(run(javaCommand(repo), root)).isEqualTo("OK CREATED");
     }
 
-    /** 쓰기 경로의 자동 갱신은 캐시를 쓰지 못해도 커밋을 실패시키지 않는다(BC-7): 가득 찬 캐시 폴더에서도 커밋되고 저장소가 온전하다. */
+    /** The automatic refresh on the write path does not fail the commit when the cache cannot be written (BC-7): even with a full cache folder the commit succeeds and the repository stays intact. */
     @Test
     void aCommitSucceedsEvenWhenTheCacheCannotBeWritten() throws Exception {
         assumeTrue(bwrapWorks() && TestHg.available(), "bubblewrap 사용자 격리가 안 되는 환경");
@@ -217,7 +218,7 @@ class WarmBranchCacheEnvironmentTest {
         assertThat(run(javaCommand(repo), root)).isEqualTo("OK CREATED");
     }
 
-    /** 임시 폴더를 쓸 수 없어 네이티브 압축 라이브러리를 풀지 못해도 {@code Error} 가 아니라 저장소 오류로 알린다(디스크가 가득 찬 임시 폴더와 같다). */
+    /** Even when the temp folder is unusable and the native compression library cannot be extracted, it is reported as a repository error rather than an {@code Error} (the same as a temp folder on a full disk). */
     @Test
     void anUnusableTempDirectoryForTheNativeLibraryIsAnIoErrorNotAnError() throws Exception {
         String r = run(javaCommand(repo, "-Djava.io.tmpdir=" + root.resolve("no-such-dir")), root);
@@ -240,7 +241,7 @@ class WarmBranchCacheEnvironmentTest {
     @Test
     void aReadOnlyFileSystemIsReportedAndNothingChanges() throws Exception {
         assumeTrue(bwrapWorks(), "bubblewrap 사용자 격리가 안 되는 환경");
-        // 저장소 전체가 읽기 전용: 잠금 파일부터 만들 수 없다. 어떤 경우에도 쓰기 실패를 성공으로 알리거나 파일을 남기지 않는다
+        // the whole repository is read-only: even the lock file cannot be created. In every case a write failure is never reported as success and no file is left behind
         List<String> before = names(repo.resolve(".hg/cache"));
         List<String> cmd = bwrap("--ro-bind", repo.toString(), repo.toString());
         cmd.addAll(javaCommand(repo));
@@ -257,7 +258,7 @@ class WarmBranchCacheEnvironmentTest {
         Path share = root.resolve("share");
         assertThat(TestHg.run(root, "--config", "extensions.share=", "share", repo.toString(), share.toString()).rc()).isZero();
         assertThat(cache(share)).doesNotExist();
-        // 잠금은 원본의 store 잠금이다: 원본의 store 잠금을 쥐면 share 의 가열이 기다린다(LOCKED, 마감이면 TIMEOUT)
+        // the lock is the source's store lock: while the source's store lock is held, warming the share waits (LOCKED, or TIMEOUT at the deadline)
         Path sourceLock = repo.resolve(".hg/store/lock");
         Files.createSymbolicLink(sourceLock, Path.of("otherhost:1"));
         try (Hg hg = Hg.open(share, options(Duration.ZERO))) {
@@ -274,7 +275,7 @@ class WarmBranchCacheEnvironmentTest {
         assertThat(cache(share)).doesNotExist();
         assertThat(cache(repo)).doesNotExist();
         Files.delete(sourceLock);
-        // 풀리면 캐시는 share 쪽 .hg/cache 에 만들어지고(원본의 것이 아니다), 잠금은 모두 풀린다
+        // once released, the cache is created in the share's own .hg/cache (not the source's), and every lock is released
         try (Hg hg = Hg.open(share, options(Duration.ZERO))) {
             assertThat(hg.warmBranchCache().call().state()).isEqualTo(io.github.search5.hg4j.model.BranchCacheWarmResult.State.CREATED);
             assertThat(hg.warmBranchCache().call().state()).isEqualTo(io.github.search5.hg4j.model.BranchCacheWarmResult.State.UNCHANGED);

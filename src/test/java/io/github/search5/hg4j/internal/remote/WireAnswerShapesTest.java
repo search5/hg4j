@@ -26,8 +26,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * batch 를 광고하지 않는 원격의 명령별 답(branchmap, branches, between)의 비정상 모양(S08 R-40d). hg 는 batch 만 보내 대조할 수
- * 없으므로 계약은 "형식 오류({@code PROTOCOL})로 끝나고 내부 예외로 죽지 않는다"이다.
+ * Malformed shapes of the per-command answers (branchmap, branches, between) from a remote that does not advertise batch (S08 R-40d). hg only sends batch, so there is nothing to compare against;
+ * the contract is that the call ends with a format error ({@code PROTOCOL}) and does not die with an internal exception.
  */
 class WireAnswerShapesTest {
     private static final String NODE = "a".repeat(40);

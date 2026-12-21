@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.zip.Deflater;
 import org.junit.jupiter.api.Test;
 
-/** 끝까지 썼든 실패했든 gzip bundle2 의 압축기는 GC 를 기다리지 않고 놓는다. */
+/** Whether it was written to the end or failed, the compressor of a gzip bundle2 is released without waiting for GC. */
 class Bundle2WriterReleaseTest {
     private static Deflater deflater(Bundle2Writer w) throws Exception {
         Field f = Bundle2Writer.class.getDeclaredField("deflater");
@@ -62,7 +62,7 @@ class Bundle2WriterReleaseTest {
         try {
             w.close();
         } catch (IOException ignored) {
-            // 대상이 닫으며 던질 수 있다
+            // closing the target may throw
         }
         Deflater d = deflater(w);
         assertThatThrownBy(d::getBytesRead).isInstanceOf(NullPointerException.class);

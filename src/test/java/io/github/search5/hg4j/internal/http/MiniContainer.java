@@ -43,13 +43,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 시험용 최소 서블릿 컨테이너(127.0.0.1 임시 포트; 새 의존 없음). 요청 줄과 머리와 몸통(Content-Length 와 chunked)을 풀어
- * {@link HttpServletRequest} 가짜로 넘기고, 응답은 Content-Length 가 없으면 chunked 로 흘려 쓴다. 서블릿이 예외를 던지면 상태를 이미
- * 보냈다면 마지막 chunk 없이 연결을 끊는다(실제 컨테이너와 같은 모습; S06 T-29). 처리한 뒤 남은 요청 몸통은 읽어 버린다(T-23).
- * 서버가 부르지 않아야 하는 메서드({@code getParameter*}, {@code getSession} 등)는 {@link AssertionError} 를 던진다(T-5, T-8).
+ * Minimal servlet container for tests (ephemeral port on 127.0.0.1, no extra dependencies). It parses the request line, headers and body (Content-Length and chunked) and
+ * passes them on as a fake {@link HttpServletRequest}; a response without Content-Length is streamed as chunked. If the servlet throws after the status has
+ * already been sent, the connection is dropped without the final chunk, as real containers do (S06 T-29). Any request body left after handling is read and discarded (T-23).
+ * Methods the server must not call ({@code getParameter*}, {@code getSession} and so on) throw {@link AssertionError} (T-5, T-8).
  */
 public final class MiniContainer implements AutoCloseable {
-    /** 서블릿 자리. */
+    /** Servlet position. */
     public interface Servlet {
         void service(HttpServletRequest request, HttpServletResponse response) throws IOException;
     }
@@ -98,10 +98,10 @@ public final class MiniContainer implements AutoCloseable {
         try {
             server.close();
         } catch (IOException e) {
-            // 닫기 실패는 무시
+            // ignore close failures
         }
-        // 처리 중인 요청이 끝나기를 기다린다. 서버의 뒷정리(받기 임시 파일 지우기)가 뒤이은 시험 폴더 지우기와 겹치지 않게
-        // 하고, 뒷정리 중인 스레드를 바로 interrupt 하지 않는다. 오래 막힌 처리만 interrupt 한다.
+        // Wait for in-flight requests to finish, so that the server's cleanup (deleting temporary receive files) does not overlap with the
+        // test directory deletion that follows. Threads that are cleaning up are not interrupted right away; only handlers that stay blocked for long are interrupted.
         pool.shutdown();
         try {
             if (!pool.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)) {
@@ -114,7 +114,7 @@ public final class MiniContainer implements AutoCloseable {
         }
     }
 
-    // ------------------------------------------------------------------ 요청 읽기
+    // ------------------------------------------------------------------ reading the request
 
     private static String readLine(InputStream in) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
@@ -136,7 +136,7 @@ public final class MiniContainer implements AutoCloseable {
         return new String(x, 0, n, StandardCharsets.ISO_8859_1);
     }
 
-    /** 몸통 흐름: 길이를 아는 것, chunked, 또는 몸통 없음. */
+    /** Body stream: known length, chunked, or no body. */
     private static final class Body extends InputStream {
         private final InputStream in;
         private final boolean chunked;
@@ -208,7 +208,7 @@ public final class MiniContainer implements AutoCloseable {
         void drain() throws IOException {
             byte[] buf = new byte[65536];
             while (read(buf, 0, buf.length) >= 0) {
-                // 버린다
+                // discard
             }
         }
     }
@@ -262,16 +262,16 @@ public final class MiniContainer implements AutoCloseable {
                 if (!resp.committed) {
                     rawOut.write("HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
                 }
-                return; // 상태를 보냈다면 마지막 chunk 없이 끊는다
+                return; // if the status was already sent, drop the connection without the final chunk
             }
             try {
                 body.drain();
             } catch (IOException e) {
-                // 클라이언트가 몸통을 다 보내지 못했다
+                // the client did not manage to send the whole body
             }
             resp.finish();
         } catch (IOException e) {
-            // 연결 오류
+            // connection error
         }
     }
 
@@ -346,7 +346,7 @@ public final class MiniContainer implements AutoCloseable {
                 new Class<?>[] {HttpServletRequest.class}, ih);
     }
 
-    // ------------------------------------------------------------------ 응답
+    // ------------------------------------------------------------------ response
 
     private static final class Response {
         private final OutputStream raw;
@@ -476,7 +476,7 @@ public final class MiniContainer implements AutoCloseable {
                 }
                 case "isCommitted" -> committed;
                 case "resetBuffer" -> {
-                    // 이 흉내는 첫 쓰기에서 보내므로 보내기 전에는 버릴 것이 없다
+                    // this fake sends on the first write, so there is nothing to discard before then
                     if (committed) {
                         throw new IllegalStateException("committed");
                     }

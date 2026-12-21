@@ -33,14 +33,14 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 개정 100만 저장소를 실제 hg 가 만든 것과 이 라이브러리가 만든 것 양방향으로 서로 읽는다. 입력은 파일 변경이 없는
- * changegroup 1 bundle(가지와 병합 포함)을 형식대로 여기서 만든다.
+ * Reads a one-million-revision repository both ways: one built by real hg and one built by this library, each read by the other. The input is a
+ * changegroup 1 bundle without file changes (including branches and merges), built here in the specified format.
  */
 @Tag("measure")
 class MillionRevisionInteropMeasureTest {
     private static final int COUNT = 1_000_000;
 
-    /** bundle 을 쓰고 마지막 changeset 의 16진 node 를 돌려준다. */
+    /** Writes the bundle and returns the hex node of the last changeset. */
     private static String writeBundle(Path file) throws Exception {
         MessageDigest sha = MessageDigest.getInstance("SHA-1");
         byte[] none = new byte[20];
@@ -98,7 +98,7 @@ class MillionRevisionInteropMeasureTest {
                     count++;
                 }
             }
-            assertThat(count).isGreaterThan(COUNT - 5000L); // tip 의 조상: 가지의 옆 changeset 도 병합으로 들어온다
+            assertThat(count).isGreaterThan(COUNT - 5000L); // ancestors of tip: changesets beside a branch also enter through merges
         }
         System.out.println("read " + repo.getFileName() + " " + (System.nanoTime() - started) / 1_000_000 + " ms");
     }

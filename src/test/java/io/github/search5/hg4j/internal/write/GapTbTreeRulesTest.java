@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** 238.1 의 시험 공백: S11 TR-9(바이트 경로의 계층), D-11(위험 경로의 보관 거절), M-4(본문을 읽지 않는 건너뛰기). */
+/** Test gaps of 238.1: S11 TR-9 (hierarchy of byte paths), D-11 (rejecting storage of dangerous paths), M-4 (skipping without reading the body). */
 class GapTbTreeRulesTest {
     private static OpenOptions options() {
         return OpenOptions.defaults().environment(HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
@@ -55,7 +55,7 @@ class GapTbTreeRulesTest {
     void hierarchyOfMixedEncodingPathsAndReusingTheReturnedPath() throws Exception {
         RepoBuilder b = new RepoBuilder();
         try {
-            // 폴더 이름은 UTF-8 이 아닌 바이트(E9), 파일 이름은 UTF-8 의 é(C3 A9): 경로 전체의 해석이 부모의 해석과 갈라진다
+            // The directory name is non-UTF-8 bytes (E9) and the file name is UTF-8 é (C3 A9): interpretation of the whole path diverges from that of the parent
             byte[] one = "x\n".getBytes(StandardCharsets.US_ASCII);
             b.commit(Map.of("dé/Ã©", one, "dé/plain", one), -1, -1, 1);
             try (Hg h = Hg.open(b.root, options())) {
@@ -116,7 +116,7 @@ class GapTbTreeRulesTest {
                 b.commitRaw(Map.of("f", ("v" + i + "\n").getBytes(StandardCharsets.US_ASCII)), i - 1, -1, i + 1,
                         "t".getBytes(StandardCharsets.US_ASCII), ("marker-" + i).getBytes(StandardCharsets.US_ASCII), List.of());
             }
-            // 개정 2, 3 의 changelog 본문(.d 의 조각)의 첫 바이트를 모르는 압축 형식으로 망가뜨린다
+            // Corrupt the first byte of the changelog body (the chunk in .d) of revisions 2 and 3 into an unknown compression format
             Path data = b.root.resolve(".hg/store/00changelog.d");
             java.nio.ByteBuffer index = java.nio.ByteBuffer.wrap(Files.readAllBytes(b.root.resolve(".hg/store/00changelog.i")));
             byte[] raw = Files.readAllBytes(data);

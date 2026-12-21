@@ -27,7 +27,10 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S01 16절(F-97a): large file 의 위치와 유무(정답 lfile 6건), share 에서는 원본의 {@code .hg/largefiles}(F-93). */
+/**
+ * S01 section 16 (F-97a): where a large file lives and whether it exists (6 recorded lfile cases), and for a share the
+ * original's {@code .hg/largefiles} (F-93).
+ */
 class LargefilesTest {
     @Test
     void 정답_lfile_6건() throws Exception {

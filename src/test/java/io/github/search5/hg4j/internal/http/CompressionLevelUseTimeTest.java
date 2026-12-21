@@ -23,9 +23,9 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * server.zliblevel, server.zstdlevel 의 범위와 형 오류는 그 압축 방식을 쓸 때만 실패한다(S03 5.2, S06 4.2; V09). 실제 hg 7.2 의 HTTP
- * 서버(2026-12-04)에서 관찰: {@code zliblevel=99} 이어도 {@code comp=zstd} 요청은 성공하고, 압축을 하지 않는 요청 종류도 없다(
- * 0.1 은 늘 zlib). 실패는 hg 가 응답 중간(200 뒤 본문 오류)에 하는 것과 달리 응답을 보내기 전의 500 이다.
+ * Range and type errors in {@code server.zliblevel} and {@code server.zstdlevel} fail only when that compression method is actually used (S03 5.2, S06 4.2; V09). Observed with the HTTP
+ * server of a real hg 7.2: even with {@code zliblevel=99} a {@code comp=zstd} request succeeds, and there is no request type that skips compression (
+ * protocol 0.1 always uses zlib). Unlike hg, which fails midway through the response (a body error after a 200), this library fails with a 500 before any response bytes are sent.
  */
 class CompressionLevelUseTimeTest {
     private static final String NODE = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
@@ -80,8 +80,8 @@ class CompressionLevelUseTimeTest {
 
 
     /**
-     * 상대의 {@code comp=} 값 모양(읽기 규칙 빈틈 R3b1-17). 기대값은 실제 hg 7.2 의 HTTP 서버에 {@code X-HgProto-1} 헤더를 바꿔 보내 관찰한 것
-     * (2026-12-04; 응답의 media type 과 방식 이름).
+     * Shapes of the peer's {@code comp=} value (reader-rule gap R3b1-17). The expected values were observed by sending varied {@code X-HgProto-1} headers to the HTTP server of a real hg 7.2
+     * (the response media type and the compression method name).
      */
     @Test
     void thePeerCompressionListIsReadLikeHg() throws Exception {
@@ -104,7 +104,7 @@ class CompressionLevelUseTimeTest {
         }
     }
 
-    /** S06 C-1: 설정한 수준이 실제로 적용된다(zlib 머리 둘째 바이트는 수준을 나타낸다: 0, 1 은 01, 6 은 9c, 9 는 da). */
+    /** S06 C-1: the configured level is actually applied (the second byte of the zlib header encodes the level: level 0 or 1 gives 01, 6 gives 9c, 9 gives da). */
     @Test
     void theConfiguredZlibLevelIsApplied() throws Exception {
         int stored = 0;

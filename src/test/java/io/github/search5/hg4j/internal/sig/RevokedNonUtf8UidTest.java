@@ -27,7 +27,7 @@ import org.bouncycastle.openpgp.PGPSignatureGenerator;
 import org.bouncycastle.openpgp.PGPSignatureSubpacketGenerator;
 import org.junit.jupiter.api.Test;
 
-/** user id 의 폐기는 그 user id 의 바이트에만 걸린다: 대체 글자로 글이 같아지는 다른 user id 의 만료까지 버리지 않는다. */
+/** The revocation of a user id applies only to the bytes of that user id: it does not also discard the expiry of another user id whose text becomes identical through replacement characters. */
 class RevokedNonUtf8UidTest {
     @Test
     @SuppressWarnings("deprecation")
@@ -62,7 +62,7 @@ class RevokedNonUtf8UidTest {
         PGPSignatureGenerator g = new PGPSignatureGenerator(KeyForge.signer());
         g.init(type, kp.getPrivateKey());
         g.setHashedSubpackets(hashed.generate());
-        // 바이트 user id 의 인증은 직접 해시한다(판 4: 0x99 와 키 본문, 0xB4 와 user id)
+        // the certification of the byte user id is hashed directly (version 4: 0x99 with the key body, 0xB4 with the user id)
         byte[] body = kp.getPublicKey().getPublicKeyPacket().getEncodedContents();
         g.update(java.nio.ByteBuffer.allocate(3).put((byte) 0x99).putShort((short) body.length).array());
         g.update(body);

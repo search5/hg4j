@@ -35,12 +35,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 8.5 P-5(시험 항목, 진행 지표): 정답 저장소 {@code chains-*}(실제 hg 7.2 가 만든 revlog)의 개정을 같은 순서로 새 저장소에
- * 더했을 때 revlog 파일이 바이트까지 같은 수를 센다. 합격 조건이 아니므로(합격은 Q-5 의 크기) 표준 출력에 표를 내고, 바이트가 다른
- * revlog 에서 어느 개정부터 달라지는지 적는다. 기준선(아래 {@code MIN_IDENTICAL})보다 줄면 실패한다.
+ * S01 8.5 P-5 (test item, progress indicator): adds the revisions of the recorded repositories {@code chains-*} (revlogs made by real hg 7.2)
+ * to a new repository in the same order and counts the revlog files that are byte-identical. Because this is not a pass criterion
+ * (the pass criterion is the size of Q-5), it prints a table to standard output and, for each revlog whose bytes differ, notes the first
+ * revision where they diverge. It fails if the count drops below the baseline ({@code MIN_IDENTICAL} below).
  */
 class ChainsByteIdentityTest {
-    /** 2026-12-03 측정한 바이트 동일 revlog 수의 하한(저장소별, 전체 135개 가운데). 남은 하나(data/f.i)는 hg 가 줄 단위 delta 라 1바이트씩 다르고 바탕 선택이 다르다(우리 쪽이 더 작다). */
+    /** Lower bound of byte-identical revlogs per repository (out of 135 in total). The one remaining (data/f.i) differs by one byte because hg uses a line-based delta, and it picks a different base (ours is smaller). */
     private static final java.util.Map<String, Integer> MIN_IDENTICAL = java.util.Map.of("chains-zstd", 134, "chains-zlib-plain", 134, "chains-gd-nosparse", 134);
 
     record Result(String repo, String log, boolean same, String firstDiff) {}
@@ -116,7 +117,7 @@ class ChainsByteIdentityTest {
         return new Result(repo, rel, same, diff.toString());
     }
 
-    /** 첫 번째로 항목(바탕 칸, 저장 길이, 표시)이 다른 개정과 다른 개정 수. */
+    /** The first revision whose entry (base column, stored length, flags) differs, and the number of differing revisions. */
     private static String firstEntryDiff(Path s, Path d, String rel) throws IOException {
         String dat = rel.substring(0, rel.length() - 2) + ".d";
         Revlog a = Revlog.open(s.resolve(rel), s.resolve(dat));

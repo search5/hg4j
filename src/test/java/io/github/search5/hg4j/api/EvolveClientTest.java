@@ -37,8 +37,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S17 U6, U7: 실제 hg-evolve 클라이언트(블랙박스)로 이 서버를 쓴다(RT-21, RT-29, RT-31, RT-33, RT-51, RT-52). hg-evolve 12.0.0 은
- * 시스템 속성 {@code hg4j.evolve.dir} 의 {@code hgext3rd} 폴더에 있어야 하며 없으면 건너뛴다.
+ * S17 U6, U7: drives this server with the real hg-evolve client as a black box (RT-21, RT-29, RT-31, RT-33, RT-51, RT-52).
+ * hg-evolve 12.0.0 must be available in the {@code hgext3rd} directory named by the system property
+ * {@code hg4j.evolve.dir}; the test is skipped when hg or that directory is missing.
  */
 @Tag("serial")
 class EvolveClientTest {

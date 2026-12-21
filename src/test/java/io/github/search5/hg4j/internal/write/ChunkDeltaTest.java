@@ -24,7 +24,7 @@ import java.util.Arrays;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-/** S16 D-4, S01 Q-5: 위치가 밀린 큰 글을 내용 토막으로 맞춰 만든 delta 가 적용하면 새 글이 되고 작아야 한다. */
+/** S16 D-4, S01 Q-5: a delta made by aligning a large text with shifted positions on content chunks applies to give the new text, and is small. */
 class ChunkDeltaTest {
     private static byte[] random(Random r, int n) {
         byte[] b = new byte[n];

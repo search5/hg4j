@@ -35,8 +35,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S08 R-123: {@code UnbundleCommand.setSource(InputStream)} 의 흐름 입력도 파일 입력과 같은 규칙이다. R-70(오류 글에 경로가 아니라
- * 응용이 준 표시 이름, 이름이 없으면 접두 없이 종류의 글만), R-71(끝까지 읽어 확인한 뒤에만 확정; 잘리면 어디서든 전체 취소).
+ * S08 R-123: a stream input to {@code UnbundleCommand.setSource(InputStream)} follows the same rules as a file input. R-70 (an error
+ * message carries the display name supplied by the application instead of a path; without a name, only the kind of error with no
+ * prefix), R-71 (committed only after the input has been read to the end and verified; a truncated input cancels everything,
+ * wherever it is cut).
  */
 class S08UnbundleStreamInputTest {
     private static final String HG = "/usr/bin/hg";
@@ -121,7 +123,7 @@ class S08UnbundleStreamInputTest {
         assertThat(verifies(dst)).isTrue();
     }
 
-    /** R-71, R-123: 압축 흐름(gz, bz2, zstd)의 꼬리만 잘려도 전체를 취소한다. */
+    /** R-71, R-123: even when only the tail of a compressed stream (gz, bz2, zstd) is cut, everything is cancelled. */
     @Test
     void aCompressedStreamWithATruncatedTailCancelsEverything() throws Exception {
         Path src = work.resolve("src");
@@ -146,7 +148,7 @@ class S08UnbundleStreamInputTest {
         }
     }
 
-    /** S08 R-11(D-6): bundle 파일 경로를 pull 의 원본으로 받지 않는다(로컬 원본을 허용해도). 저장소는 그대로다. */
+    /** S08 R-11(D-6): a bundle file path is not accepted as the source of a pull (even when local sources are allowed). The repository stays unchanged. */
     @Test
     void aBundleFileIsNotAcceptedAsAPullSource() throws Exception {
         Path bundle = copy("b-none-v2.hg", "b.hg");

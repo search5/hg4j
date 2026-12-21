@@ -27,11 +27,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S16 L-4, L-2 / S14 M-1, M-5: 파일이 아주 많은 한 트랜잭션도 동시에 여는 파일이 수십 개를 넘지 않고 힙이 파일 수에 큰
- * 상수로 비례하지 않는다. 시험 JVM 과 따로 {@code ulimit -n 256}, 지정한 {@code -Xmx} 의 별도 JVM({@link ManyFilesWorker})에서 돌린다.
+ * S16 L-4, L-2 / S14 M-1, M-5: even a single transaction with a very large number of files keeps the number of simultaneously open files to a few
+ * dozen, and the heap does not grow in proportion to the file count by a large constant. Runs in a separate JVM ({@link ManyFilesWorker}) apart from
+ * the test JVM, with {@code ulimit -n 256} and the given {@code -Xmx}.
  */
 class CommitManyFilesHeavyTest {
-    /** 열린 파일 수의 상한: JVM 이 처음부터 여는 파일(classpath 의 jar 등) 위에 더해도 되는 수(명세 "수십 개"). */
+    /** Upper bound on open files: how many may be added on top of the files the JVM opens from the start (jars on the classpath and so on) (the specification says "a few dozen"). */
     private static final int FD_GROWTH_LIMIT = 80;
 
     private record Result(long ms, int maxFd, int baseFd, long liveMiB) {}

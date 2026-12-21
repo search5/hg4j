@@ -43,8 +43,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 L-15: 병합에 필요한데 없는 LFS 객체는 첫 것에서 멈추지 않고 모두 알린다(경로, oid, 크기). graft 는 막힌 원본과 처리하지 않은
- * 원본도 알리고 저장소는 불변이다(G-7).
+ * S13 L-15: LFS objects that a merge needs but that are missing are all reported (path, oid, size) instead of stopping at the first. Graft also reports the blocked
+ * source changesets and the ones not processed, and leaves the repository unchanged (G-7).
  */
 class MergeLfsMissingTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -80,8 +80,8 @@ class MergeLfsMissingTest {
     }
 
     /**
-     * base 에서 갈라진 ours 와 theirs. ours 는 p.bin, q.bin 의 둘째 줄을 고치고 theirs 는 p.bin 의 일곱째 줄만 고쳐(q.bin 은 base 그대로) p.bin 은 3-way 줄 병합이
-     * 필요하다. theirs2 는 theirs 위에서 q.bin 의 일곱째 줄도 고친 개정이다. 객체는 모두 지움.
+     * ours and theirs diverge from base. ours edits line 2 of p.bin and q.bin; theirs edits only line 7 of p.bin (q.bin stays as in base), so p.bin needs a 3-way line merge.
+     * theirs2 is a revision on top of theirs that also edits line 7 of q.bin. All objects are deleted.
      */
     private record Repo(Path dir, String base, String ours, String theirs, String theirs2) {}
 
@@ -123,7 +123,7 @@ class MergeLfsMissingTest {
                                 throw new IllegalStateException(x);
                             }
                             assertThat(got).as("필요한 객체 전부(경로, oid, 크기)").isEqualTo(want);
-                            // 그 객체를 가리키는 changeset 하나를 알린다(S09 L-59)
+                            // one changeset is reported for the object it points to (S09 L-59)
                             assertThat(e.missingObjects()).allSatisfy(o -> assertThat(String.valueOf(o.changeset()))
                                     .isIn(r.base(), r.ours(), r.theirs2()));
                         });
@@ -133,7 +133,7 @@ class MergeLfsMissingTest {
         }
     }
 
-    /** S13 L-11: 사용자 캐시에만 있는 객체는 어느 연산도 보지 않는다. 저장소에 객체가 생기지 않고 캐시도 그대로다. */
+    /** S13 L-11: an object present only in the user cache is not seen by any operation: no object appears in the repository and the cache stays as it was. */
     @Test
     void aUserCacheObjectIsNotSeenByAnyMergingOperation() throws Exception {
         Path work = SafeFiles.newTempDir("mlm");

@@ -35,8 +35,10 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
- * S11, S16 E-5(읽기 보강 27번): 저장된 글(사용자, 설명, branch, tag, bookmark 이름)이 UTF-8 이 아니면 값 전체를 {@code ui.fallbackencoding}
- * (기본 ISO-8859-1)로 푼다. 기대값은 실제 hg(HGENCODING=utf-8 로 출력)가 같은 설정으로 낸 글이다.
+ * S11, S16 E-5 (read hardening): when stored text (user, description, branch, tag or bookmark name) is not valid UTF-8, the
+ * whole value is decoded with {@code ui.fallbackencoding} (default ISO-8859-1). Requires {@code hg}; skipped otherwise. The
+ * expected values are what a real hg prints (with {@code HGENCODING=utf-8}) under the same configuration, except where noted
+ * as an intended difference.
  */
 class S11FallbackEncodingTest {
     private static OpenOptions options() {
@@ -66,21 +68,21 @@ class S11FallbackEncodingTest {
         check(charset, text, configured, true);
     }
 
-    /** {@code withHg} 가 거짓이면 실제 hg 가 다르게 답하는 설정(S16 U-S16-3 A, 의도한 차이): 기대값은 값 전체를 ISO-8859-1 로 푼 글. */
+    /** If {@code withHg} is false the setting is one where a real hg answers differently (S16 U-S16-3 A, an intended difference); the expected value is then the whole value decoded as ISO-8859-1. */
     private void check(String charset, String text, String configured, boolean withHg) throws Exception {
         Assumptions.assumeTrue(TestHg.available());
         RepoBuilder b = new RepoBuilder();
         try {
             byte[] raw = enc(text, charset);
-            // 개정 0: 사용자와 설명과 branch 가 모두 비 UTF-8 바이트
+            // revision 0: user, description and branch are all non-UTF-8 bytes
             byte[] user = concat(raw, " <u@x>".getBytes(StandardCharsets.US_ASCII));
             b.commitRaw(Map.of("f", "x\n".getBytes(StandardCharsets.UTF_8)), -1, -1, 1, user, concat(raw, " end".getBytes(StandardCharsets.US_ASCII)),
                     List.of(new ExtraEntry("branch".getBytes(StandardCharsets.US_ASCII), raw)));
-            // 개정 1: 태그 이름이 비 UTF-8 바이트인 .hgtags
+            // revision 1: a .hgtags whose tag name is non-UTF-8 bytes
             String node0 = new String(b.hg("log", "-r", "0", "-T", "{node}").out());
             byte[] tags = concat((node0 + " ").getBytes(StandardCharsets.US_ASCII), concat(raw, "\n".getBytes(StandardCharsets.US_ASCII)));
             b.commitRaw(Map.of(".hgtags", tags), 0, -1, 2, "t <t@x>".getBytes(StandardCharsets.US_ASCII), "tag".getBytes(StandardCharsets.US_ASCII), List.of());
-            // bookmark 이름도 비 UTF-8 바이트
+            // the bookmark name is non-UTF-8 bytes as well
             Files.write(b.hgDir().resolve("bookmarks"), concat((node0 + " ").getBytes(StandardCharsets.US_ASCII), concat(raw, "\n".getBytes(StandardCharsets.US_ASCII))));
             if (configured != null) {
                 Files.writeString(b.hgDir().resolve("hgrc"), "[ui]\nfallbackencoding = " + configured + "\n");
@@ -99,7 +101,7 @@ class S11FallbackEncodingTest {
                 List<TagInfo> tg = h.tags().call();
                 assertThat(tg.stream().map(TagInfo::name).filter(n -> !n.equals("tip")).toList()).as("tag").containsExactly(hgTag);
                 assertThat(h.bookmarks().call().get(0).name()).as("bookmark").isEqualTo(hgBookmark);
-                // 이름으로 해석도 된다(이름은 글자로 받는다)
+                // the decoded names also resolve to the changeset (names are accepted as text)
                 assertThat(h.resolve().setName(hgTag).call().toHex()).isEqualTo(node0);
                 assertThat(h.resolve().setName(hgBookmark).call().toHex()).isEqualTo(node0);
             }
@@ -129,13 +131,13 @@ class S11FallbackEncodingTest {
 
     @Test
     void unknownFallbackNameUsesLatin1() throws Exception {
-        // 실제 hg 는 abort: unknown encoding. 이 서버는 기본값(ISO-8859-1)과 경고 한 줄(S16 E-5, 의도한 차이)
+        // A real hg aborts with "unknown encoding"; this library uses the default (ISO-8859-1) and emits one warning line (S16 E-5, intended difference)
         check("ISO-8859-1", "caf\u00e9", "no-such-charset", false);
     }
 
     @Test
     void aFallbackThatCannotDecodeTheValueFallsBackToLatin1WholeValue() throws Exception {
-        // S16 E-5: utf-8, us-ascii 로 설정했는데 값에 못 푸는 바이트가 있으면 값 전체를 ISO-8859-1 로 푼다(hg 는 U+FFFD 로 바꿈: 의도한 차이)
+        // S16 E-5: if the configured fallback (utf-8, us-ascii) cannot decode a byte in the value, the whole value is decoded as ISO-8859-1 (hg substitutes U+FFFD; intended difference)
         check("ISO-8859-1", "caf\u00e9 \u00fc", "utf-8", false);
         check("ISO-8859-1", "caf\u00e9 \u00fc", "us-ascii", false);
     }

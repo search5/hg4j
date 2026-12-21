@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
-/** S09 G-2, G-2a: standin 의 내용은 남이 만든 데이터이므로 앞뒤 ASCII 공백을 뗀 값이 정확히 {@code [0-9a-f]{40}} 일 때만 이름으로 쓴다. */
+/** S09 G-2, G-2a: a standin's content is data made by someone else, so it is used as a name only when the value, with leading and trailing ASCII whitespace stripped, is exactly {@code [0-9a-f]{40}}. */
 class StandinTest {
     private static final String H = "7a250537ea5d6e60ef4ee358a60f6232381b9063";
 
@@ -54,10 +54,10 @@ class StandinTest {
     }
 
     /**
-     * 실제 hg 7.2 의 {@code hg cat} 관찰(R3b1-34, R3b2-22): 앞뒤 공백으로 스페이스, 탭, CR, LF, VT, FF 를 떼고(NBSP 는 아님),
-     * 줄바꿈이 없어도 받으며, 두 줄, NUL, 대문자, BOM 이 든 글은 객체 이름으로 쓰지 않는다. hg 는 40자 뒤 공백 10만 개도 받지만 이
-     * 라이브러리는 읽는 앞부분을 256바이트로 한정한다(남이 만든 큰 standin 을 통째로 읽지 않으려는 안전 한도, 명세는 개수 제한 없음이라
-     * 적어 정정 후보).
+     * Observed with {@code hg cat} on real hg 7.2 (R3b1-34, R3b2-22): space, tab, CR, LF, VT and FF are stripped on both sides
+     * (NBSP is not); a missing trailing newline is accepted; text with two lines, a NUL, upper case or a BOM is not used as an
+     * object name. hg even accepts 100,000 spaces after the 40 characters, but this library limits the part it reads to 256 bytes
+     * as a safety bound against reading a huge foreign standin whole (the specification states no count limit).
      */
     @Test
     void shapesMatchTheObservedHgExceptTheReadLimit() {

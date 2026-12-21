@@ -32,7 +32,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
-/** S06 재감사(2차) ② 공백 메우기: T-21a, T-24b, 5.4 5a, T-6, T-8, T-2a, resolver 예외 500. */
+/** S06 gap-filling rules: T-21a, T-24b, 5.4 5a, T-6, T-8, T-2a and a 500 when a resolver throws. */
 class S06GapRulesTest {
     private static final String NODE = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
 
@@ -52,7 +52,7 @@ class S06GapRulesTest {
         return r;
     }
 
-    // ---- S06 T-21a: X-HgProto-<N> 합이 1 MiB 를 넘으면 기능 집합이 빈 것으로 보고 보통 답(거절하지 않음)
+    // ---- S06 T-21a: when the {@code X-HgProto-<N>} headers add up to more than 1 MiB, the capability set is treated as empty and the answer is the normal one (no refusal)
     @Test
     void t21aProtoHeadersAbove1MiBAreTreatedAsEmptyAndTheAnswerIsNormal() throws Exception {
         long mib = 1L << 20;
@@ -68,7 +68,7 @@ class S06GapRulesTest {
         }
     }
 
-    // ---- S06 T-24b, 4.1 busy, 5.4 5a: 503 본문 바이트, 읽기 허가는 1~5 단 뒤에 얻고 쓰기 요청은 읽기 허가를 얻지 않는다(쓰기 허가는 따로)
+    // ---- S06 T-24b, 4.1 busy, 5.4 5a: the bytes of the 503 body; the read permit is taken after steps 1 to 5, and write requests take no read permit (they have their own write permit)
     @Test
     void t24bBusyBodyBytesAndTheGatePositionAfterSteps1To5() throws Exception {
         HgEnvironment env = HgEnvironment.builder().limits(HgLimits.builder().maxConcurrentRequests(1)
@@ -101,11 +101,11 @@ class S06GapRulesTest {
                 assertThat(busy.status).isEqualTo(503);
                 assertThat(busy.headers.get("retry-after")).isEqualTo("1");
                 assertThat(busy.body.toByteArray()).isEqualTo("0\nserver busy\n".getBytes(StandardCharsets.ISO_8859_1));
-                // 1~5 단의 거절은 허가보다 앞이라 가득 찬 때에도 제 상태를 낸다
+                // refusals of steps 1 to 5 come before the permit, so they report their own status even when the gate is full
                 assertThat(call(s, new Fakes.Req("DELETE", "/", "cmd=heads")).status).as("메서드 405").isEqualTo(405);
                 assertThat(call(s, new Fakes.Req("GET", "/", "cmd=bogus")).status).as("모르는 명령 400").isEqualTo(400);
                 assertThat(call(s, new Fakes.Req("GET", "/x", "cmd=heads")).status).as("주소 404").isEqualTo(404);
-                // 쓰기 요청은 읽기 허가를 얻지 않는다(쓰기 허가는 따로)
+                // write requests take no read permit (they have their own write permit)
                 Fakes.Res write = call(s, new Fakes.Req("POST", "/", "cmd=pushkey&namespace=bookmarks&key=gate&old=&new=" + NODE));
                 assertThat(write.status).as("쓰기는 503 이 아니다").isNotEqualTo(503);
                 release.countDown();
@@ -118,11 +118,11 @@ class S06GapRulesTest {
         }
     }
 
-    // ---- S06 T-6, T-8: Authorization 을 해석하지 않고 WWW-Authenticate 를 내지 않는다, 세션과 쿠키를 쓰지 않는다
+    // ---- S06 T-6, T-8: Authorization is not interpreted, WWW-Authenticate is not emitted, and no session or cookie is used
     @Test
     void t6t8NoAuthorizationParsingNoChallengeHeaderNoSessionOrCookie() throws Exception {
         try (ServerFixture fx = ServerFixture.linear()) {
-            // Fakes.Req 의 요청 가짜는 getSession, getCookies, getHeaders 같은 부름을 AssertionError 로 막는다
+            // the fake request in Fakes.Req rejects calls such as getSession, getCookies and getHeaders with AssertionError
             HgHttpServer s = HgHttpServer.builder(fx.hg, HgServerPolicy.defaults()).build();
             Fakes.Res denied = call(s, new Fakes.Req("POST", "/", "cmd=pushkey&namespace=bookmarks&key=a&old=&new=" + NODE));
             assertThat(denied.status).isEqualTo(401);
@@ -137,7 +137,7 @@ class S06GapRulesTest {
         }
     }
 
-    // ---- S06 resolver 가 예외를 내면 요청 실패(500), 쓰지 않음
+    // ---- S06: when a resolver throws, the request fails (500) and nothing is written
     @Test
     void aThrowingUserOrReadOnlyResolverFailsTheRequestWith500AndWritesNothing() throws Exception {
         try (ServerFixture fx = ServerFixture.linear()) {
@@ -159,7 +159,7 @@ class S06GapRulesTest {
         }
     }
 
-    // ---- S06 T-2a: 제외 bookmark 판정 수단이 예외를 내면 그 요청은 실패하고 아무것도 쓰지 않는다
+    // ---- S06 T-2a: when the excluded-bookmark predicate throws, the request fails and nothing is written
     @Test
     void t2aAThrowingBookmarkExclusionFailsTheRequestAndWritesNothing() throws Exception {
         HgEnvironment env = HgEnvironment.builder().bookmarkExclusion(name -> {

@@ -35,8 +35,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SSH push 를 받는 서버(hg 7.2 {@code serve --stdio} 와 견줌)와 로컬 경로 pull(hg 7.2 {@code pull} 과 견줌)의 셸 훅이 받는 환경
- * ({@code HG_*}), 그리고 pull 에서 {@code --config} 에 해당하는 설정 덮어쓰기의 효과.
+ * Compares the environment ({@code HG_*}) seen by shell hooks in an SSH push receiver (against hg 7.2 {@code serve
+ * --stdio}) and in a local-path pull (against hg 7.2 {@code pull}), and the effect of configuration overrides in pull
+ * that correspond to {@code --config}.
  */
 class PushPullHookEnvHgTest {
     private static final List<String> HOOKS = List.of("prelistkeys", "listkeys", "preoutgoing", "outgoing", "pretxnopen", "prechangegroup",
@@ -59,7 +60,7 @@ class PushPullHookEnvHgTest {
         for (String h : HOOKS) {
             rc.append(h).append(".t = ").append(script(h, work.resolve(name + ".log"))).append('\n');
         }
-        // 덮어쓰기 대상: 하나는 다른 명령으로 바꾸고 하나는 빈 값으로 끈다
+        // Override targets: one hook is replaced by a different command and another is disabled with an empty value.
         rc.append("incoming.o = echo hgrc >> ").append(work.resolve(name + ".log")).append('\n');
         rc.append("changegroup.o = echo hgrc >> ").append(work.resolve(name + ".log")).append('\n');
         Files.writeString(r.resolve(".hg/hgrc"), rc);
@@ -108,7 +109,8 @@ class PushPullHookEnvHgTest {
             assertThat(String.join("\n", normalized(work.resolve("ours.log"), mine)))
                     .isEqualTo(String.join("\n", normalized(work.resolve("real.log"), real)));
 
-            // pull: 받는 쪽의 훅 환경과 --config 덮어쓰기(하나는 다른 명령으로 바꾸고 하나는 빈 값으로 끈다)
+            // pull: the hook environment on the receiving side and the {@code --config} overrides (one hook replaced by
+            // a different command, one disabled with an empty value).
             Path realDst = server(work, "realdst");
             Path ourDst = server(work, "oursdst");
             hg(realDst, "-R", realDst.toString(), "pull", "-q", "--config",
@@ -130,8 +132,9 @@ class PushPullHookEnvHgTest {
     }
 
     /**
-     * 11701: 게시하지 않는 저장소와 훅이 거절하는 push 의 훅 차례와 환경, 훅의 작업 폴더와
-     * {@code HG_*} 변수가 hg 와 같다. obsolete marker 는 이 서버가 받지 않으므로(S07 R-52) 견줄 장면이 없다.
+     * 11701: for a non-publishing repository and for a push rejected by a hook, the hook order, the environment, the
+     * hook working directory and the {@code HG_*} variables are the same as in hg. There is no scene to compare for
+     * obsolete markers because this server does not accept them (S07 R-52).
      */
     @Test
     void 게시하지_않는_저장소와_거절의_훅_환경과_작업_폴더가_hg_와_같다() throws Exception {
@@ -153,7 +156,8 @@ class PushPullHookEnvHgTest {
                 Files.writeString(client.resolve("a"), "a\n");
                 hg(client, "ci", "-qAm", "a", "-u", "t", "-d", "1 0");
                 Path client2 = dir.resolve("client2");
-                // 두 서버에 같은 클라이언트 상태에서 올린다(push 는 클라이언트의 phase 를 바꾸므로 사본)
+                // Push from the same client state to both servers; a push changes the client's phases, so the second
+                // one uses a copy.
                 copyTree(client, client2);
                 Path ssh = dir.resolve("ssh.sh");
                 Files.writeString(ssh, "#!/bin/sh\nulimit -v 4000000\nexec /usr/bin/hg -R " + real + " serve --stdio\n");

@@ -29,7 +29,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.Hex;
 
-/** changegroup 읽기의 구현 시험 항목(S04 7절): 조각 틀, base 규칙, flags, 잘림. */
+/** Implementation checks for changegroup reading (S04 section 7): chunk framing, delta base rules, flags, and truncation. */
 class ChangegroupRulesTest {
     private static byte[] n(int v) {
         byte[] b = new byte[20];
@@ -126,7 +126,7 @@ class ChangegroupRulesTest {
 
     @Test
     void missingEndChunkAndTruncatedChunkAreTruncation() {
-        byte[] noEnd = cat(END, END); // 파일 구간의 끝 빈 조각이 없음
+        byte[] noEnd = cat(END, END); // the empty chunk that ends the file section is missing
         assertThatThrownBy(() -> read(noEnd, 1)).isInstanceOfSatisfying(BundleException.class,
                 e -> assertThat(e.reason()).isEqualTo(Reason.TRUNCATED));
         byte[] cut = cat(new RawBundles.B().u32(200).bytes(new byte[50]).done());
@@ -155,7 +155,7 @@ class ChangegroupRulesTest {
         }
     }
 
-    /** treemanifest 는 받지 않으므로 디렉터리 조각은 이름이 {@code /} 로 끝나든 아니든 거절한다. */
+    /** Treemanifest is not supported, so a directory chunk is rejected whether or not its name ends with {@code /}. */
     @Test
     void version03DirectorySegmentsAreRejectedWhateverTheName() {
         for (String name : List.of("d/", "d", "/", ".")) {

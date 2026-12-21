@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** HTTP 의 {@code unbundle} 답을 실제 {@code hg serve} 와 견준다: 잘리거나 손상된 판 01 몸통(압축 포함), bundle2 파트의 순서, 훅 출력이 있는 bundle2 의 파트(S07 R-71a). */
+/** Compares the HTTP {@code unbundle} answers with a real {@code hg serve}: truncated or corrupt version 01 bodies (compressed ones included), the order of bundle2 parts, and bundle2 parts that produce hook output (S07 R-71a). */
 class W3HttpDifferentialTest {
     private static Path repo(Path dir, String name, String hgrc) throws Exception {
         Path r = dir.resolve(name);
@@ -61,7 +61,7 @@ class W3HttpDifferentialTest {
         }
     }
 
-    /** bundle2 답의 파트: {@code 종류[in-reply-to] 내용}. 이어지는 output 은 합친다. 압축 협상 머리는 없다. */
+    /** Parses the parts of a bundle2 answer into strings of the form {@code type[in-reply-to] content}. Consecutive output parts are merged, and the compression-negotiation header is not included. */
     private static List<String> parts(byte[] b) {
         ByteBuffer in = ByteBuffer.wrap(b);
         byte[] magic = new byte[4];
@@ -133,7 +133,7 @@ class W3HttpDifferentialTest {
                     byte[] body = Arrays.copyOf(one, cut);
                     RawHttp.Response x = post(serve.port, body);
                     RawHttp.Response y = ours(b, body);
-                    // S07 R-73a: 잘린 판 01 몸통의 답은 hg 처럼 출력까지만이며 사유 줄이 없다
+                    // S07 R-73a: for a truncated version 01 body the answer is, as with hg, only the output so far, with no reason line
                     if (x.status() != y.status() || !y.text().equals(x.text())) {
                         diffs.add(cut + ": hg " + x.status() + " " + x.text().replace("\n", "\\n") + " / 우리 " + y.status() + " "
                                 + y.text().replace("\n", "\\n"));
@@ -146,7 +146,7 @@ class W3HttpDifferentialTest {
         }
     }
 
-    /** 압축한 판 01(GZ, BZ) 몸통이 잘렸을 때의 HTTP 답. 끝 표시 뒤의 압축 꼬리만 잘린 것은 S04 E-78 의 의도적 차이라 뺀다. */
+    /** The HTTP answer when a compressed version 01 body (GZ, BZ) is truncated. A cut that removes only the compression tail after the end marker is excluded because it is an intentional difference (S04 E-78). */
     @Test
     void truncatedCompressedBundle1BodiesAnswerAsHgServeDoes() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -176,7 +176,7 @@ class W3HttpDifferentialTest {
         }
     }
 
-    /** 압축 자료 자체가 손상된 판 01 몸통(11506). 흐름 머리, 가운데, 검사합을 한 바이트씩 뒤집는다. */
+    /** Version 01 bodies whose compressed data itself is corrupt (11506): one byte each of the stream header, the middle and the checksum is flipped. */
     @Test
     void corruptedCompressedBundle1BodiesAnswerAsHgServeDoes() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -194,7 +194,7 @@ class W3HttpDifferentialTest {
                         body[at] ^= 0x55;
                         RawHttp.Response x = post(serve.port, body);
                         RawHttp.Response y = ours(b, body);
-                        // 압축 해제가 실패하면 hg 는 500 으로 죽는다(hg 의 버그, 따르지 않음). 우리는 변경 없는 거절 답이다(S07 R-73a)
+                        // When decompression fails, hg dies with a 500 (an hg defect that is deliberately not followed); this server answers with a rejection that leaves the repository unchanged (S07 R-73a)
                         boolean cleanRefusal = x.status() == 500 && y.status() == 200 && y.text().startsWith("0\n");
                         if (!cleanRefusal && (x.status() != y.status() || !y.text().equals(x.text()))) {
                             diffs.add(type + " @" + at + "/" + one.length + ": hg " + x.status() + " " + x.text().replace("\n", "\\n")
@@ -247,7 +247,7 @@ class W3HttpDifferentialTest {
         return o.toByteArray();
     }
 
-    /** {@code check:bookmarks}, {@code phase-heads}, {@code pushkey} 파트의 순서를 바꾼 요청: 응답 파트(in-reply-to 포함)와 훅 환경이 hg 와 같다. */
+    /** Requests that reorder the {@code check:bookmarks}, {@code phase-heads} and {@code pushkey} parts: the response parts (including in-reply-to) and the hook environment match hg. */
     @Test
     void pushkeyHookOutputPartsAndEnvironmentMatchHgForMixedPartOrders() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -297,7 +297,7 @@ class W3HttpDifferentialTest {
                     List<String> x;
                     try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(dir, repos[0], List.of())) {
                         x = new ArrayList<>(parts(post(serve.port, e.getValue()).body()));
-                        x.removeIf("output | "::equals); // 빈 output 파트는 보이는 것이 없다(S07 C-3)
+                        x.removeIf("output | "::equals); // an empty output part shows nothing, so it is dropped (S07 C-3)
                     }
                     x.add("env " + (Files.exists(logs[0]) ? Files.readString(logs[0]) : ""));
                     List<String> y = new ArrayList<>(parts(ours(repos[1], e.getValue()).body()));
@@ -322,7 +322,7 @@ class W3HttpDifferentialTest {
         try {
             Path src = source(dir);
             byte[] two = bundle(src, dir, "none-v2");
-            // 응답 파트를 받으려면 replycaps 가 있어야 한다: 파일의 파트 앞에 끼운다
+            // Response parts are only returned when replycaps is present, so one is inserted before the parts taken from the file
             byte[] caps = "HG20\nerror=abort".getBytes(StandardCharsets.US_ASCII);
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             o.write(two, 0, 8 + ByteBuffer.wrap(two, 4, 4).getInt());

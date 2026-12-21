@@ -30,8 +30,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code [extensions]} 의 이름 모양마다 {@code largefiles} 가 켜지는지가 실제 hg 7.2
- * ({@code debugextensions})와 같다(S03 C-24, C-24a).
+ * For each name shape in {@code [extensions]}, whether {@code largefiles} is enabled matches real hg 7.2
+ * ({@code debugextensions}) (S03 C-24, C-24a). Needs a real hg.
  */
 class ExtensionNameShapesHgTest {
     @Test
@@ -51,7 +51,7 @@ class ExtensionNameShapesHgTest {
                 Files.writeString(repo.resolve(".hg/hgrc"), "[extensions]\n" + shape + "\n");
                 var r = TestHg.run(repo, "debugextensions", "-T", "{name}\\n");
                 boolean hg = r.out().lines().anyMatch("largefiles"::equals);
-                // 서버가 알리는 능력으로 본다: largefiles 가 켜지면 largefiles=serve 를 알린다
+                // judged by the capabilities the server advertises: when largefiles is enabled it advertises largefiles=serve
                 var out = new java.io.ByteArrayOutputStream();
                 try (Hg h = Hg.open(repo)) {
                     HgSshServer.builder(h, HgServerPolicy.defaults()).build().handle(

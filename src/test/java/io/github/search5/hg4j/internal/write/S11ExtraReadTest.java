@@ -32,9 +32,13 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
- * S01 F-47~F-51, S11 B-2(읽기 보강 R3-02): changelog 의 extra 칸을 읽는 규칙을 쓰기 부호화로는 만들 수 없는 모양까지 실제 hg 7.2 와 견준다
- * (모르는 이스케이프, 홀로 있는 백슬래시, 같은 키 둘, 빈 키, 빈 값의 branch, close 의 값). 저장소는 changeset 글을 바이트로 직접 써서 만든다.
- * 기준은 {@code hg branches -c} 의 이름과 닫힘 표시와 {@code hg log -T json} 의 branch 와 extra 이다.
+ * S01 F-47 to F-51, S11 B-2 (read hardening R3-02): compares how the changelog extra field is read against a real hg 7.2, including
+ * shapes the write encoder cannot produce: unknown escapes, a lone backslash, duplicate keys, an empty key, an empty branch
+ * value, and various {@code close} values. Requires {@code hg}; skipped otherwise. Each repository is built by writing the
+ * changeset text directly as bytes.
+ * <p>
+ * The reference is the branch name and closed marker from {@code hg branches -c}, together with the branch printed by
+ * {@code hg log}.
  */
 class S11ExtraReadTest {
     private static OpenOptions options() {
@@ -51,6 +55,7 @@ class S11ExtraReadTest {
 
     private record Case(String name, String extraText) {}
 
+    /** Unusual extra entries yield the same branch name and open or closed state as the real hg. */
     @Test
     void oddExtraEntriesReadLikeTheRealHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -79,8 +84,8 @@ class S11ExtraReadTest {
                 TestHg.Out hgBr = TestHg.run(b.root, "--encoding", "utf-8", "branches", "-c");
                 String want;
                 if (hgLog.rc() != 0 || hgBr.rc() != 0) {
-                    // hg 7.2 가 예외로 죽는 입력(unknown exception encountered): 모르는 이스케이프, 홀로 있는 백슬래시. 조용히 고치지 않고
-                    // CORRUPT 로 거절한다(B-74; 2026-12-04 결정)
+                    // Inputs on which hg 7.2 dies with an exception (unknown exception encountered): an unknown escape and a
+                    // lone backslash. The library does not silently repair them but rejects them as CORRUPT (B-74).
                     want = "ERR";
                 } else {
                     want = hgLog.out().trim() + "|" + (hgBr.out().contains("(closed)") ? "CLOSED" : "OPEN");

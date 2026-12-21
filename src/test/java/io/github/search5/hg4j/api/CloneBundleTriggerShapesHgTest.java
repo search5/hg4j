@@ -30,18 +30,18 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b1-24, R3b1-25(S05 10a, G-4): clone bundle 자동 생성의 설정 {@code trigger.revs} 와
- * {@code trigger.below-bundled-ratio} 의 값 모양(0, 음수, 낱말, 빈 값, 소수, 모순). 실제 hg 7.2
- * ({@code clonebundles} 확장의 {@code hg admin::clone-bundles-refresh})와 이 라이브러리의 {@code cloneBundles()} 에 같은 순서를 준다:
- * 개정 10개로 점검, 개정 하나를 더하고 다시 점검. 새로 만들었는지(목록의 개정 수)와 성패를 견준다. hg 가 값을 잘못된 설정으로 보고 점검
- * 자체를 거절하면 우리도 거절하는지(저장소는 그대로)를 본다.
+ * Read-rule candidates R3b1-24 and R3b1-25 (S05 10a, G-4): value shapes of the clone bundle auto-generation settings {@code trigger.revs} and
+ * {@code trigger.below-bundled-ratio} (zero, negative, a word, empty, fractional, contradictory). The same sequence is given to a real hg 7.2
+ * ({@code hg admin::clone-bundles-refresh} of the {@code clonebundles} extension) and to this library's {@code cloneBundles()}:
+ * check with 10 revisions, add one revision, check again. Whether a new bundle was created (the revision count in the listing) and the outcome are compared. If hg treats a value as invalid configuration and refuses
+ * the check itself, this library must refuse too, leaving the repository unchanged.
  */
 class CloneBundleTriggerShapesHgTest {
     private record Obs(boolean firstOk, String afterFirst, boolean secondOk, String afterSecond) {}
 
     private static final Pattern COUNT = Pattern.compile("full-[a-z0-9]+-v2-(\\d+)_revs");
 
-    /** 목록(manifest)에 광고 중인 bundle 이 담은 개정 수. */
+    /** The number of revisions contained in the bundle currently advertised in the listing (manifest). */
     private static String listing(Path repo) throws Exception {
         Path m = repo.resolve(".hg/clonebundles.manifest");
         if (!Files.isRegularFile(m)) {
@@ -64,7 +64,7 @@ class CloneBundleTriggerShapesHgTest {
     private static Path make(Path dir, String name, String conf, boolean realHg) throws Exception {
         Path r = dir.resolve(name);
         assertThat(TestHg.run(dir, "init", r.toString()).rc()).isZero();
-        // 실제 hg 의 자동 생성은 올리기 명령이 있어야 돈다(없으면 파이썬 예외): 아무것도 하지 않는 명령을 준다. 이 라이브러리는 그 설정을 읽지 않고 inline 으로 낸다.
+        // Auto-generation in a real hg needs an upload command (otherwise it raises a Python exception), so give it a command that does nothing. This library ignores that setting and serves the bundle inline.
         String mode = realHg ? "upload-command=true\ndelete-command=true\nurl-template=http://example.invalid/{basename}\n" : "serve-inline=true\n";
         Files.writeString(r.resolve(".hg/hgrc"), "[extensions]\nclonebundles=\n[clone-bundles]\nauto-generate.formats=gzip-v2\n" + mode + conf);
         for (int i = 0; i < 10; i++) {
@@ -132,7 +132,7 @@ class CloneBundleTriggerShapesHgTest {
                 Obs h = hg(make(dir, "h-" + e.getKey(), e.getValue(), true));
                 Obs o = ours(make(dir, "o-" + e.getKey(), e.getValue(), false));
                 System.err.println(e.getKey() + " hg=" + h + " ours=" + o);
-                // S05 6절(2026-12-08): 음수, nan, inf, 지수는 파이썬 float 의 우연이라 설정 오류다
+                // S05 section 6 (2026-12-08): negative values, nan, inf, and exponents are only accepted by Python float parsing by accident, so they are configuration errors
                 if (java.util.Set.of("revs-negative", "ratio-negative", "ratio-nan", "ratio-inf", "ratio-exp").contains(e.getKey())) {
                     assertThat(o).as(e.getKey()).isEqualTo(ours(make(dir, "w-" + e.getKey(), "trigger.revs=lots\n", false)));
                 } else if (!h.equals(o)) {

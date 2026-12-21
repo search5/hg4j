@@ -23,11 +23,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * S02 A-8, A-10 / R3-08: 잠금 소유자 문자열의 pid 칸을 읽는 규칙. 실제 hg 7.2 관찰(같은 host 와 ns 의 죽은 pid 에 대해 낡은 잠금으로 깨는가):
- * pid 칸은 파이썬 정수 읽기라 앞뒤 공백, 줄바꿈, 앞 {@code +}, 앞 0, 숫자 사이 밑줄({@code 1_747_000})을 받아 깬다. 0, 음수, 빈 값, 숫자
- * 아님({@code abc}, {@code 1e3}, {@code 0x10}), 끝 밑줄은 잡혀 있는 것이고, 32비트 정수를 넘는 값은 hg 가 예외로 죽는다(이 라이브러리는
- * 깨지 않고 잡혀 있는 것으로 본다). host/ns 가 다르거나 ns 가 빠져도 잡혀 있다. 음수 pid 는 hg 가 프로세스 그룹으로 보아 그룹이 없으면
- * 깨지만 이 라이브러리는 깨지 않는다(알려진 다름, 안전한 쪽).
+ * S02 A-8, A-10 / R3-08: rules for reading the pid column of a lock owner string. Observed with real hg 7.2 (whether a dead pid with the same host and ns is broken as a stale lock):
+ * the pid column is read as a Python integer, so surrounding whitespace, a line feed, a leading {@code +}, leading zeros and underscores between digits ({@code 1_747_000}) are accepted and the lock is broken. 0, a negative value, an empty value, a non-number
+ * ({@code abc}, {@code 1e3}, {@code 0x10}) and a trailing underscore mean the lock is held, and a value beyond a 32-bit integer makes hg die with an exception (this library
+ * does not break the lock and treats it as held). A different host or ns, or a missing ns, also means held. hg treats a negative pid as a process group and breaks the lock if the group does not exist,
+ * but this library does not break it (a known difference, on the safe side).
  */
 class LockOwnerParseTest {
     private static String prefix() {
@@ -50,7 +50,7 @@ class LockOwnerParseTest {
         for (String spelled : List.of(" " + d, d + " ", d + "\n", "+" + d, "00" + d, " \t" + d + "\r\n")) {
             assertThat(RepoLock.isStale(prefix() + spelled)).as("[%s]".formatted(spelled)).isTrue();
         }
-        String digits = "1" + "0".repeat(0) + "_000_000_0"; // 파이썬은 숫자 사이 밑줄을 받는다
+        String digits = "1" + "0".repeat(0) + "_000_000_0"; // Python accepts underscores between digits
         assertThat(RepoLock.isStale(prefix() + digits)).as("밑줄 낀 큰 pid(살아 있는 프로세스 없음)").isTrue();
     }
 

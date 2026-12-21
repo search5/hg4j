@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@link Revlog#rawTextCached} 는 순서대로 읽든 아무 순서로 읽든, 보관함이 넉넉하든 한두 글만 담든 {@link Revlog#rawText(int)} 와 같은
- * 글을 돌려주고 {@link Revlog#storedDeltaCached} 는 {@link Revlog#storedDelta} 와 같다(V23, verify 속도 개선의 바탕).
+ * {@link Revlog#rawTextCached} returns the same text as {@link Revlog#rawText(int)} whether revisions are read in order or in any order, and whether the cache is
+ * generous or holds only one or two texts; {@link Revlog#storedDeltaCached} equals {@link Revlog#storedDelta} (V23, the basis of the faster verify).
  */
 class RevlogTextCacheTest {
     private void check(List<String> initConfig) throws Exception {
@@ -55,7 +55,7 @@ class RevlogTextCacheTest {
                             assertThat(rl.storedDeltaCached(i, cache)).isEqualTo(rl.storedDelta(i));
                         }
                     }
-                    // 글을 먼저 읽지 않은 새 보관함에서 delta 를 곧바로 읽어도 저장 delta 와 같다(P2: 보관함 채널로 읽는다)
+                    // reading a delta directly from a fresh cache, without reading the text first, still equals the stored delta (P2: it reads through the cache channel)
                     try (Revlog.TextCache cache = new Revlog.TextCache(budget, 1 << 20)) {
                         for (int i = n - 1; i >= 0; i -= 3) {
                             assertThat(rl.storedDeltaCached(i, cache)).as("%s 곧바로 delta %d", name, i).isEqualTo(rl.storedDelta(i));

@@ -35,14 +35,15 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 개정 100만 규모의 상태.
+ * State at a scale of one million revisions.
  * <ul>
- * <li>S08 R-113: 받을 때 개정 수에 비례하는 상태(공통 판정, node 집합)는 개정마다 수십 바이트다. 받는 쪽 그래프({@code Graph}), 적용 중 부모
- * 관계({@code Dag}), 새 개정 장부({@code NewRevs}), node 표({@code NodeTable}), 사용자에게 주는 {@code newNodes} 목록(NodeId), 공통
- * 판정의 미정 목록이 개정 100만에서 각각 개정당 99바이트 이하(측정: 35~60)임을 GC 뒤 사용 힙의 차로 확인한다.</li>
- * <li>S11 M-6: 조상 집합은 비트 집합 수준이고 개정 100만에서 조상 질의 16개가 동시에 돌아도 힙 상한 안이다. 별도 JVM
- * ({@link AncestryScaleWorker}, {@code -Xmx160m})에서 100만 개정 색인(약 64 MB 파일)에 16 스레드가 질의한다. 기준: 힙 160m 에서 끝나고
- * (측정: 72m 에서도 끝남; 열린 색인 약 67 MB 가 바닥) 모든 집합이 맞다.</li>
+ * <li>S08 R-113: state that grows with the revision count while receiving (common discovery, node sets) costs only tens of bytes per revision.
+ * The receiver-side graph ({@code Graph}), the in-flight parent relation ({@code Dag}), the new-revision ledger ({@code NewRevs}), the node table
+ * ({@code NodeTable}), the {@code newNodes} list handed to the caller (NodeId) and the undecided list of common discovery must each stay at or
+ * below 99 bytes per revision at one million revisions (measured: 35 to 60), judged by the difference in used heap after GC.</li>
+ * <li>S11 M-6: ancestor sets are bitset-sized, and 16 concurrent ancestor queries over one million revisions fit in the heap limit. A separate JVM
+ * ({@link AncestryScaleWorker}, {@code -Xmx160m}) runs 16 query threads against a one-million-revision index (a file of about 64 MB). The test passes
+ * if the run finishes with a 160m heap (measured: it also finishes at 72m; the open index of about 67 MB is the floor) and every set is correct.</li>
  * </ul>
  */
 @Tag("heavy")
@@ -58,7 +59,7 @@ class S08R113S11M6ScaleHeavyTest {
         return r.totalMemory() - r.freeMemory();
     }
 
-    /** 만든 객체를 붙들고 GC 뒤 사용 힙의 증가를 개정 수로 나눈다. */
+    /** Keeps the built object alive and returns the used-heap growth after GC divided by the revision count. */
     private static double bytesPerRev(Supplier<Object> build) {
         long before = usedAfterGc();
         Object held = build.get();
@@ -148,7 +149,7 @@ class S08R113S11M6ScaleHeavyTest {
                 graphHolder[0] = x;
                 return x;
             });
-            // 사용자에게 주는 newNodes 목록(api 가 byte[] 목록을 NodeId 목록으로 바꾼 것)
+            // the newNodes list handed to the caller (the API converts a list of byte[] into a list of NodeId)
             NodeTable nodes = new NodeTable();
             Random r5 = new Random(5);
             byte[] b5 = new byte[20];
@@ -163,7 +164,7 @@ class S08R113S11M6ScaleHeavyTest {
                 }
                 return out;
             });
-            // 공통 판정의 최악(전부 미정)에서 만드는 미정 목록(100만 개)
+            // the undecided list built in the worst case of common discovery (everything undecided), one million entries
             Class<?> graphClass = Class.forName(pkgGraph);
             Class<?> discovery = Class.forName("io.github.search5.hg4j.internal.remote.Discovery");
             Object[] undecidedHolder = new Object[1];

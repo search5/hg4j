@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S09 5절(L-18~L-23): 정답 {@code tracks} 35 구성(파일 309개와 오류 구성 5건, 사례 314)와 L-20 의 size() 범위, 언어의 연산과 거절. */
+/** S09 section 5 (L-18 to L-23): the 35 {@code tracks} configurations of the reference (309 file cases plus 5 error configurations, 314 cases), the size() range of L-20, and the operators and rejections of the language. */
 class LfsTrackTest {
     private static byte[] b(String s) {
         return s.getBytes(StandardCharsets.UTF_8);
@@ -108,7 +108,7 @@ class LfsTrackTest {
 
     @Test
     void operatorsAndPrecedence() throws Exception {
-        // not 이 가장 강하고 and, - 가 or, | , + 보다 강하다(S16 4.4)
+        // not binds tightest, then and and -, then or, | and + (S16 4.4)
         assertThat(lfs("**.py or **.bin and size(\">3\")", "x.py", 1)).isTrue();
         assertThat(lfs("**.py or **.bin and size(\">3\")", "e.bin", 3)).isFalse();
         assertThat(lfs("**.py or **.bin and size(\">3\")", "e.bin", 4)).isTrue();
@@ -130,7 +130,7 @@ class LfsTrackTest {
 
     @Test
     void patternKinds() throws Exception {
-        // 모양은 ** 로 시작하는 접미 대조(대소문자 구별)와 path: 뿐이다
+        // only two shapes exist: suffix matching that starts with ** (case-sensitive) and path:
         assertThat(lfs("**", "any/thing", 0)).isTrue();
         assertThat(lfs("**.bin", "d/e.bin", 0)).isTrue();
         assertThat(lfs("**.BIN", "d/e.bin", 0)).isFalse();
@@ -201,14 +201,14 @@ class LfsTrackTest {
 
     @Test
     void hglfsItemBeforeAnySectionIsIgnored() throws Exception {
-        // 실제 hg 7.2 와 Rust 7.2.4 관찰: 구역 앞의 항목은 문법만 맞으면 받고 무시한다(커밋은 성공, LFS 아님)
+        // observed on real hg 7.2 and Rust 7.2.4: an item before any section is accepted and ignored as long as the syntax is valid (the commit succeeds, nothing becomes LFS)
         LfsTrack r = LfsTrack.compile(b("**.py = all()\n[track]\n"), null, null);
         assertThat(r.isLfs(b("a.py"), 1)).isFalse();
     }
 
     @Test
     void hglfsRepeatedItemMovesToItsLastPosition() throws Exception {
-        // 관찰: 같은 항목을 다시 쓰면 마지막으로 쓴 자리로 옮겨 가 위에서부터의 순서가 바뀐다
+        // observed: rewriting an item moves it to its last position, which changes the top-down order
         LfsTrack r = LfsTrack.compile(b("[track]\n** = all()\n**.py = none()\n** = all()\n"), null, null);
         assertThat(r.isLfs(b("a.py"), 1)).isFalse();
         assertThat(r.isLfs(b("a.bin"), 1)).isTrue();

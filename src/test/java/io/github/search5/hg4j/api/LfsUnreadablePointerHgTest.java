@@ -36,10 +36,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 개정 표시 0x2000 이 붙었는데 저장 글이 읽을 수 없는 포인터인 파일이 하나라도 있으면 LFS 파일 목록
- * 전체가 실패하는가. 실제 hg(표준판 7.2 와 Rust 7.2.4)의 {@code files -r 0 "set:lfs()"} 가 같은 저장소에서 abort 하는지(좋은 LFS
- * 파일이 같이 있어도 목록 전체가 abort, 글에 경로와 12자 node 가 있음)와 대조한다. 포인터 모양을 여러 가지로 바꿔 hg 가 받는 모양은
- * 우리도 받고 hg 가 거절하는 모양은 우리도 거절해야 한다.
+ * Checks whether the whole LFS file list fails when even one file has revision flag 0x2000 but a stored text that is an unreadable pointer.
+ * The result is compared with real hg (the standard 7.2 and the Rust 7.2.4 build): {@code files -r 0 "set:lfs()"} aborts on the same repository
+ * (the whole list aborts even when a good LFS file is present, and the message carries the path and the 12-character node). Varying the pointer shape,
+ * we must accept every shape hg accepts and reject every shape hg rejects.
  */
 @Tag("serial")
 class LfsUnreadablePointerHgTest {
@@ -86,7 +86,7 @@ class LfsUnreadablePointerHgTest {
                 Files.writeString(repo.resolve("b"), e.getValue(), StandardCharsets.ISO_8859_1);
                 Files.writeString(repo.resolve("c"), "cc\n");
                 assertThat(TestHg.run(repo, "commit", "-Aqm", "one", "-d", "1 0").rc()).isZero();
-                // 둘째 파일의 저장 글을 바꾸지 않고 개정 표시 0x2000 만 켠다(인라인 색인 첫 항목의 6, 7번째 바이트)
+                // turn on only the revision flag 0x2000 without changing the stored text of the second file (the 6th and 7th bytes of the first entry of the inline index)
                 Path index = repo.resolve(".hg/store/data/b.i");
                 byte[] raw = Files.readAllBytes(index);
                 assertThat(raw[6] & 0xff).as("표시가 아직 꺼져 있다").isZero();

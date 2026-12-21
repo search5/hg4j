@@ -37,7 +37,7 @@ import vectors.ArchiveReader;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 공개 API {@code Hg.archive()}: 목적지 이름으로 종류와 접두어, 지시자, 오류와 잔여 지우기(D-4), 스트림 목적지. */
+/** Public {@code Hg.archive()}: the destination name decides the kind and prefix, directives, errors and leftover cleanup (D-4), and stream destinations. */
 class S11PublicArchiveTest {
     private static final String NODE = "2fbd8bdd5c44e9c9fe3743840902b79bea3568c1";
 
@@ -128,7 +128,7 @@ class S11PublicArchiveTest {
     @Test
     void failureWhileWritingRemovesTheDestinationAndNeverClosesTheStream() throws Exception {
         with((hg, work) -> {
-            // 호출자의 스트림이 쓰다 실패하면 그 예외를 원인으로 한 IO 오류이고 끝 목록을 쓰지 않는다(C-8)
+            // when the caller's stream fails mid-write the result is an IO error caused by that exception, and the trailing directory is not written (C-8)
             int[] writes = {0};
             OutputStream failing = new OutputStream() {
                 @Override
@@ -146,7 +146,7 @@ class S11PublicArchiveTest {
             assertThatThrownBy(() -> hg.archive().setRevision(new RevisionSelector.Any(NODE)).setFormat(ArchiveFormat.ZIP).setOutput(failing).call())
                     .isInstanceOfSatisfying(io.github.search5.hg4j.errors.HgRepositoryException.class,
                             e -> assertThat(e.kind()).isEqualTo(HgErrorKind.IO));
-            // files 종류: 목적지에 symlink 가 있으면 따라 쓰지 않고 거절하며 만든 것을 지운다
+            // files kind: a symlink in the destination is not followed; the call is rejected and whatever was created is removed
             Path dest = work.resolve("files-out");
             Files.createDirectories(dest);
             Path outside = work.resolve("outside");

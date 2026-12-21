@@ -32,8 +32,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * verify 의 largefiles 검사에서 현재 개정(lfa 없이), 모든 개정(lfa), 내용 SHA-1(lfc)을 가르는 시험(S15 V 항목 9).
- * 정답은 실제 hg 7.2 의 {@code verify --large/--lfa/--lfc} 를 같은 저장소에 돌려 본 관찰이다(2026-12-04).
+ * Tests how the largefiles check of verify distinguishes the current revision (without lfa), all revisions (lfa) and the content SHA-1
+ * (lfc) (S15 V item 9). The expected answers are observations from running real hg 7.2 {@code verify --large/--lfa/--lfc} on the same
+ * repository.
  */
 class VerifyLargefilesScopeTest {
     private static final String LF = "--config=extensions.largefiles=";
@@ -47,7 +48,7 @@ class VerifyLargefilesScopeTest {
         String[] all = new String[args.length + 3];
         all[0] = LF;
         all[1] = "--config=ui.username=t";
-        // 사용자 캐시를 시험 폴더 안으로 돌린다: hg 가 객체를 하드 링크로 걸어 두므로 기본 캐시(~/.cache/largefiles)를 건드린다
+        // redirect the user cache into the test folder: hg hard-links objects, so the default cache (~/.cache/largefiles) would be touched
         all[2] = "--config=largefiles.usercache=" + dir.getParent().resolve("cache");
         System.arraycopy(args, 0, all, 3, args.length);
         TestHg.Out o = TestHg.run(dir, all);
@@ -58,14 +59,14 @@ class VerifyLargefilesScopeTest {
         Files.writeString(p, s);
     }
 
-    /** 객체 파일의 내용을 바꾼다. 하드 링크로 걸린 다른 파일이 바뀌지 않게 지우고 새로 쓴다. */
+    /** Replaces the content of an object file. It is deleted and rewritten so that other files hard-linked to it do not change. */
     private static void replaceObject(Path d, String name, String content) throws Exception {
         Path f = d.resolve(".hg/largefiles/" + name);
         Files.delete(f);
         Files.writeString(f, content, StandardCharsets.US_ASCII);
     }
 
-    /** big1 이 세 번 바뀌고(개정 0 1 2) big2 가 개정 3 에 생긴 저장소. 작업 사본 부모는 tip(3). 객체 이름은 내용의 SHA-1. */
+    /** Repository where big1 changes three times (revisions 0, 1, 2) and big2 appears at revision 3. The working copy parent is tip (3). Object names are the SHA-1 of the content. */
     private static Path repo() throws Exception {
         Path d = SafeFiles.newTempDir("lfscope").resolve("r");
         Files.createDirectories(d.getParent());
@@ -147,14 +148,14 @@ class VerifyLargefilesScopeTest {
         Assumptions.assumeTrue(TestHg.available());
         Path d = repo();
         try {
-            replaceObject(d, OBJ_REV1, "garbage\n"); // 개정 1 의 객체
+            replaceObject(d, OBJ_REV1, "garbage\n"); // the object of revision 1
             assertThat(run(d, true, true, false).errorCount()).as("존재만 보면 오류 0").isZero();
             assertThat(run(d, true, false, true).errorCount()).as("현재 개정(3)의 객체는 온전함").isZero();
             VerifyReport all = run(d, true, true, true);
             assertThat(all.errorCount()).isEqualTo(1);
             assertThat(texts(all).get(0)).contains("references corrupted").contains(OBJ_REV1);
             assertThat(all.problems().get(0).revision()).isEqualTo(1L);
-            // 현재 개정의 객체를 바꾸면 현재만 봐도(lfc) 잡힌다
+            // changing the object of the current revision is caught even when looking only at the current one (lfc)
             replaceObject(d, OBJ_BIG2, "X\n");
             VerifyReport cur = run(d, false, false, true);
             assertThat(cur.errorCount()).isEqualTo(1);
@@ -171,7 +172,7 @@ class VerifyLargefilesScopeTest {
         Path d = repo();
         try {
             Files.delete(d.resolve(".hg/largefiles/" + OBJ_REV0));
-            hg(d, "update", "-q", "0"); // 작업 사본 부모가 개정 0: 없는 객체를 가리킴(작업 사본 파일은 hg 가 만듦)
+            hg(d, "update", "-q", "0"); // the working copy parent is revision 0: it points to a missing object (hg creates the working copy file)
             Files.deleteIfExists(d.resolve(".hg/largefiles/" + OBJ_REV0));
             assertThat(run(d, true, false, false).errorCount()).isEqualTo(1);
             hg(d, "update", "-q", "null");
@@ -182,7 +183,7 @@ class VerifyLargefilesScopeTest {
         }
     }
 
-    /** hg 의 두 줄({@code searching ...}, {@code verified ...})을 보고의 센 값으로 만든 것. */
+    /** The two lines of hg ({@code searching ...}, {@code verified ...}) expressed as the counts in the report. */
     private static List<String> lines(VerifyReport r) {
         var l = r.largefiles();
         return l == null ? List.of() : List.of("searching " + l.changesetsSearched() + " changesets for largefiles",
@@ -212,14 +213,14 @@ class VerifyLargefilesScopeTest {
         Path d = repo();
         try {
             sameCounts(d);
-            write(d.resolve("big1"), "one\n"); // A-B-A 와 같은 내용의 두 이름
+            write(d.resolve("big1"), "one\n"); // two names with the same content, as in an A-B-A pattern
             write(d.resolve("big3"), "other\n");
             hg(d, "add", "--large", "big3");
             hg(d, "commit", "-m", "c5");
             hg(d, "mv", "big2", "big4");
             hg(d, "commit", "-m", "c6");
             sameCounts(d);
-            Files.delete(d.resolve(".hg/largefiles/" + OBJ_BIG2)); // 없는 객체도 센다
+            Files.delete(d.resolve(".hg/largefiles/" + OBJ_BIG2)); // a missing object is counted too
             sameCounts(d);
             hg(d, "update", "-q", "null");
             sameCounts(d);

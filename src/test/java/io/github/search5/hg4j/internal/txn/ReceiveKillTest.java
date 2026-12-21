@@ -33,10 +33,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 받기 도중의 죽음: 실제 hg 의 push 받기(로컬 push, {@code serve --stdio})와 이 라이브러리의 pull, unbundle, SSH push 받기를
- * N 번째 파일 변경 호출에서 SIGKILL 로 죽인다. {@code journal} 이 남으면 hg 와 라이브러리의 {@code recover} 가 같고 작업 전과 같으며
- * {@code verify} 가 깨끗하고, 목록의 줄 순서를 뒤집어도 같다(S02 A-24: 파일당 한 줄이라 순서에 뜻이 없다). 받는 내용은 inline filelog 의
- * 분리 전환(있던 파일, 받는 도중 새로 생긴 파일), 긴 이름, 대문자 이름, 여러 새 파일, bookmark, phase 이동을 담는다.
+ * Death during receive: real hg receiving a push (local push, {@code serve --stdio}) and this library's pull, unbundle and SSH push receive are killed with SIGKILL
+ * at the N-th file-changing call. When a {@code journal} remains, hg and library {@code recover} agree, equal the pre-operation state,
+ * {@code verify} is clean, and the result is the same with the list's line order reversed (S02 A-24: one line per file, so order carries no meaning). The received content covers an inline filelog
+ * being split (an existing file, and a file created during the receive), long names, uppercase names, several new files, and bookmark and phase moves.
  */
 @Tag("serial")
 class ReceiveKillTest {
@@ -54,11 +54,11 @@ class ReceiveKillTest {
         source = root.resolve("source");
         bundle = root.resolve("in.hg");
         Files.createDirectories(target);
-        // 대상: 개정 둘(둘째는 draft), a 는 inline 상한(128 KiB) 바로 아래의 압축되지 않는 글
+        // target: two revisions (the second is draft); a is incompressible text just under the inline limit (128 KiB)
         sh(target, "hg init . && head -c 100000 /dev/urandom > a && echo b > b && hg add -q && hg commit -qm one && hg phase -q -p . "
                 + "&& echo b2 >> b && hg commit -qm two");
         sh(root, "hg clone -q -U target source");
-        // 원본: a 를 다시 채워 분리 전환, S/New 는 작은 개정 뒤 큰 개정(받는 도중 새 filelog 의 분리), 새 파일들, 긴 이름
+        // source: a is refilled to force the split; S/New is a small revision then a big one (splitting a new filelog during receive); new files; a long name
         sh(source, "hg up -q && head -c 100000 /dev/urandom > a && mkdir -p S Deep && echo small > S/New "
                 + "&& for i in $(seq 1 12); do echo $i > Deep/F$i; done "
                 + "&& echo long > Deep/" + "L".repeat(70) + "_" + "m".repeat(70)
@@ -174,7 +174,7 @@ class ReceiveKillTest {
         }
     }
 
-    /** 죽은 뒤 저장소 하나를 판정한다. journal 이 남았으면 참. */
+    /** Judges one repository after the kill. True if a journal remained. */
     private static boolean check(String label, Path r, Map<String, byte[]> before, List<String> failures) throws Exception {
         if (!Files.exists(r.resolve(".hg/store/journal"))) {
             verify(label + " journal 없음", r, failures);
@@ -205,7 +205,7 @@ class ReceiveKillTest {
         for (Path x : List.of(byHg, byLib, reversed, reversedHg)) {
             Map<String, byte[]> after = ProcSupport.files(x);
             if (x.equals(byHg) || x.equals(reversedHg)) {
-                after.keySet().removeIf(k -> k.startsWith("pull-recv-") || k.startsWith("push-recv-")); // hg 는 우리 받기 임시 파일을 모른다(A-46 의 임시 파일)
+                after.keySet().removeIf(k -> k.startsWith("pull-recv-") || k.startsWith("push-recv-")); // hg does not know our receive temporary files (temporary files of A-46)
             }
             String d = ProcSupport.diff(before, after);
             if (d != null) {
@@ -213,7 +213,7 @@ class ReceiveKillTest {
             }
             verify(label + " " + x.getFileName(), x, failures);
         }
-        // 되돌린 저장소에 두 쪽이 다시 받는다
+        // both sides receive again into the rolled-back repository
         try (Hg hg = Hg.open(byHg, ProcSupport.localPullOptions())) {
             hg.pull().setSource(source.toString()).call();
         } catch (Exception e) {
@@ -241,7 +241,7 @@ class ReceiveKillTest {
         if (lines.size() > header) {
             Collections.reverse(lines.subList(header, lines.size()));
         }
-        // 덜 쓰인 끝 줄은 끝에 그대로 둔다
+        // an incompletely written last line is left at the end as it is
         Files.write(f, (String.join("", lines) + text.substring(from)).getBytes(StandardCharsets.ISO_8859_1));
     }
 }

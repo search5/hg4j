@@ -38,8 +38,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * 보통의 쓰기로는 만들 수 없는 입력의 병합. LFS 포인터의 size 가 없거나 객체와 다름. 261(8015): 이미 이력에 든
- * 위험 경로({@code .hg/x})를 가진 파일의 병합(S13 C-14: 부모에서 온 이름은 그대로 둔다).
+ * Merges whose inputs ordinary writes cannot produce. Requires {@code hg} (tests are skipped without it); the repositories are
+ * built with {@link RepoBuilder}. One case merges LFS pointers whose {@code size} line is missing or disagrees with the stored
+ * object. The other merges a file whose path ({@code .hg/x}) is dangerous but already in history (S13 C-14: a name inherited
+ * from a parent is kept as it is).
  */
 class RawInputMergeTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -74,7 +76,7 @@ class RawInputMergeTest {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.ISO_8859_1)));
     }
 
-    /** 객체를 저장소에 놓고 포인터 글을 돌려준다. {@code size} 가 null 이면 size 줄이 없다. */
+    /** Stores {@code body} as an LFS object in the repository and returns the pointer text; if {@code size} is null the pointer has no size line. */
     private static String pointer(Path root, String body, Long size) throws Exception {
         String oid = sha256(body);
         Path object = root.resolve(".hg/store/lfs/objects").resolve(oid.substring(0, 2)).resolve(oid.substring(2));
@@ -84,6 +86,7 @@ class RawInputMergeTest {
                 + "x-is-binary 0\n";
     }
 
+    /** An LFS pointer with a missing or wrong size is either rejected without changes or merged into the correct text. */
     @Test
     void size_가_없거나_다른_LFS_포인터의_병합은_거절하거나_옳은_글을_만든다() throws Exception {
         assumeTrue(TestHg.available());
@@ -119,6 +122,7 @@ class RawInputMergeTest {
         }
     }
 
+    /** A file whose dangerous path is already in history is merged with its name unchanged. */
     @Test
     void 이력에_든_위험_경로의_파일은_이름을_그대로_두고_병합한다() throws Exception {
         assumeTrue(TestHg.available());

@@ -35,8 +35,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 C-9a: 색인의 크기 칸이 실제 글 길이와 다른 손상 개정(0, -5, +5, 0x7ffffff0)을 병합, 읽기, verify 가 만나도 힙을 그 칸만큼 잡지 않고, 결과는
- * 정상 저장소와 같거나 거절이며 저장소는 바뀌지 않는다. 검열 개정의 크기 칸은 저장 글(삭제 표시)의 길이다. 작은 힙(heavy)에서 돈다.
+ * S13 C-9a: when a merge, a read or verify meets a damaged revision whose index size field differs from the real text length
+ * (0, -5, +5, 0x7ffffff0), the heap is not reserved according to that field; the result equals that of a healthy repository or is
+ * a rejection, and the repository does not change. The size field of a censored revision is the length of the stored text (the deletion marker). Runs on a small heap (heavy).
  */
 @Tag("heavy")
 class MergeBrokenSizeHeavyTest {
@@ -51,7 +52,7 @@ class MergeBrokenSizeHeavyTest {
         return out.strip();
     }
 
-    /** inline revlog v1 의 {@code rev} 번 항목의 위치. */
+    /** The position of entry number {@code rev} in an inline revlog v1. */
     private static int entryAt(byte[] index, int rev) {
         int pos = 0;
         for (int i = 0; i < rev; i++) {
@@ -71,7 +72,7 @@ class MergeBrokenSizeHeavyTest {
         return ByteBuffer.wrap(b, entryAt(b, rev) + 12, 4).getInt();
     }
 
-    /** 두 쪽이 파일 a 의 다른 줄을 고친 저장소(filelog 개정 0 기준, 1 이쪽, 2 저쪽). */
+    /** A repository where the two sides edit different lines of file a (filelog revision 0 is the base, 1 is ours, 2 is theirs). */
     private static Path repo(Path work, String name) throws Exception {
         Path r = Files.createDirectories(work.resolve(name));
         sh(r, "hg init .\nfor i in $(seq 0 11); do echo \"line $i\"; done > a; c base\n"
@@ -79,7 +80,7 @@ class MergeBrokenSizeHeavyTest {
         return r;
     }
 
-    /** 병합 한 번의 결과: 성공이면 병합 결과의 a, 거절이면 {@code null}. */
+    /** The result of one merge: the merged a on success, {@code null} on rejection. */
     private static byte[] merge(Path r) throws Exception {
         NodeId ours = NodeId.fromHex(sh(r, "hg log -r 1 -T '{node}'"));
         NodeId theirs = NodeId.fromHex(sh(r, "hg log -r 2 -T '{node}'"));
@@ -119,7 +120,7 @@ class MergeBrokenSizeHeavyTest {
                         assertThat(got).as("rev %d size %d", rev, size).isEqualTo(healthy);
                     }
                     try (Hg hg = Hg.open(r)) {
-                        // 음수 중 -1 이 아닌 값도 손상이다: 정상이라고 답하지 않는다
+                        // a negative value other than -1 is damage too: it must not be answered as healthy
                         assertThat(hg.verify().call().ok()).as("verify rev %d size %d", rev, size).isFalse();
                     }
                 }
@@ -156,8 +157,9 @@ class MergeBrokenSizeHeavyTest {
     }
 
     /**
-     * 복사 기록이 든 개정의 크기 칸이 틀려도 복사 기록을 못 본 채 다른 결과를 쓰지 않는다. 이쪽이 {@code a} 를 {@code b} 로
-     * 옮기고 저쪽이 {@code a} 를 고친 병합은 정상 결과(수정이 {@code b} 에)이거나 거절이다.
+     * Even when the size field of a revision that carries a copy record is wrong, a result that overlooks the copy record is not
+     * written. A merge in which ours moves {@code a} to {@code b} and theirs edits {@code a} gives the normal result (the edit
+     * lands in {@code b}) or a rejection.
      */
     @Test
     void 크기_칸이_틀린_복사_기록_개정의_병합은_같은_결과이거나_거절이다() throws Exception {
@@ -192,7 +194,7 @@ class MergeBrokenSizeHeavyTest {
         return r;
     }
 
-    /** 병합 결과의 파일마다 이름과 글, 병합하지 못하면 {@code refused} 로 시작하는 설명. */
+    /** For each file of the merge result, its name and text, or a description starting with {@code refused} when the merge could not be done. */
     private static String mergeRenamed(Path r) throws Exception {
         NodeId ours = NodeId.fromHex(sh(r, "hg log -r 1 -T '{node}'"));
         NodeId theirs = NodeId.fromHex(sh(r, "hg log -r 2 -T '{node}'"));
@@ -212,14 +214,14 @@ class MergeBrokenSizeHeavyTest {
         }
     }
 
-    /** 검열 개정이 낀 병합은 거절되고 저장소는 그대로이며 힙을 크게 잡지 않는다. 크기 칸은 삭제 표시의 길이다. */
+    /** A merge involving a censored revision is rejected, the repository stays as it was, and no large heap is reserved. The size field is the length of the deletion marker. */
     @Test
     void 검열_개정이_낀_병합() throws Exception {
         assumeTrue(Files.isExecutable(Path.of("/usr/bin/hg")));
         Path work = SafeFiles.newTempDir("c9c");
         try {
             Path r = repo(work, "r");
-            // 검열은 head 의 파일 개정을 받지 않으므로 이쪽 위에 커밋 하나를 더한 뒤 이쪽 개정(filelog 1)을 검열한다
+            // censor does not accept a file revision on a head, so add one more commit on top of ours and then censor ours (filelog 1)
             sh(r, "hg up -q -C 1; echo tail >> a; c later; hg up -q -C null; hg --config extensions.censor= censor -r 1 a >/dev/null");
             Path index = r.resolve(".hg/store/data/a.i");
             byte[] b = Files.readAllBytes(index);

@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
-/** S07 재감사(2차) ② 공백 메우기: R-2, R-4, R-22, R-73, R-119(check:bookmarks). */
+/** S07 gap-filling rules: R-2, R-4, R-22, R-73, R-119 (check:bookmarks) and the related R-72 and reply-part checks. Most cases need a real hg executable and are skipped without it. */
 class S07GapRulesTest {
     private static void needHg() {
         assumeTrue(Files.isExecutable(Path.of(S07Replay.HG)), "hg 가 없다");
@@ -46,7 +46,7 @@ class S07GapRulesTest {
         return S07Replay.hg(repo.getParent(), S07Replay.hgR(repo, "log", "--hidden", "-r", "sort(all(), node)", "-T", "{node} {phase}\n")).out();
     }
 
-    // ---- S07 R-2: 트랜잭션 이름 serve, 성공한 요청은 undo 를 남기고 undo.desc 는 "<요청 전 changeset 수>\nserve\n"
+    // ---- S07 R-2: the transaction is named serve; an accepted request leaves undo files, and undo.desc holds "<changeset count before the request>\nserve\n"
     @Test
     void r2AcceptedPushWritesUndoDescWithTheCountBeforeAndServe() throws Exception {
         needHg();
@@ -59,7 +59,7 @@ class S07GapRulesTest {
         }
     }
 
-    // ---- S07 R-4: 거절하는 경우에도 남은 몸통을 끝까지 읽는다
+    // ---- S07 R-4: even when the request is rejected, the rest of the body is read to the end
     @Test
     void r4ARejectedPushStillReadsTheWholeBody() throws Exception {
         try (SceneFixture fx = SceneFixture.of("rc-ff", "")) {
@@ -92,7 +92,7 @@ class S07GapRulesTest {
         }
     }
 
-    // ---- S07 R-22: phases.new-commit 은 받은 changeset 에 영향이 없다
+    // ---- S07 R-22: phases.new-commit has no effect on received changesets
     @Test
     void r22PhasesNewCommitDoesNotAffectReceivedChangesets() throws Exception {
         needHg();
@@ -107,7 +107,7 @@ class S07GapRulesTest {
         }
     }
 
-    // ---- S07 R-73: 거절 응답에 서버 파일 경로, 예외 이름, 호출 흔적을 싣지 않는다
+    // ---- S07 R-73: rejection answers carry no server file path, exception name or stack trace
     @Test
     void r73RejectionAnswersCarryNoServerPathExceptionNameOrTrace() throws Exception {
         for (String scene : List.of("val-path-hgrc", "val-missing-manifest-validate", "fmt-truncated-payload", "val-bad-file-node",
@@ -123,7 +123,7 @@ class S07GapRulesTest {
         }
     }
 
-    // ---- S07 R-119: 제외한 이름이 든 check:bookmarks 는 값을 비교하지 않고 error:abort 로 답한다(node 를 글에 싣지 않는다)
+    // ---- S07 R-119: a check:bookmarks naming an excluded bookmark is answered with error:abort without comparing values (and without putting a node in the text)
     @Test
     void r119CheckBookmarksNamingAnExcludedBookmarkIsRefusedWithoutLeakingTheNode() throws Exception {
         needHg();
@@ -145,7 +145,7 @@ class S07GapRulesTest {
             PushResponse r = fx.receiver().unbundle(fx.request(0));
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             r.writeTo(o);
-            // 제외가 없으면 값 비교의 결과가 나온다(이 장면은 값이 달라 pushraced)
+            // Without the exclusion the value comparison happens (this scene's values differ, so the answer is pushraced)
             assertThat(new String(o.toByteArray(), StandardCharsets.ISO_8859_1)).containsIgnoringCase("pushraced");
         }
     }
@@ -167,13 +167,13 @@ class S07GapRulesTest {
         throw new AssertionError("본문에 " + from + " 가 없다");
     }
 
-    // ---- S07 R-72: 상대 replycaps 의 error= 목록은 pushraced, unsupportedcontent 의 종류를 바꾸지 않는다(표준 7.2 의 SSH, HTTP 관찰; 2026-12-09)
+    // ---- S07 R-72: the error= list of the peer's replycaps does not change the pushraced and unsupportedcontent kinds (observed over SSH and HTTP with standard 7.2)
     @Test
     void r72AnErrorKindMissingFromTheClientsReplycapsIsKept() throws Exception {
         for (String[] c : new String[][] {{"check-heads-bad", "pushraced", "pushracex", "error:pushraced"},
                 {"fmt-part-mandatory-unknown", "unsupportedcontent", "unsupportedcontenx", "error:unsupportedcontent"}}) {
             try (SceneFixture fx = SceneFixture.of(c[0], "")) {
-                // 기준: 목록에 있으면 그 종류의 거절 파트
+                // Baseline: when the kind is in the list, the rejection part has that kind
                 PushResponse base = fx.receiver().unbundle(fx.request(0));
                 ByteArrayOutputStream bo = new ByteArrayOutputStream();
                 base.writeTo(bo);
@@ -196,7 +196,7 @@ class S07GapRulesTest {
         }
     }
 
-    // ---- S07 4절 표: reply:* 파트는 요청에 올 수 없다. 단독으로(다른 파트의 답이 아닌 채) 와도 거절하고 저장소는 그대로
+    // ---- S07 section 4 table: a reply:* part cannot appear in a request. Even standing alone (not as an answer to another part) it is refused and the repository is left untouched
     @Test
     void aReplyPartAloneInARequestIsRefusedAndLeavesTheRepositoryUntouched() throws Exception {
         for (String replyType : new String[] {"REPLY:PUSHKEY", "REPLY:CHANGEGROUP"}) {

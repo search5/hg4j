@@ -34,7 +34,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S16 4.3: 정답 filesets 322건, filters 의 set: 18건과 M-6e 의 구현 시험. */
+/** S16 4.3: the 322 reference {@code filesets} cases, the 18 {@code filters} cases that use {@code set:}, and the M-6e implementation tests. */
 class FilesetsVectorTest {
     private static TreeSet<String> select(FileMatcher m, Filesets.Revision rev) {
         TreeSet<String> out = new TreeSet<>();
@@ -66,7 +66,7 @@ class FilesetsVectorTest {
                 if (expectError) {
                     wrong.add(Json.str(c.get("id")) + " 오류여야 함");
                 } else if (!got.equals(want) && !Json.str(c.get("id")).equals("portable()@1")) {
-                    // portable()@1 의 정답은 대소문자만 다른 이름을 넣는 hg 의 버그다(S16 M-6a, 2026-12-08)
+                    // The reference for portable()@1 reflects an hg bug with names that differ only in case, so it is skipped (S16 M-6a)
                     wrong.add(Json.str(c.get("id")) + " 기대 " + render(want) + " 실제 " + render(got));
                 }
             } catch (HgInputException e) {
@@ -152,18 +152,18 @@ class FilesetsVectorTest {
 
     @Test
     void 창보다_큰_파일은_흘려_대조하고_끝의_일치도_찾는다() throws Exception {
-        long zeros = 40L * 1024 * 1024; // 32 MiB 창보다 크다
+        long zeros = 40L * 1024 * 1024; // larger than the 32 MiB window
         VirtualRevision rev = new VirtualRevision(zeros, "needle\n".getBytes(StandardCharsets.ISO_8859_1));
         assertThat(select(Filesets.matcher("grep('needle')", rev, null), rev)).hasSize(1);
         assertThat(select(Filesets.matcher("grep('needle$')", rev, null), rev)).hasSize(1);
-        assertThat(select(Filesets.matcher("grep('^needle')", rev, null), rev)).isEmpty(); // ^ 는 파일의 처음에서만
+        assertThat(select(Filesets.matcher("grep('^needle')", rev, null), rev)).isEmpty(); // ^ matches only at the start of the file
         assertThat(select(Filesets.matcher("grep('absent')", rev, null), rev)).isEmpty();
         assertThat(select(Filesets.matcher("size('>32m')", rev, null), rev)).hasSize(1);
     }
 
     @Test
     void 정규식_단계_상한을_넘으면_자원_한도_오류이고_파일_이름은_알리되_내용은_싣지_않는다() {
-        // (a|aa)+\\1b 는 역추적이 지수로 늘어난다
+        // Backtracking of (a|aa)+\\1b grows exponentially
         byte[] content = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!".getBytes(StandardCharsets.ISO_8859_1);
         Filesets.Revision rev = new ContentRevision("f.txt", content);
         assertThatThrownBy(() -> select(Filesets.matcher("grep(r'(a|aa)+\\1b')", rev, null), rev))
@@ -173,7 +173,7 @@ class FilesetsVectorTest {
             });
     }
 
-    /** M-6f(hg 7.2 관찰 2026-12-08): 대문자 {@code R} 접두는 {@code invalid token}, 두 자리가 못 되는 16진 탈출은 오류. */
+    /** M-6f (observed from hg 7.2): an upper-case {@code R} prefix is an {@code invalid token}, and a hex escape with fewer than two digits is an error. */
     @Test
     void 대문자_R_접두와_짧은_16진_탈출은_오류다() throws Exception {
         Filesets.Revision rev = FixtureRevision.patternsRepo(RepoManifests.raw().get("patterns-full"));
@@ -181,7 +181,7 @@ class FilesetsVectorTest {
         assertThatThrownBy(() -> Filesets.matcher("\"\\x7\"", rev, null)).isInstanceOf(HgInputException.class).hasMessageContaining("invalid \\x escape");
     }
 
-    /** 파일 하나짜리 개정. */
+    /** A revision holding a single file. */
     private static final class ContentRevision implements Filesets.Revision {
         private final String name;
         private final byte[] data;

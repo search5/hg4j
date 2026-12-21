@@ -43,9 +43,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * R3b1-21: push 몸통의 머리와 압축 모양(S07 2절 2번, R-60, R-106). 정답은 실제 hg 7.2 의 HTTP {@code unbundle} 관찰이다(임시 서버에
- * 같은 몸통을 POST). 받아들여 개정이 늘었는지(APPLIED), 저장소가 그대로인지(UNCHANGED)를 비교한다. hg 가 파이썬 예외로 HTTP 500 을 낸 입력은
- * 변화가 없었다는 것만 정답이고 우리는 안전한 거절(변화 없음)이다.
+ * R3b1-21: header and compression shapes of a push body (S07 section 2 item 2, R-60, R-106). The expected outcomes were observed
+ * from the HTTP {@code unbundle} of a real hg 7.2, by POSTing the same body to a temporary server. Each case is judged only by
+ * whether the revisions were added (APPLIED) or the repository stayed as it was (UNCHANGED). For an input on which hg failed with
+ * a Python exception and an HTTP 500, the only recorded fact is that nothing changed, and our server answers with a safe
+ * rejection that likewise changes nothing. Requires a real {@code hg}; skipped without it.
  */
 class UnbundleBodyShapeTest {
     private enum Outcome { APPLIED, UNCHANGED }
@@ -137,7 +139,7 @@ class UnbundleBodyShapeTest {
         return Arrays.copyOfRange(all, 8 + psz, all.length);
     }
 
-    /** 사전(id 가 있는 서식 있는 사전)으로 압축한 프레임. */
+    /** A zstd frame compressed with a trained dictionary, so the frame header carries a dictionary id. */
     private static byte[] dictFrame(byte[] raw) {
         com.github.luben.zstd.ZstdDictTrainer t = new com.github.luben.zstd.ZstdDictTrainer(1 << 20, 4096);
         for (int i = 0; i < 400; i++) {
@@ -172,7 +174,7 @@ class UnbundleBodyShapeTest {
         return v;
     }
 
-    /** R3b1-35: obsmarkers 파트 내용이 틀려도 권고 파트는 읽고 버리고 계속하며, 필수 파트는 내용과 상관없이 전체를 거절한다(실제 hg 7.2 관찰). */
+    /** R3b1-35: when an obsmarkers part has bad content, an advisory part is read, discarded and processing continues, whereas a mandatory part causes the whole request to be rejected whatever its content (observed from a real hg 7.2). */
     private static Map<String, Object[]> obsmarkerVariants(Path dir) throws Exception {
         byte[] cg;
         try (InputStream in = Files.newInputStream(dir.resolve("b-none-v2.hg"));
@@ -239,7 +241,7 @@ class UnbundleBodyShapeTest {
                 try {
                     r = new PushReceiver(open, new PushPolicy()).unbundle(new UnbundleRequest(new ByteArrayInputStream((byte[]) e.getValue()[0])));
                 } catch (java.io.IOException | RuntimeException ex) {
-                    r = null; // 요청 전체의 실패도 변화 없음이면 안전한 거절이다
+                    r = null; // a failure of the whole request also counts as a safe rejection as long as nothing changed
                 }
                 String revs = TestHg.run(dest, "-R", dest.toString(), "log", "-T", "{rev} ").out().trim();
                 Outcome actual = revs.equals("0") ? Outcome.UNCHANGED : Outcome.APPLIED;
@@ -255,8 +257,9 @@ class UnbundleBodyShapeTest {
     }
 
     /**
-     * R3b1-32: 요청의 파트 수는 모든 종류의 합이고 정확히 100,000 개는 받고 100,001 개는 거절한다(우리 서버의 한도라 정답이 없다).
-     * 몸통은 REPLYCAPS, 읽고 버리는 {@code output} 파트, CHANGEGROUP 한 개.
+     * R3b1-32: the part count of a request is the sum over all part kinds; exactly 100,000 parts are accepted and 100,001 are
+     * rejected (this is a limit of our server, so there is no hg reference). The body is REPLYCAPS, a number of {@code output}
+     * parts that are read and discarded, and one CHANGEGROUP.
      */
     @Test
     void partCountLimitCountsEveryPartKindAndIsExclusiveOfTheLimit() throws Exception {
@@ -310,7 +313,7 @@ class UnbundleBodyShapeTest {
         }
     }
 
-    /** R3b1-36: 거절 글이 255바이트를 넘으면 글자 경계에서 잘려 받는 쪽이 UTF-8 로 읽을 수 있다. */
+    /** R3b1-36: a rejection text longer than 255 bytes is cut at a character boundary, so the receiving side can still decode it as UTF-8. */
     @Test
     void longRejectionMessageIsCutOnACharacterBoundary() {
         String korean = "가나다라마바사".repeat(20);
@@ -320,13 +323,13 @@ class UnbundleBodyShapeTest {
         String ascii255 = "a".repeat(255);
         assertThat(PushResponses.cleanMessage(ascii255)).isEqualTo(ascii255);
         assertThat(PushResponses.cleanMessage(ascii255 + "a")).isEqualTo(ascii255);
-        String edge = "a".repeat(254) + "\u00e9"; // 256바이트: 둘째 바이트가 255째
+        String edge = "a".repeat(254) + "\u00e9"; // 256 bytes: the second byte of the two-byte character is byte 255
         assertThat(PushResponses.cleanMessage(edge)).isEqualTo("a".repeat(254));
     }
 
     /**
-     * R3b1-29: {@code .hg} 에 쓸 수 없는 저장소로 push 하면(실제 hg 는 HTTP 500) 아무것도 바뀌지 않고 거절이거나 입출력 오류다. 오류 글에
-     * 서버 경로가 실리지 않는다(R-73).
+     * R3b1-29: pushing to a repository whose {@code .hg} is not writable (a real hg answers HTTP 500) changes nothing and ends in
+     * either a rejection or an I/O error. The error text carries no server path (R-73).
      */
     @Test
     void readOnlyRepositoryRefusesTheBodyAndStaysUnchanged() throws Exception {
@@ -350,7 +353,7 @@ class UnbundleBodyShapeTest {
                 assertThat(r.rejected()).isTrue();
                 text = new String(r.bodyBytes(), StandardCharsets.UTF_8);
             } catch (java.io.IOException e) {
-                text = ""; // 입출력 오류는 전송 층(WireServer)이 fail 로 바꾸므로 메시지는 응답에 가지 않는다
+                text = ""; // the transport layer (WireServer) turns an I/O error into a failure, so its message never reaches the response
             }
             hgDir.toFile().setWritable(true);
             assertThat(TestHg.run(dir, "-R", dest.toString(), "log", "-T", "{rev} ").out().trim()).isEmpty();
@@ -364,8 +367,8 @@ class UnbundleBodyShapeTest {
     }
 
     /**
-     * R3b1-37: 남은 받기 임시 파일 정리는 이름꼴이 같은 것 가운데 일반 파일(잠기지 않은 것)만 지운다. 링크는 링크만 지우고 대상은 건드리지
-     * 않으며, 폴더와 가리키는 곳이 없는 링크는 그대로 둔다.
+     * R3b1-37: cleaning up leftover receive spool files deletes only regular, unlocked files among those with the spool name
+     * pattern. A symbolic link is removed without touching its target, and directories and dangling links are left alone.
      */
     @Test
     void staleSpoolCleanupNeverFollowsLinksOrRemovesFolders() throws Exception {

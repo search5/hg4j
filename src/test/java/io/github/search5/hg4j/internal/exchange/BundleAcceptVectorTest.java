@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
-/** 정답 accept 묶음(보류분 제외): 틀의 경계 입력과 정상 파일을 받는 쪽처럼 끝까지 읽는다(명세 3.4, 3.5). */
+/** The reference accept cases (deferred ones excluded): reads to the end like the receiving side, for both boundary inputs of the framing and valid files (spec 3.4, 3.5). */
 class BundleAcceptVectorTest {
     @Test
     void acceptMatchesAllVectors() throws IOException {

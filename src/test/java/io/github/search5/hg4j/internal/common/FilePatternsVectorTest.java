@@ -31,7 +31,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S16 4절: 정답 patterns 90건, filters 87건(set: 이 든 것은 fileset 시험 쪽)과 모양 파일 규칙. */
+/** S16 section 4: the 90 reference {@code patterns} cases, the 87 {@code filters} cases (those containing {@code set:} are covered by the fileset tests), and the pattern-file rules. */
 class FilePatternsVectorTest {
     private static List<String> strings(Object o) {
         List<String> out = new ArrayList<>();
@@ -87,7 +87,7 @@ class FilePatternsVectorTest {
         assertThat(wrong).as("틀린 모양 %d/%d", wrong.size(), cases.size()).isEmpty();
     }
 
-    /** 정답 filters 의 patfiles 를 저장소 복사본 안에 두고 {@code outside} 를 저장소 옆에 만든다. */
+    /** Places the reference {@code patfiles} inside a repository copy and creates the {@code outside} file next to the repository. */
     private static Path prepareFilterRepo(Map<String, Object> filters) throws IOException {
         Path base = Vectors.bundle("S16", "repos.tar.xz").freshCopy("patterns");
         Path repo = base.resolve("patterns");
@@ -172,7 +172,7 @@ class FilePatternsVectorTest {
             assertThatThrownBy(() -> FilePatterns.includeExclude(repo, List.of("listfile:big"), List.of(), null))
                 .isInstanceOfSatisfying(HgInputException.class,
                     e -> assertThat(e.kind()).isEqualTo(HgInputException.Kind.RESOURCE));
-            // 20단 중첩(한도 16 초과)
+            // 20 levels of nesting (exceeds the limit of 16)
             for (int i = 0; i < 20; i++) {
                 Files.writeString(repo.resolve("n" + i), "include:n" + (i + 1) + "\n");
             }
@@ -180,7 +180,7 @@ class FilePatternsVectorTest {
             assertThatThrownBy(() -> FilePatterns.includeExclude(repo, List.of("include:n0"), List.of(), null))
                 .isInstanceOfSatisfying(HgInputException.class,
                     e -> assertThat(e.kind()).isEqualTo(HgInputException.Kind.RESOURCE));
-            // FIFO, 폴더, 장치는 보통 파일이 아니다
+            // FIFOs, directories and devices are not regular files
             Files.createDirectory(repo.resolve("adir"));
             assertThatThrownBy(() -> FilePatterns.includeExclude(repo, List.of("listfile:adir"), List.of(), null))
                 .isInstanceOf(HgInputException.class);
@@ -195,19 +195,19 @@ class FilePatternsVectorTest {
         try {
             Path repo = Files.createDirectory(base.resolve("r"));
             Files.createDirectory(repo.resolve(".hg"));
-            // 모르는 이름은 무시하고 직전 해석(여기서는 기본 정규식)을 유지, Syntax: 는 보통 줄
+            // An unknown syntax name is ignored and the previous syntax (here the default regular expression) stays in effect; {@code Syntax:} is an ordinary line
             Files.writeString(repo.resolve("f1"), "syntax: relglob\n\\.c$\nSyntax: glob\n");
             FileMatcher m = FilePatterns.includeExclude(repo, List.of("include:f1"), List.of(), null);
             assertThat(m.matches("dir/x.c".getBytes())).isTrue();
             assertThat(m.matches("x.cc".getBytes())).isFalse();
-            // glob 은 어느 깊이에서나, rootglob 은 루트 고정
+            // {@code glob} matches at any depth, while {@code rootglob} is anchored at the root
             Files.writeString(repo.resolve("f2"), "syntax: glob\n*.c\nsyntax: rootglob\n*.h\nsyntax:  re \nz$\n");
             m = FilePatterns.includeExclude(repo, List.of("include:f2"), List.of(), null);
             assertThat(m.matches("a/b/c.c".getBytes())).isTrue();
             assertThat(m.matches("a.h".getBytes())).isTrue();
             assertThat(m.matches("a/b.h".getBytes())).isFalse();
             assertThat(m.matches("a/xz".getBytes())).isTrue();
-            // 주석, \#, 줄 끝 공백, 빈 파일
+            // comments, an escaped {@code \#}, trailing whitespace and an empty file
             Files.writeString(repo.resolve("f3"), "# c\nsyntax: glob\na\\#b  # tail\n\n");
             m = FilePatterns.includeExclude(repo, List.of("include:f3"), List.of(), null);
             assertThat(m.matches("a#b".getBytes())).isTrue();

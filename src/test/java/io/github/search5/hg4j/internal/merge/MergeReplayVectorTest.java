@@ -30,24 +30,24 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
-/** S13 정답 재생: 장면의 연산 가운데 merge, squash, graft 를 순서대로 실제 저장소에 적용해(tree 연산과 hooks 계열, hs-nonl 장면은 건너뜀) node, manifest, 파일 개정, phase 를 대조한다. */
+/** S13 golden replay: applies the merge, squash and graft operations of each scene, in order, to a real repository (tree operations, the hooks family and hs-nonl scenes are skipped) and compares node, manifest, file revisions and phase with the golden values. */
 class MergeReplayVectorTest {
     private static final HexFormat HEX = HexFormat.of();
 
     /**
-     * 정답과 아직 어긋나는 장면. 지금은 없다: rg-028(정답의 hg 는 폴더를 루트로 옮길 때 잘못된 경로 {@code /m3} 을 manifest 에
-     * 쓰고 성공하지만 서버는 R-23 대로 {@code path} 충돌로 하고 그런 경로를 쓰지 않는다: 의도한 차이)은 {@link #apply} 가 그 기대로 단언한다.
+     * Scenes that still deviate from the golden values. There are none: rg-028 (when a directory is moved to the root, the golden hg writes the invalid path {@code /m3} into the manifest
+     * and succeeds, whereas the server reports a {@code path} conflict as R-23 requires and never writes such a path; an intended difference) is asserted with that expectation by {@link #apply}.
      */
     private static final java.util.Set<String> KNOWN_UNSOLVED = java.util.Set.of();
 
     /**
-     * [hg 의 버그, 따르지 않음] S13 R-12a: 정답의 hg 는 이름을 옮긴 쪽이 ours 이고 새 이름이 양쪽에 있으면 저쪽의 원본 수정을
-     * 충돌 없이 버린다. 서버는 delete 충돌이다. 아래는 그 때문에 정답과 달라야 하는 연산과 그 모양 전부다(하나라도 없거나 더 있으면 실패).
+     * [hg bug, not followed] S13 R-12a: when the side that renamed a file is ours and the new name exists on both sides, the golden hg silently drops the other side's edit to the original
+     * without a conflict. The server reports a delete conflict. The entries below are all the operations, with their exact shape, that must therefore differ from the golden values (the test fails if any is missing or extra).
      */
     private static final List<String> KEPT_EDITS = List.of(
             "random-merge/r-090 merge: OK 기대, 결과 CONFLICT [Conflict[path=a, kind=DELETE]]",
             "random-merge/r-090 merge: OK 기대, 결과 CONFLICT [Conflict[path=a, kind=DELETE]]",
-            // 표시만 바꾼 저쪽의 변경
+            // the other side's change touched only the flag
             "copy-both/bd-mv-add-flag merge: OK 기대, 결과 CONFLICT [Conflict[path=a, kind=DELETE]]",
             "copy-both/bd-mv-add-flag merge: OK 기대, 결과 CONFLICT [Conflict[path=a, kind=DELETE]]",
             "copy-both/bd-g-add-flag-mv graft: OK 기대, 결과 CONFLICT [Conflict[path=a, kind=DELETE]]",
@@ -124,14 +124,14 @@ class MergeReplayVectorTest {
         return q;
     }
 
-    /** 한 연산을 적용하고 정답과 다르면 이유를, 같으면 null. */
+    /** Applies one operation; returns the reason if the result differs from the golden values, or null if it matches. */
     static String apply(OpenRepo repo, Map<?, ?> op, Map<Object, Object> server) throws Exception {
         Map<?, ?> args = (Map<?, ?>) op.get("args");
         Map<?, ?> exp = (Map<?, ?>) op.get("expected");
         String status = (String) exp.get("status");
         MergeLander.Request q = request(args, exp, server);
-        // 정답의 graft 인자는 hg 명령줄의 revset 식과 이름이다. library 는 node 만 받으므로(S11 D-1) 시험 도구가
-        // S11 의 이름 해석(Query.resolve)과 작은 식 해석(ReplayRevsets)으로 먼저 푼다.
+        // The golden graft arguments are revset expressions and names from the hg command line. The library accepts only nodes (S11 D-1), so the test tool first resolves them
+        // with the S11 name resolution (Query.resolve) and the small expression resolver (ReplayRevsets).
         boolean nullDest = false;
         try {
             List<String> fixed = new ArrayList<>();
@@ -156,7 +156,7 @@ class MergeReplayVectorTest {
             return status.equals("ABORT") ? null : "이름 해석 거절 " + e.getMessage() + " 기대 " + status;
         }
         if (nullDest && status.equals("OK")) {
-            // S13 O-1(의도한 차이): 정답의 hg 는 null 위에 graft 하지만 서버는 null node 를 unknown 으로 거절한다.
+            // S13 O-1 (intended difference): the golden hg grafts onto null, but the server rejects a null node as unknown.
             try {
                 MergeLander.run(repo, q);
             } catch (MergeModel.Refused e) {
@@ -169,11 +169,11 @@ class MergeReplayVectorTest {
         try {
             r = MergeLander.run(repo, q);
             if (q.mode == Mode.MERGE && args.get("msg") != null && ((String) args.get("msg")).isBlank()) {
-                // 명세 C-1, D-10(의도한 차이): 정답의 hg 는 공백만인 설명 병합을 받지만 서버는 message 로 거절해야 한다
+                // spec C-1, D-10 (intended difference): the golden hg accepts a merge with a whitespace-only description, but the server must reject it as a message error
                 return "공백만인 설명 병합이 거절되지 않음(결과 " + r.status + ")";
             }
             if (serverConflict != null && q.mode == Mode.MERGE && r.status != MergeLander.Status.NOCHANGE) {
-                // 서버의 기대(L-6, L-7): hg 는 이쪽을 남기지만 서버는 large 충돌로 알린다
+                // server expectation (L-6, L-7): hg keeps this side, but the server reports a large conflict
                 TreeSet<String> got = new TreeSet<>();
                 for (MergeModel.Conflict c : r.conflicts) {
                     if (c.kind() == MergeModel.Kind.LARGE) {
@@ -191,16 +191,16 @@ class MergeReplayVectorTest {
                 }
             }
             if (server != null && server.containsKey("seen") && r.status == MergeLander.Status.CONFLICT) {
-                return null; // 서버가 large 충돌로 알린 뒤의 연산은 hg 의 결과(이쪽 유지)와 다르다
+                return null; // an operation after the server reported a large conflict differs from hg's result (this side kept)
             }
         } catch (MergeModel.Refused e) {
             if (e.kind() == io.github.search5.hg4j.errors.HgErrorKind.MESSAGE && args.get("msg") != null && ((String) args.get("msg")).isBlank()) {
-                return null; // 명세 C-1 대로 거절(정답의 hg 는 공백만인 설명을 받음: 보고)
+                return null; // rejected as spec C-1 requires (the golden hg accepts a whitespace-only description: reported)
             }
             return status.equals("ABORT") ? null : "거절 " + e.kind() + " " + e.getMessage() + " 기대 " + status;
         }
         if (status.equals("OK") && illegalPathExpected(exp)) {
-            // 명세 R-23, D-3(의도한 차이): 정답의 hg 는 `/m3` 같은 잘못된 경로를 manifest 에 쓰고 성공하지만 서버는 path 충돌로 하고 쓰지 않는다
+            // spec R-23, D-3 (intended difference): the golden hg writes an invalid path such as `/m3` into the manifest and succeeds, but the server reports a path conflict and writes nothing
             return r.status == MergeLander.Status.CONFLICT && !r.conflicts.isEmpty()
                     && r.conflicts.stream().allMatch(c -> c.kind() == MergeModel.Kind.PATH && c.path().startsWith("/"))
                             ? null : "잘못된 경로(/ 로 시작) 기대의 path 충돌이 아님: " + r.status + " " + r.conflicts;
@@ -283,7 +283,7 @@ class MergeReplayVectorTest {
         return null;
     }
 
-    /** 정답의 새 manifest 에 `/` 로 시작하는 경로가 있는가(hg 가 쓴 잘못된 경로, R-23). */
+    /** Whether the golden new manifest contains a path starting with `/` (an invalid path written by hg, R-23). */
     private static boolean illegalPathExpected(Map<?, ?> exp) {
         if (!(exp.get("new") instanceof List<?> news)) {
             return false;
@@ -316,7 +316,7 @@ class MergeReplayVectorTest {
         return want.equals(got) ? null : "건너뜀 " + got + " 기대 " + want;
     }
 
-    /** node 가 다를 때 어디가 다른지: 우리가 만든 changeset 의 manifest 와 파일 개정 부모를 정답과 견준다. */
+    /** Where a differing node differs: compares the manifest and file-revision parents of the changeset we created with the golden values. */
     private static String diagnose(RepoState st, String ourNode, Map<?, ?> n) {
         try {
             int rev = st.revlog().find(HEX.parseHex(ourNode));
@@ -400,7 +400,7 @@ class MergeReplayVectorTest {
                 String err;
                 try {
                     if (args.containsKey("branch")) {
-                        // 정답은 연산마다 처음 저장소에서 기록했다: 앞 연산이 만든 branch 가 남으면 같은 이름을 거절한다(C-15)
+                        // the golden values were recorded from a fresh repository per operation: a branch left by an earlier operation would make the same name be rejected (C-15)
                         repo = S13Golden.open(s);
                     }
                     err = apply(repo, op, serverState);

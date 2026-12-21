@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S03 8.8 잠금 훅(H-25, H-25a, H-26, H-26a, H-27): 잠금 얻기 전에 한 번, 거절하면 얻은 잠금을 놓는다. */
+/** S03 8.8 lock hooks (H-25, H-25a, H-26, H-26a, H-27): the hook runs once before the lock is acquired, and a rejection releases any lock already taken. */
 class LockHooksTest {
     private final List<String> events = new ArrayList<>();
 
@@ -141,7 +141,7 @@ class LockHooksTest {
     @Test
     void H26a_recover_와_rollback_도_prewlock_과_prelock_을_둘_다_부른다() throws Exception {
         try (HookFixture f = new HookFixture()) {
-            for (int i = 0; i < 2; i++) { // recover, rollback 모두 acquireBoth 로 잠금을 얻는다(S02 A-16)
+            for (int i = 0; i < 2; i++) { // both recover and rollback take their locks with acquireBoth (S02 A-16)
                 events.clear();
                 LockHooks.acquireBoth(runner(f, BOTH), false, false, acquirer);
                 assertThat(events).containsExactly("prewlock", "wlock", "prelock", "store");

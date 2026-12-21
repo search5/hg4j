@@ -28,12 +28,17 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * Kotlin 사용 시험(V25): {@code docs/stubs-kotlin-check} 의 예시 7개(Flow01~Flow07)를 Kotlin 컴파일러로 컴파일({@code compileKotlinCheck}, 경고도 오류)하고,
- * {@code src/kotlinCheck/kotlin} 의 {@code KotlinUsageRunner} 가 실제 저장소 위에서 실행한 확인 이름 목록을 본다. 공개 API 의 {@code OnceOnly}
- * Proxy, 자기 형 제네릭, sealed, 열거형, record, 함수형 인터페이스(SAM), 널 허용 표기를 Kotlin 에서 쓴다. Kotlin 은 test classpath 에
- * 없으므로 별도 클래스 로더로 읽는다(부모는 시험 클래스 로더라 hg4j 클래스는 같은 것).
+ * Kotlin usage test (V25): the seven examples Flow01 to Flow07 in {@code docs/stubs-kotlin-check} are compiled with the Kotlin
+ * compiler (Gradle task {@code compileKotlinCheck}, warnings treated as errors). This test then checks the list of check names
+ * that {@code KotlinUsageRunner} in {@code src/kotlinCheck/kotlin} reports after running them against a real repository. From
+ * Kotlin the checks use the public API's {@code OnceOnly} proxy, self-typed generics, sealed types, enums, records, functional
+ * interfaces (SAM) and nullability annotations. Kotlin is not on the test classpath, so the compiled classes and the Kotlin
+ * standard library are loaded through a separate class loader whose parent is the test class loader, which makes the hg4j
+ * classes the same ones. Needs the system properties {@code hg4j.kotlin.classes} and {@code hg4j.kotlin.stdlib} from the Gradle
+ * test task.
  */
 class KotlinUsageTest {
+    /** Kotlin code can use the public API against a real repository; every named check in the runner passes. */
     @Test
     void kotlinRunsTheUsageExamplesAgainstARealRepository() throws Exception {
         String classes = System.getProperty("hg4j.kotlin.classes");

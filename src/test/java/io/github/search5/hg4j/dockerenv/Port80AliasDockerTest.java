@@ -29,8 +29,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 기본 포트를 적은 주소와 비밀번호 든 주소의 {@code [paths]} 별칭 같음. 컨테이너의 {@code hg serve -p 80} 에서
- * 갈라진 bookmark 를 pull 해, 접미 이름을 호스트의 hg 7.2 와 이 라이브러리가 같게 정하는지 본다.
+ * Equality of {@code [paths]} aliases between an address that spells the default port and an address that contains a password. Pulls a
+ * diverged bookmark from {@code hg serve -p 80} in a container and checks that the host's hg 7.2 and this library choose the same
+ * suffixed name.
  */
 @Tag("serial")
 class Port80AliasDockerTest {

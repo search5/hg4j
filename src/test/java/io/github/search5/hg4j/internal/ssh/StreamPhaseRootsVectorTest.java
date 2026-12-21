@@ -51,9 +51,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S04 E-55, E-55a~c 의 정답({@code vectors/S04/phaseroots.*}, 18 장면): stream bundle 파일의 {@code phaseroots} 항목(조건, 순서,
- * 바이트, {@code filecount}, {@code bytecount}), secret 이 든 저장소의 거절, 실제 hg 가 받은 뒤의 phase, 그리고
- * 같은 저장소를 SSH 와 HTTP 의 stream clone 으로 내보낼 때의 같은 규칙.
+ * Recorded expectations of S04 E-55 and E-55a-c ({@code vectors/S04/phaseroots.*}, 18 scenes): the {@code phaseroots}
+ * entry of a stream bundle file (its condition, order, bytes, {@code filecount} and {@code bytecount}), rejection for a
+ * repository that contains secret changesets, the phases after real hg receives the file, and the same rules when the
+ * same repository is exported by SSH and by HTTP stream clone.
  */
 @Tag("serial")
 class StreamPhaseRootsVectorTest {
@@ -176,7 +177,7 @@ class StreamPhaseRootsVectorTest {
                         .map(i -> new String(i.data(), StandardCharsets.ISO_8859_1)).findFirst().orElse(null);
                 assertThat(roots).as(name).isEqualTo(want.get("phaseroots"));
 
-                // 실제 hg 가 받은 뒤
+                // After real hg has received it.
                 Path hgDst = work.resolve("hgdst");
                 TestHg.run(work, "init", "hgdst");
                 TestHg.Out u = TestHg.run(hgDst, "unbundle", "-q", out.toString());
@@ -195,7 +196,10 @@ class StreamPhaseRootsVectorTest {
         assertThat(failures).isEmpty();
     }
 
-    /** 같은 저장소를 stream clone(SSH, HTTP)으로 받으면 파일을 unbundle 한 것과 같은 phase 이고, 거절 장면에서는 secret 이 나가지 않는다. */
+    /**
+     * Receiving the same repository by stream clone (SSH, HTTP) gives the same phases as unbundling the file, and in
+     * the rejection scenes the secret changesets are not sent.
+     */
     @Test
     void wireStreamClonesFollowTheSameRule() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -223,7 +227,7 @@ class StreamPhaseRootsVectorTest {
                     assertThat(o.rc()).as(o.out()).isZero();
                     Path dst = work.resolve("dst");
                     if (refused) {
-                        // 보통 pull 로 돌아가며 secret 은 오지 않는다
+                        // It falls back to an ordinary pull, and secret changesets do not come.
                         assertThat(o.out()).doesNotContain("stream-cloned");
                         assertThat(phasesOf(dst)).doesNotContain("secret").doesNotContain(" ");
                         assertThat(Files.exists(dst.resolve(".hg/store/data/b.i"))).isFalse();
@@ -244,8 +248,8 @@ class StreamPhaseRootsVectorTest {
     }
 
     /**
-     * 이 라이브러리의 stream 받기(pull, E-55c): 서버가 stream 을 내는 장면에서 받는 쪽의 {@code phases.publish} 값과 무관하게 hg 와
-     * 같은 phase 와 {@code phaseroots} 가 된다.
+     * Stream receiving by this library (pull, E-55c): in scenes where the server sends a stream, the receiver ends up
+     * with the same phases and {@code phaseroots} as hg, regardless of its own {@code phases.publish} value.
      */
     @Test
     void ourStreamPullKeepsTheReceivedPhaseRoots() throws Exception {
@@ -255,7 +259,7 @@ class StreamPhaseRootsVectorTest {
             String name = e.getKey();
             Map<String, Object> want = e.getValue();
             if (want.containsKey("refused") || joined(want.get("received_phases")).contains("secret")) {
-                continue; // secret 받기는 pull 의 보통 규칙(S08 R-81)이 따로 정한다
+                continue; // receiving secret changesets is decided separately by the ordinary pull rules (S08 R-81)
             }
             for (String publish : new String[] {"true", "false"}) {
                 Path work = repos().freshCopy(name);
@@ -282,7 +286,10 @@ class StreamPhaseRootsVectorTest {
         assertThat(failures).isEmpty();
     }
 
-    /** S05 W-34b 와 같은 판정을 파일에도 둔다: 숨은 phase(internal 96, archived 32)가 있으면 secret 허용 설정이어도 내지 않는다. */
+    /**
+     * Applies the same judgment as S05 W-34b to the file as well: if a hidden phase (internal 96, archived 32) exists,
+     * the stream is not produced even when secret changesets are allowed.
+     */
     @Test
     void hiddenPhasesNeverGoIntoAStreamBundleFile() throws Exception {
         for (String number : new String[] {"32", "96"}) {

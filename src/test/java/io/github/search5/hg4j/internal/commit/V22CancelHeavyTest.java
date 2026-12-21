@@ -43,8 +43,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V22(S14 M-8): 커밋과 태그는 큰 파일의 해시, 압축, 저장과 큰 {@code .hgtags} 읽기 도중에도 취소 요청 뒤 5초 안에 응한다. 취소되면 저장소
- * 불변, 잠금 해제, 남는 파일 없음. 지연을 바꿔 가며 같은 입력을 취소해 단계별(입력을 모으는 중, 해시, 압축과 쓰기) 응답을 본다.
+ * V22 (S14 M-8): commit and tag react to a cancellation request within 5 seconds, even while hashing, compressing and storing a large
+ * file or reading a large {@code .hgtags}. A cancelled request leaves the repository unchanged, releases the lock and leaves no
+ * files behind. The same input is cancelled after several different delays to exercise each stage (gathering input, hashing,
+ * compressing and writing). Tagged {@code heavy}.
  */
 @Tag("heavy")
 class V22CancelHeavyTest {
@@ -57,7 +59,7 @@ class V22CancelHeavyTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** 압축이 되지 않는 의사 난수 바이트를 {@code size} 만큼 흘리는 입력. */
+    /** Streams {@code size} bytes of pseudo-random data that does not compress. */
     private static FileContent random(long size) {
         return () -> new InputStream() {
             private long left = size;
@@ -95,7 +97,7 @@ class V22CancelHeavyTest {
         }
     }
 
-    /** 취소 신호를 {@code delayMillis} 뒤에 올리고, 신호를 올린 시각부터 호출이 끝난 시각까지의 밀리초를 돌려준다(끝까지 성공했으면 -1). */
+    /** Raises the cancel signal after {@code delayMillis} and returns the milliseconds from raising it to the end of the call, or -1 if the call completed successfully without being cancelled. */
     private static long runCancelled(Hg hg, java.util.concurrent.Callable<?> call, long delayMillis, AtomicBoolean flag) throws Exception {
         AtomicLong raisedAt = new AtomicLong();
         Thread timer = new Thread(() -> {

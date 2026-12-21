@@ -33,8 +33,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * R3-26(S10 B-1~B-6): {@code phaseroots} 줄의 번호와 node 모양이 비정상일 때(앞 공백, 부호, 앞의 0, 같은 node 둘, 대문자, 끝 개행 없음,
- * CRLF, 탭, 요구 없는 저장소의 32, 96) 보이는 개정과 그 유효 phase 가 실제 hg 7.2 와 같다. 개정 2 한 곳만 본다.
+ * R3-26 (S10 B-1 to B-6): when the number and node shape of a {@code phaseroots} line are abnormal (leading space, a sign, leading
+ * zeros, the same node twice, upper case, no trailing newline, CRLF, a tab, and phases 32 and 96 in a repository without the
+ * matching requirement), the visible revisions and their effective phases match a real hg 7.2. Only revision 2 is examined.
+ * Requires a real {@code hg}.
  */
 @Tag("serial")
 class PhaserootsInputsHgTest {
@@ -78,7 +80,7 @@ class PhaserootsInputsHgTest {
         SafeFiles.deleteTree(root);
     }
 
-    /** 보이는 개정의 {@code 번호:phase} 목록(큰 번호 먼저; hg 의 글 모양과 같음). */
+    /** The visible revisions as a {@code rev:phase} list, highest revision first, in the same text shape hg prints. */
     private String ours() throws Exception {
         RepoState st = RepoState.of(OpenRepo.open(repo, HgEnvironment.builder().build()));
         List<Integer> revs = new ArrayList<>();
@@ -113,7 +115,7 @@ class PhaserootsInputsHgTest {
 
     @Test
     void linesTheRealHgCrashesOnAreACleanCorruptErrorHere() throws Exception {
-        // hg 7.2 는 빈 줄, 번호만, node 만, 남는 낱말, 잘못된 node, 모르는 번호(3)에서 예외 추적을 내고 죽는다. 여기서는 깨끗한 CORRUPT 오류다
+        // hg 7.2 dies with a Python traceback on an empty line, a number alone, a node alone, a trailing extra word, a malformed node and an unknown phase number (3). Here each one is a clean CORRUPT error
         Path file = repo.resolve(".hg/store/phaseroots");
         for (String l : new String[] {"\n2 " + n2 + "\n", "2 " + n2 + "\n\n", "2\n", n2 + "\n", "2 " + n2 + " extra\n", "2 zz\n",
             "2 " + n2.substring(0, 38) + "\n", "x " + n2 + "\n", "3 " + n2 + "\n"}) {

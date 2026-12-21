@@ -47,8 +47,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S14 9.1, 9.2 의 정답이 없는 규칙(구현 시험 항목): 요구 줄 더하기(C-42), 옛 배치의 객체 위치, 포인터 글을 내용으로 준 경우(C-43), 객체가 빠진
- * 저장소(C-48), 임계값, 복사 정보가 든 포인터, largefiles 요구가 없는 저장소. 만든 저장소는 실제 hg(블랙박스)의 verify 와 cat 으로 읽는다.
+ * S14 9.1 and 9.2 rules that have no reference vectors: adding the {@code lfs} requirement (C-42), object location in a legacy layout
+ * without a store, pointer text supplied as file content (C-43), repositories with missing objects (C-48), the size threshold,
+ * pointers carrying copy information, and repositories without the largefiles requirement. The repositories produced are read back
+ * by the real hg ({@code verify} and {@code cat}) as a black box; the tests are skipped without hg.
  */
 class LfsCommitRulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -120,7 +122,7 @@ class LfsCommitRulesTest {
             assertThat(Files.isRegularFile(object(dir, "store", sha256("binary content\n")))).isTrue();
             verifyClean(dir);
             assertThat(TestHg.run(dir, "cat", "-r", n, "b.bin").out()).isEqualTo("binary content\n");
-            // 저장 글은 포인터, 표시 0x2000
+            // The stored text is the pointer, and the revision carries the external-storage flag 0x2000
             Revlog fl = Revlog.open(dir.resolve(".hg/store/data/b.bin.i"), dir.resolve(".hg/store/data/b.bin.d"));
             assertThat(fl.flags(0) & Revlog.FLAG_EXTSTORED).isNotZero();
             assertThat(new String(fl.rawText(0), StandardCharsets.ISO_8859_1)).isEqualTo("version https://git-lfs.github.com/spec/v1\noid sha256:"
@@ -159,7 +161,7 @@ class LfsCommitRulesTest {
             assertThat(TestHg.run(dir, "cat", "-r", plain, "p.txt").out()).isEqualTo(pointer);
             Revlog pl = Revlog.open(dir.resolve(".hg/store/data/p.txt.i"), dir.resolve(".hg/store/data/p.txt.d"));
             assertThat(pl.flags(0)).isZero();
-            // 추적 대상이면 그 글 자체가 객체의 내용이다
+            // When the path is tracked, the pointer-looking text itself becomes the object's content
             String n = commit(dir, plain, put("q.bin", pointer));
             assertThat(Files.readString(object(dir, "store", sha256(pointer)), StandardCharsets.ISO_8859_1)).isEqualTo(pointer);
             assertThat(TestHg.run(dir, "cat", "-r", n, "q.bin").out()).isEqualTo(pointer);
@@ -217,7 +219,7 @@ class LfsCommitRulesTest {
             Path dir = newRepo(work, LFS_BIN, false);
             String body = "line\n".repeat(400);
             String a = commit(dir, null, put("a.bin", body));
-            // 추적 설정을 끄면 같은 경로의 다음 개정은 보통 글이다(부모가 LFS 였는지는 보지 않는다)
+            // With tracking switched off, the next revision of the same path is stored as plain text (whether the parent was LFS is not considered)
             Files.writeString(dir.resolve(".hg/hgrc"), "[extensions]\nlfs =\n");
             String b = commit(dir, a, put("a.bin", body + "one more\n"));
             Files.writeString(dir.resolve(".hg/hgrc"), LFS_BIN);
@@ -259,17 +261,17 @@ class LfsCommitRulesTest {
             Path dir = newRepo(work, LFS_BIN, false);
             String first = commit(dir, null, put("a.bin", "alpha\n"), put("keep.txt", "k\n"));
             Files.delete(object(dir, "store", sha256("alpha\n")));
-            // 놓기: 부모의 객체 없이 된다
+            // Placing a new object works without the parent's object
             String second = commit(dir, first, put("a.bin", "beta\n"));
             assertThat(Files.isRegularFile(object(dir, "store", sha256("beta\n")))).isTrue();
-            // 같은 내용(포인터의 oid 와 크기가 같음)이면 바뀐 것이 없다
+            // The same content (same pointer oid and size) means nothing changed, and the commit is rejected as NOCHANGE
             Files.delete(object(dir, "store", sha256("beta\n")));
             assertThatThrownBy(() -> commit(dir, second, put("a.bin", "beta\n"))).isInstanceOfSatisfying(
                     io.github.search5.hg4j.errors.HgRejectedException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.NOCHANGE));
-            // 지우기: 객체 없이 된다
+            // Deleting works without the object
             String third = commit(dir, second, new FileChange.Delete("a.bin"));
             assertThat(third).isNotEmpty();
-            // 내용을 주지 않은 이름 바꾸기: 객체를 읽어야 하므로 거절하고 저장소는 그대로
+            // A rename that supplies no content needs to read the object, so it is rejected and the repository stays unchanged
             String snap = snapshot(dir);
             assertThatThrownBy(() -> commit(dir, second, new FileChange.Rename("a.bin", "c.bin", null, null)))
                     .isInstanceOfSatisfying(HgLookupException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.LFS_MISSING));
@@ -360,7 +362,7 @@ class LfsCommitRulesTest {
         }
     }
 
-    /** 객체 폴더를 뺀 저장소 파일의 이름과 크기 목록(거절 때 불변 확인). */
+    /** Lists names and sizes of the repository files, excluding LFS object directories, locks and undo files; used to check that a rejected commit left the repository unchanged. */
     private static String snapshot(Path dir) throws IOException {
         StringBuilder sb = new StringBuilder();
         try (Stream<Path> s = Files.walk(dir.resolve(".hg"))) {

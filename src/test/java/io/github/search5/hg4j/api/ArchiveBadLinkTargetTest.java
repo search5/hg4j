@@ -29,14 +29,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
-/** 560번 11211(S11 A-8a): 대상 글이 파일 시스템 이름이 될 수 없는 symlink 의 {@code files} 보관. */
+/** Item 560 11211 (S11 A-8a): a {@code files} archive of a symlink whose target text cannot be a file system name. */
 class ArchiveBadLinkTargetTest {
     @ParameterizedTest
     @ValueSource(strings = {"a\0b"})
     void aLinkTargetThatCannotBeALinkFailsAsAPathErrorAndLeavesNothing(String target) throws Exception {
         assumeThat(TestHg.available()).isTrue();
         Path dir = SafeFiles.newTempDir("badlink-");
-        // 이 라이브러리의 커밋은 이런 대상을 거절하므로 받은 이력은 hg 의 import 로 만든다
+        // Commits through this library reject such targets, so the history is created with hg import instead
         assertThat(TestHg.run(dir, "init", "r").rc()).isZero();
         String hunk = target.isEmpty() ? "" : "--- /dev/null\n+++ b/l\n@@ -0,0 +1,1 @@\n+" + target + "\n\\ No newline at end of file\n";
         Path patch = Files.writeString(dir.resolve("p.diff"), "diff --git a/l b/l\nnew file mode 120000\n" + hunk);

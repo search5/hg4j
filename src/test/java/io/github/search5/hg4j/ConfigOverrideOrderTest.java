@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** 설정 덮어쓰기는 준 순서를 지킨다(S03 2026-12-09 보충). 순서가 없는 map 이면 40개 이름이 우연히 준 순서로 나올 수 없다. */
+/** Configuration overrides keep the order in which they were supplied (S03 2026-12-09 addendum). With an unordered map, 40 names could not come out in the supplied order by chance. */
 class ConfigOverrideOrderTest {
 
     @Test

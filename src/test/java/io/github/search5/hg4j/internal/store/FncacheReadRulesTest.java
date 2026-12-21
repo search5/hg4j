@@ -34,11 +34,14 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 3절(R3-01): fncache 를 읽는 길(filelog 목록 질의, stream clone 의 파일 목록)이 이상한 줄을 만났을 때.
- * 관찰(2026-12-03, 실제 hg 7.2 와 Rust 7.2.4 동일): 빈 줄은 {@code abort: invalid entry in fncache, line N}, {@code data/}, {@code meta/}
- * 밖의 접두와 NUL 이 든 줄은 stream 목록과 clone 에서 예외로 끝나며, 끝에 {@code \r} 이 붙은 줄은 그냥 없는 파일의 이름이다.
- * {@code ..} 조각이 든 줄은 hg 가 stream 에서는 없는 파일로 건너뛰고 로컬 clone 은 store 밖을 열려다 실패한다. 이 라이브러리는 안전한 쪽으로
- * 합쳐 이탈 경로(조각 {@code .}, {@code ..}, {@code data/} 아래 빈 조각, NUL, 절대 경로)는 거절하며 파일을 읽지 않는다.
+ * S01 section 3 (R3-01): what happens when the paths that read fncache (the filelog list query and the file list of a
+ * stream clone) meet an odd line.
+ * Observations (identical on real hg 7.2 and Rust 7.2.4): an empty line gives {@code abort: invalid entry in fncache,
+ * line N}; a line with a prefix other than {@code data/} or {@code meta/}, or one containing NUL, ends in an exception
+ * in the stream listing and in clone; a line that ends with {@code \r} is simply the name of a file that does not
+ * exist. A line with a {@code ..} piece is skipped by hg in a stream as a missing file, while a local clone fails when
+ * it tries to open outside the store. This library takes the safe side of both: escaping paths (a {@code .} or {@code
+ * ..} piece, an empty piece under {@code data/}, NUL, an absolute path) are rejected and no file is read.
  */
 class FncacheReadRulesTest {
     private static Path repoWith(Path work, String extra) throws Exception {
@@ -73,7 +76,7 @@ class FncacheReadRulesTest {
         }
     }
 
-    /** F-19(2026-12-08): 빈 줄과 접두 밖 줄은 읽기에서 건너뛴다(hg 도 log, clone 은 된다). */
+    /** F-19: an empty line and a line outside the prefixes are skipped when reading (hg also manages log and clone). */
     @Test
     void 빈_줄과_접두_밖_줄은_건너뛴다() throws Exception {
         assumeTrue(TestHg.available());

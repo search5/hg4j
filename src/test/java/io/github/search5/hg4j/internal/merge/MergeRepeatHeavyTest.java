@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S13 17.3 {@code repeat}, M-9: 같은 요청을 되풀이해도 힙과 열린 파일이 늘지 않는다(요청 사이에 저장소 크기에 비례하는 상태를 전역에 남기지 않는다). */
+/** S13 17.3 {@code repeat}, M-9: repeating the same request does not increase the heap or the number of open files (no global state proportional to repository size survives between requests). */
 class MergeRepeatHeavyTest {
     private static long usedAfterGc() {
         for (int i = 0; i < 3; i++) {
@@ -73,7 +73,7 @@ class MergeRepeatHeavyTest {
         SafeFiles.deleteTree(work);
     }
 
-    /** 20 MiB 글 셋의 줄 병합(미리 보기, 실행)을 되풀이해도 한 번 끝난 뒤의 힙이 늘지 않는다(128 MiB 의 되풀이는 measure 시험). */
+    /** Repeating a line merge (preview and execute) of three 20 MiB files does not increase the heap after each run finishes (the 128 MiB repetition is covered by the measure test). */
     @Test
     @Tag("heavy")
     void 큰_글_병합을_되풀이해도_끝난_뒤의_힙이_늘지_않는다() throws Exception {

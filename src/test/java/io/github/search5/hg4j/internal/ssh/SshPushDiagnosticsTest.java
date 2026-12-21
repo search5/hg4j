@@ -34,8 +34,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SSH push 의 오류 채널 글(S06 T-59, T-64, T-65; V09). 기대값은 실제 hg 7.2 와 Rust 7.2.4 의 {@code serve --stdio} 를 같은 입력으로
- * 실행해 관찰한 것이다(2026-12-04): 성공한 push 의 훅 출력에는 {@code abort:} 접두가 없고, 몸통이 bundle 이 아닐 때의 글은 몸통 모양마다 다르다.
+ * Error-channel text of an SSH push (S06 T-59, T-64, T-65; V09). The expected values were observed by running {@code
+ * serve --stdio} of real hg 7.2 and Rust 7.2.4 with the same input: hook output of a successful push has no {@code
+ * abort:} prefix, and the text for a body that is not a bundle differs by the shape of the body.
  */
 class SshPushDiagnosticsTest {
     private static final String HEADS = "82\nbad81ee0f28c44af83e0a2de782d0e667afbcfd7 b6ff8ee0391d469b7f2d52e5314f6f413b0c6ab8\n";
@@ -59,7 +60,7 @@ class SshPushDiagnosticsTest {
         return new Result(out.toString(StandardCharsets.ISO_8859_1), err.toString(StandardCharsets.UTF_8));
     }
 
-    /** 실제 hg 로 만든 판 01 bundle(루트 개정 하나). */
+    /** A version 01 bundle made by real hg (one root revision). */
     private static byte[] bundle1() throws Exception {
         Path dir = SafeFiles.newTempDir("v09b");
         try {
@@ -80,7 +81,7 @@ class SshPushDiagnosticsTest {
         byte[] bundle = bundle1();
         try (ServerFixture fx = ServerFixture.of("W1-linear", ServerFixture.BASE_RC + "[hooks]\npretxnchangegroup.x = echo HOOKOUT\n")) {
             Result r = push(fx, chunked(bundle), true);
-            assertThat(r.out()).startsWith("0\n0\n1\n2"); // 새 루트라 head 가 늘어 결과 2
+            assertThat(r.out()).startsWith("0\n0\n1\n2"); // a new root adds a head, so the result is 2
             assertThat(r.err()).contains("HOOKOUT\n").doesNotContain("abort");
         }
     }
@@ -97,7 +98,10 @@ class SshPushDiagnosticsTest {
         }
     }
 
-    /** S06 T-70(1): 훅이 서버의 거절 줄과 같은 글을 이미 출력했어도 거절 줄을 생략하지 않는다(실제 hg 7.2 관찰: 같은 줄이 두 번). */
+    /**
+     * S06 T-70 (1): even if a hook has already printed the same text as the server's rejection line, the rejection line
+     * is not omitted (real hg 7.2 shows the same line twice).
+     */
     @Test
     void aHookLineEqualToTheRejectionLineIsNotDeduplicated() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -106,11 +110,14 @@ class SshPushDiagnosticsTest {
         try (ServerFixture fx = ServerFixture.of("W1-linear",
                 ServerFixture.BASE_RC + "[hooks]\npretxnchangegroup.x = echo 'abort: pretxnchangegroup.x hook exited with status 1'; exit 1\n")) {
             Result r = push(fx, chunked(bundle), true);
-            assertThat(r.err().split(java.util.regex.Pattern.quote(line), -1)).hasSize(3); // 훅이 낸 줄과 서버가 붙인 줄, 두 번
+            assertThat(r.err().split(java.util.regex.Pattern.quote(line), -1)).hasSize(3); // once from the hook and once appended by the server: twice
         }
     }
 
-    /** S06 T-70(2): 성공한 push 의 훅 출력이 abort 로 시작해도 서버는 abort 줄을 더 붙이지 않는다. */
+    /**
+     * S06 T-70 (2): when a successful push has a hook that prints a line starting with abort, the server does not
+     * append another abort line.
+     */
     @Test
     void aSuccessfulPushWhoseHookPrintsAnAbortLineShowsItOnce() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -118,7 +125,7 @@ class SshPushDiagnosticsTest {
         try (ServerFixture fx = ServerFixture.of("W1-linear", ServerFixture.BASE_RC + "[hooks]\npretxnchangegroup.x = echo 'abort: boom2'\n")) {
             Result r = push(fx, chunked(bundle), true);
             assertThat(r.out()).startsWith("0\n0\n1\n2");
-            assertThat(r.err().split("abort: boom2\n", -1)).hasSize(2); // 한 번만
+            assertThat(r.err().split("abort: boom2\n", -1)).hasSize(2); // only once
         }
     }
 
@@ -166,13 +173,16 @@ class SshPushDiagnosticsTest {
         return java.nio.ByteBuffer.wrap(b, at, 4).getInt();
     }
 
-    /** 머리 뒤에서 실패하는 판 01 몸통의 오류 채널 전체(hg 7.2 와 Rust 7.2.4 {@code serve --stdio} 관찰, 2026-12-07). */
+    /**
+     * The whole error channel for a version 01 body that fails after its header (observed on real hg 7.2 and Rust 7.2.4
+     * {@code serve --stdio}).
+     */
     @Test
     void aBundle1BodyThatFailsAfterItsHeaderSaysWhatTheRealServerSays() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
         byte[] bundle = bundle1();
         byte[] cg = java.util.Arrays.copyOfRange(bundle, 6, bundle.length);
-        int clog = u32(cg, 0); // changelog 조각 하나, 끝 조각, manifest 조각 하나, 끝 조각, 파일 이름, 파일 조각, 끝 둘
+        int clog = u32(cg, 0); // one changelog piece, an end piece, one manifest piece, an end piece, a file name, a file piece, and two ends
         int manifestAt = clog + 4;
         int afterManifest = manifestAt + u32(cg, manifestAt) + 4;
         int fileDeltaAt = afterManifest + u32(cg, afterManifest);
@@ -194,7 +204,7 @@ class SshPushDiagnosticsTest {
         cases.put(un(cg, afterManifest + 4), failed(FILES, truncated(0, 1)));
         cases.put(un(cg, fileDeltaAt + 87), failed(FILES, truncated(3, fileData)));
         cases.put(un(cg, cg.length - 2), failed(FILES, truncated(2, 4)));
-        // 머리 없는 changegroup(첫 바이트 0): 4바이트가 안 되면 bundle 로 보지 않는다
+        // A changegroup without a header (first byte 0): fewer than 4 bytes is not treated as a bundle.
         cases.put("\0", "abort: " + truncated(1, 4) + "\n");
         cases.put("\0\0\0", "abort: " + truncated(3, 4) + "\n");
         cases.put("\0\0\0\0", failed(MANI, truncated(0, 4)));
@@ -207,7 +217,10 @@ class SshPushDiagnosticsTest {
         }
     }
 
-    /** 압축된 몸통이 중간에서 끝나도 받은 바이트 수와 필요한 수를 말한다(실제 hg 의 {@code got 21 bytes, expected 80} 꼴). */
+    /**
+     * Even when a compressed body ends midway, the message gives the number of bytes received and the number needed
+     * (the shape of real hg's {@code got 21 bytes, expected 80}).
+     */
     @Test
     void aTruncatedCompressedBundle1BodyCountsTheInflatedBytes() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

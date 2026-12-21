@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.search5.hg4j.HgLimits;
 import org.junit.jupiter.api.Test;
 
-/** S13 M-5: 줄 병합 입력 글 하나의 보장 크기는 128 MiB 이고 공개 한도의 기본값과 같다(2026-12-03 에 256 MiB 에서 낮춤). */
+/** S13 M-5: the guaranteed size of one line-merge input is 128 MiB, equal to the default of the public limit. */
 class MergeLimitTest {
     @Test
     void 보장_크기는_128MiB_이다() {

@@ -38,13 +38,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-41, U-S01-4: manifest delta 가 줄 단위가 아닐 때의 읽기. 실제 hg 7.2 와 Rust 7.2.4 가 만든 저장소의 manifest 둘째 개정을
- * 같은 글이 나오는 줄 단위가 아닌 delta(바뀐 줄 전체가 아니라 40자 16진수만 바꾸는 조각)로 다시 쓴다. 두 hg 모두 {@code verify} 가
- * {@code manifest@1: reading delta ...: Manifest did not end in a newline.} 을 내고, {@code manifest}, {@code status --change} 처럼 전체 글을
- * 읽는 명령은 정상이다(관찰, 2026-12-03).
+ * S01 F-41, U-S01-4: reading a manifest delta that is not line-aligned. The second manifest revision in repositories made by real hg 7.2 and Rust 7.2.4 is
+ * rewritten as a non-line-aligned delta that yields the same text (a fragment that changes only the 40 hex characters rather than the whole changed line). Both hg builds' {@code verify} report
+ * {@code manifest@1: reading delta ...: Manifest did not end in a newline.}, while commands that read the full text, such as {@code manifest} and {@code status --change}, work normally
+ * (observed).
  */
 class ManifestDeltaNotLinesTest {
-    /** hg 로 파일 30개 커밋 후 f10 을 바꾼 커밋을 만들고 manifest 둘째 개정을 줄 단위가 아닌 delta 로 다시 쓴다. */
+    /** Commits 30 files with hg, then a commit that changes f10, and rewrites the second manifest revision as a non-line-aligned delta. */
     private static Path build(Path work) throws Exception {
         Path repo = work.resolve("r");
         TestHg.Out init = TestHg.run(work, "init", "r");
@@ -60,7 +60,7 @@ class ManifestDeltaNotLinesTest {
         return repo;
     }
 
-    /** inline 색인의 둘째 개정(delta)을 같은 글이 나오는 더 좁은 delta(16진수 40자만)로 바꾼다. */
+    /** Replaces the second revision (a delta) of the inline index with a narrower delta that yields the same text (only the 40 hex characters). */
     private static void narrowDelta(Path index) throws Exception {
         byte[] b = Files.readAllBytes(index);
         ByteBuffer buf = ByteBuffer.wrap(b);
@@ -152,7 +152,7 @@ class ManifestDeltaNotLinesTest {
                 assertThat(r.problems()).filteredOn(p -> p.description().startsWith("reading delta "))
                         .extracting(VerifyProblem::target, VerifyProblem::revision).containsExactly(
                                 org.assertj.core.groups.Tuple.tuple("manifest", 1L));
-                // hg 는 같은 저장소에서 오류 2건(delta 읽기, 그 개정의 파일 개정이 manifest 에 없음)
+                // hg reports two errors on the same repository (the delta read, and the file revision of that changeset missing from the manifest)
                 assertThat(hgOut.out()).contains("2 integrity errors");
                 assertThat(r.errorCount()).as(r.problems().toString()).isEqualTo(2);
             }
@@ -203,8 +203,8 @@ class ManifestDeltaNotLinesTest {
     }
 
     /**
-     * 교환 경로: 실제 hg 는 저장된 줄 단위가 아닌 delta 를 그대로 보내고 받는 hg 는 받아 같은 verify 오류를 갖는다
-     * (관찰, 2026-12-08, none-v1, v2, v3). 우리가 만든 bundle 도 hg 가 받고 결과가 hg 의 bundle 과 같다.
+     * Exchange path: real hg sends the stored non-line-aligned delta as is, and the receiving hg accepts it and shows the same verify error
+     * (observed with none-v1, v2 and v3). A bundle we produce is also accepted by hg, with a result equal to hg's own bundle.
      */
     @Test
     void bundleOfTheRepositoryIsAcceptedByHgLikeItsOwn() throws Exception {
@@ -233,7 +233,7 @@ class ManifestDeltaNotLinesTest {
         }
     }
 
-    /** 이 라이브러리가 hg 의 그런 bundle 을 받으면 줄 단위 delta 로 다시 저장해(S01 F-41) 받은 저장소는 verify 를 통과한다. */
+    /** When this library receives such a bundle from hg, it stores it again as line-aligned deltas (S01 F-41), so the received repository passes verify. */
     @Test
     void unbundlingHgBundleStoresLineAlignedManifestDeltas() throws Exception {
         assumeTrue(TestHg.available());
@@ -258,7 +258,7 @@ class ManifestDeltaNotLinesTest {
         }
     }
 
-    /** 같은 저장소를 HTTP {@code getbundle} 로 받은 hg 의 결과도 hg serve 에서 받은 것과 같다. */
+    /** A bundle that hg received over HTTP {@code getbundle} from the same repository gives the same result as one received from hg serve. */
     @Test
     void getbundleOfTheRepositoryIsAcceptedByHgLikeHgServes() throws Exception {
         assumeTrue(TestHg.available());

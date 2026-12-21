@@ -57,21 +57,22 @@ import org.bouncycastle.asn1.x509.V3TBSCertificateGenerator;
 import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
 
 /**
- * 시험 전용: 임시 인증서 만들기(새 의존 없음: 이미 있는 bcprov 의 ASN.1 클래스와 JDK 서명만 쓴다). 시험이 CA 와 서버 인증서를 직접 만들어
- * 서버(Tomcat, Jetty)에 올리고, 클라이언트(우리 pull 과 실제 hg)에는 CA 의 PEM 파일을 준다.
+ * Test-only generator of throwaway certificates. It adds no new dependency: it uses only the ASN.1 classes already
+ * present in bcprov and the JDK's signature support. A test builds a CA and server certificates itself, installs them
+ * in the server (Tomcat or Jetty), and hands the CA's PEM file to the clients (this library's pull and a real hg).
  */
 final class TlsCerts {
     private static long serial = 1000;
 
     private TlsCerts() {}
 
-    /** 키와 인증서. */
+    /** A key pair together with its certificate. */
     record Identity(KeyPair keys, X509Certificate cert) {
         String pem() {
             return TlsCerts.pem(cert);
         }
 
-        /** 인증서 DER 의 sha256 소문자 16진. */
+        /** The SHA-256 of the DER-encoded certificate as lowercase hex. */
         String sha256() throws GeneralSecurityException {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded()));
         }
@@ -103,17 +104,17 @@ final class TlsCerts {
         return file;
     }
 
-    /** 자체 서명한 CA. */
+    /** Creates a self-signed CA. */
     static Identity ca(String name) throws GeneralSecurityException, IOException {
         return make(name, null, List.of(), true, new Date(System.currentTimeMillis() - 3_600_000L), new Date(System.currentTimeMillis() + 86_400_000L));
     }
 
-    /** CA 가 서명한 서버 인증서. {@code sans} 는 {@code IP:127.0.0.1} 또는 {@code DNS:이름} 꼴. */
+    /** Creates a server certificate signed by the CA; each entry of {@code sans} has the form {@code IP:127.0.0.1} or {@code DNS:name}. */
     static Identity server(Identity ca, String name, List<String> sans) throws GeneralSecurityException, IOException {
         return make(name, ca, sans, false, new Date(System.currentTimeMillis() - 3_600_000L), new Date(System.currentTimeMillis() + 86_400_000L));
     }
 
-    /** 유효 기간이 지난 서버 인증서. */
+    /** Creates a CA-signed server certificate whose validity period has already ended. */
     static Identity expiredServer(Identity ca, String name, List<String> sans) throws GeneralSecurityException, IOException {
         return make(name, ca, sans, false, new Date(System.currentTimeMillis() - 7_200_000L), new Date(System.currentTimeMillis() - 3_600_000L));
     }
@@ -165,7 +166,7 @@ final class TlsCerts {
         return new Identity(kp, cert);
     }
 
-    /** 서버 키와 인증서 사슬을 PKCS12 파일로 쓴다(비밀번호 {@code changeit}). */
+    /** Writes the server key and its certificate chain to a PKCS12 file protected by the password {@code changeit}. */
     static Path keystore(Path file, Identity server, Identity... chain) throws GeneralSecurityException, IOException {
         KeyStore ks = KeyStore.getInstance("PKCS12");
         ks.load(null, null);

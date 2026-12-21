@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** S18 U4: 쓰기 명령의 대상은 핸들이 hidden 범위여도 hidden 개정을 받지 않는다(RT-31, RT-32). */
+/** S18 U4: the target of a write command never accepts a hidden revision, even when the handle's scope includes hidden ones (RT-31, RT-32). */
 class S18WriteGuardTest {
     private interface Call {
         void run(Hg h, NodeId hidden, NodeId visible) throws Exception;

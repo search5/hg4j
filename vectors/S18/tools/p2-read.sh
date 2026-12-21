@@ -1,4 +1,4 @@
-# 읽기 명령(log, heads, tip, branches, bookmarks, tags, cat, diff, status, manifest, files, annotate, id, archive)의 기본과 --hidden.
+# Default behavior and --hidden for the read commands (log, heads, tip, branches, bookmarks, tags, cat, diff, status, manifest, files, annotate, id, archive).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; fresh
 echo "# 읽기 명령의 기본 범위와 --hidden (저장소 r)" >> $OUT
 L='{rev} '

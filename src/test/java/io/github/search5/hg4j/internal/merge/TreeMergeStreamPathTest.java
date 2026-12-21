@@ -20,8 +20,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 
 /**
- * M-6, M-3 의 두 길이 같은 결과를 내는지 본다: {@link TreeMergeVectorTest} 를 그대로 돌리되 모든 파일을 흘려 읽는 길(내용을 배열로 올리지
- * 않고 지문으로 같은 내용과 NUL 을 판정)로 보내고, 새 파일 개정의 내용 기억을 끄고 매번 다시 계산하게 한다. 전역 값을 바꾸므로 다른 시험과 겹치지 않게 serial 이다.
+ * Checks that the two paths of M-6 and M-3 give the same result: runs {@link TreeMergeVectorTest} unchanged but routes every file through the streaming read path (equality and NUL are decided by
+ * fingerprint without loading content into an array) and turns off the cache of new file-revision content so it is recomputed every time. It changes global values, so it runs serially to avoid overlapping other tests.
  */
 @Tag("serial")
 class TreeMergeStreamPathTest extends TreeMergeVectorTest {

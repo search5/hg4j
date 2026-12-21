@@ -30,7 +30,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
-/** S13 정답의 tree 시험 연산(P-7): 충돌 목록, 삭제 대 수정, 결과 tree(표시와 내용). 앞 연산이 만든 changeset 을 쓰는 연산은 병합 시험이 본다. */
+/** S13 golden tree-merge operations (P-7): the conflict list, delete versus modify, and the result tree (flags and content). Operations that use a changeset created by an earlier operation are covered by the merge tests. */
 class TreeMergeVectorTest {
     static TreeMerge.Options options(OpenRepo repo, boolean union) throws Exception {
         TreeMerge.Options o = new TreeMerge.Options();
@@ -42,7 +42,7 @@ class TreeMergeVectorTest {
         return o;
     }
 
-    /** tree 연산의 실제 값을 정답과 같은 모양으로: 충돌 경로, 삭제 대 수정 경로, 결과 tree. */
+    /** The actual values of a tree operation in the same shape as the golden values: conflict paths, delete-versus-modify paths and the result tree. */
     static String compare(TreeMerge tm, io.github.search5.hg4j.internal.config.EffectiveConfig repoCfg, RepoState st, Map<?, ?> op, Map<?, ?> exp) throws Exception {
         Map<?, ?> args = (Map<?, ?>) op.get("args");
         int ours = S13Golden.rev(st, (String) args.get("ours"));
@@ -80,7 +80,7 @@ class TreeMergeVectorTest {
         if (!del.equals(expDel)) {
             return "삭제 대 수정 " + del + " 기대 " + expDel;
         }
-        // 결과 tree
+        // result tree
         TreeMap<String, String> got = new TreeMap<>();
         for (MergeModel.Ent e : plan.ours.values()) {
             Res r = plan.changes.get(e.path());
@@ -130,7 +130,7 @@ class TreeMergeVectorTest {
         return t.length() <= 120 ? t : "…" + t.substring(t.length() - 120);
     }
 
-    /** [hg 의 버그, 따르지 않음] S13 R-12a: hg 가 저쪽의 수정을 충돌 없이 버리는 연산. 서버는 delete 충돌이라 정답과 달라야 한다. */
+    /** [hg bug, not followed] S13 R-12a: operations where hg silently drops the other side's edit without a conflict. The server reports a delete conflict, so it must differ from the golden values. */
     private static final List<String> KEPT_EDITS = List.of(
             "random-merge/r-090: 충돌 [a] 기대 []",
             "copy-both/bd-mv-mv-10: 충돌 [a] 기대 []",
@@ -140,7 +140,7 @@ class TreeMergeVectorTest {
             "copy-both/bd-mv-cp-10: 충돌 [a] 기대 []",
             "copy-both/bd-mv-cp-11: 충돌 [a] 기대 []",
             "copy-both/bd-mv-add-changed: 충돌 [a] 기대 []",
-            // 표시만 바꾼 저쪽의 변경
+            // the other side's change touched only the flag
             "copy-both/bd-mv-add-flag: 충돌 [a] 기대 []");
 
     @Test

@@ -17,7 +17,7 @@ import io.github.search5.hg4j.repo.ServerFeatures
 import java.io.OutputStream
 import java.nio.file.Path
 
-/** 흐름 9~11: pull, import, 번들, fork, archive, status, LFS, 오류 분기. */
+/** Flows 9-11: pull, import, bundles, fork, archive, status, LFS, error branching. */
 object Flow04Remote {
     fun pull(hg: Hg, url: String, id: String?, pw: String?): List<NodeId> {
         val cmd = hg.pull().setSource(url)

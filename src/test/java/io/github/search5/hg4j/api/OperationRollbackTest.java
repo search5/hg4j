@@ -48,9 +48,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * S02 7.3(A-71): 서버의 쓰기 작업마다 "작업 -> rollback -> 작업 전과 비교 -> verify". 이 라이브러리의 rollback 과 실제 hg 의
- * {@code rollback -f} 를 같은 작업 뒤 상태에 각각 해 작업 전 파일(undo, 잠금, nodemap, 빈 파일 제외)과 같은지 보고, 실패하거나 거절된
- * 작업은 저장소를 한 바이트도 바꾸지 않는지(A-41) 본다. 작업 하나가 {@code .hg} 의 다른 파일을 건드리지 않는 것도 같은 비교로 본다.
+ * S02 7.3 (A-71): for each write operation of the server, "operation, rollback, compare with before the operation, verify". The library's rollback and real hg's
+ * {@code rollback -f} are each applied to the state after the same operation, and the result must equal the files before the operation (excluding undo, locks, nodemap and empty files);
+ * a failed or rejected operation must not change a single byte of the repository (A-41). The same comparison also shows that an operation touches no other files of {@code .hg}.
  */
 class OperationRollbackTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -100,7 +100,7 @@ class OperationRollbackTest {
         SafeFiles.deleteTree(root);
     }
 
-    /** 비교 대상: undo, 잠금, nodemap, journal, 캐시, 작업 사본 파일, 빈 파일을 뺀 {@code .hg} 의 모든 파일(경로 -> 내용). */
+    /** The comparison target: every file of {@code .hg} except undo, locks, nodemap, journal, caches, working-copy files and empty files (path to content). */
     static Map<String, String> state(Path repoRoot) throws IOException {
         Map<String, String> m = new TreeMap<>();
         Path hg = repoRoot.resolve(".hg");
@@ -171,14 +171,14 @@ class OperationRollbackTest {
                         .setHooks(reject).call();
                 throw new AssertionError("거절되어야 한다");
             } catch (HgRejectedException expected) {
-                // 훅이 거절
+                // rejected by the hook
             }
-            // 기대한 위치와 다르면 거절(동시 변경)
+            // rejected when the position differs from the expected one (a concurrent change)
             try {
                 hg.bookmark().setName("m").setTarget(b).setExpectedTarget(c).call();
                 throw new AssertionError("거절되어야 한다");
             } catch (io.github.search5.hg4j.errors.HgException expected) {
-                // 거절
+                // rejected
             }
         }
         assertThat(state(repo)).isEqualTo(before);

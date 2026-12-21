@@ -28,9 +28,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S11 2절 기본값 문장, 3.1 끝 문장(읽기 보강 R3b3-25, 모순 후보 C4): 개정을 정하지 않았거나 영 node(null)로 푸는 archive 는 실제 hg 처럼
- * {@code no working directory: please specify a revision}(USAGE)로 거절하고 목적지에 아무것도 남기지 않는다(hg 7.2 에서 {@code -r null},
- * 작업 사본 부모가 null 일 때 모두 같은 abort 였다: tar, tgz, zip, files).
+ * S11 section 2 default sentence and the closing sentence of 3.1 (read hardening R3b3-25, contradiction candidate C4): an archive
+ * with no revision given, or one that resolves to the null node, is rejected like real hg with
+ * {@code no working directory: please specify a revision} (USAGE) and leaves nothing in the destination (with hg 7.2, {@code -r null}
+ * and a null working copy parent both gave the same abort: tar, tgz, zip, files).
  */
 class S11ArchiveNullRevisionTest {
     @Test

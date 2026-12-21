@@ -34,13 +34,15 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 받기 임시 파일을 다 쓰지 못하는 경우. 몸통을 읽다가 끊기거나 파일 시스템이 더 받지 않으면(디스크 가득의 대역으로
- * 프로세스의 파일 크기 한도 {@code ulimit -f}) 입출력 오류로 끝나고, 일부만 써진 임시 파일이 남지 않으며 저장소는 그대로이고, 다음 push 는
- * 받는다. 임시 파일 이름은 {@code Files.createTempFile} 이 새 파일로만 만들어 겹칠 수 없고, 같은 이름꼴의 남은 것은
- * {@code UnbundleBodyShapeTest.staleSpoolCleanupNeverFollowsLinksOrRemovesFolders} 가 본다.
+ * Failure to finish writing the receive spool file. When the request body is cut off midway, or the file system stops
+ * accepting data (simulated disk-full via the process file-size limit {@code ulimit -f}), reception ends with an I/O error,
+ * no partially written spool file is left behind, the repository is unchanged, and the next push is accepted. Requires a real
+ * {@code hg} to build the bundle; the disk-full case also needs {@code /bin/bash}. Spool names are created by
+ * {@code Files.createTempFile}, which only creates new files and so cannot collide; leftovers with the same name pattern are
+ * covered by {@code UnbundleBodyShapeTest.staleSpoolCleanupNeverFollowsLinksOrRemovesFolders}.
  */
 class PushSpoolFailureTest {
-    /** 다른 JVM: {@code 저장소 몸통파일}. 결과 한 줄을 낸다. */
+    /** Entry point run in a separate JVM with arguments {@code repository bodyFile}; prints a single result line. */
     public static final class Receive {
         public static void main(String[] args) throws Exception {
             OpenRepo open = OpenRepo.open(Path.of(args[0]), HgEnvironment.builder().build());
@@ -121,7 +123,7 @@ class PushSpoolFailureTest {
             byte[] body = bundle(dir);
             Path file = Files.write(dir.resolve("body"), body);
             Path dest = empty(dir);
-            // 파일 하나가 64 KiB 를 넘으면 쓰기가 실패한다
+            // Any write that would grow a file past 64 KiB fails
             Process p = new ProcessBuilder("/bin/bash", "-c", "ulimit -f 64; exec \"$@\"", "x",
                     Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx128m", "-XX:-UsePerfData",
                     "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir"), "-cp", System.getProperty("java.class.path"),

@@ -42,7 +42,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** stream clone 정답: wire {@code stream_out} 의 답(8절 저장소)과 STREAM2 파일(S04 10절, 12.3). */
+/** Stream clone reference checks: the wire {@code stream_out} response (repositories of section 8) and STREAM2 files (S04 section 10, 12.3). */
 class StreamCloneVectorTest {
     private static Path repos;
     private static Path work;
@@ -73,7 +73,7 @@ class StreamCloneVectorTest {
         return Hex.encode(md.digest());
     }
 
-    /** s4dec.stream_out 의 이식: 상태 줄, 개수와 총 바이트, 항목들. */
+    /** Port of {@code s4dec.stream_out}: the status line, the entry and byte counts, and the entries. */
     private static List<String> parseStreamOut(byte[] data) throws Exception {
         int[] pos = {0};
         String status = line(data, pos);
@@ -235,8 +235,8 @@ class StreamCloneVectorTest {
     }
 
     /**
-     * OBS-C1(2026-12-09 hg 7.2 재관찰): {@code format.bookmarks-in-store} 저장소의 stream(`streamreqs`, STREAM2 `requirements`)에는
-     * {@code bookmarksinstore} 가 든다. 빠지면 받는 쪽이 store 의 bookmarks 파일을 읽지 않아 bookmark 가 사라진다.
+     * Observed with hg 7.2: the stream of a repository with {@code format.bookmarks-in-store} (the {@code streamreqs} capability and the STREAM2 {@code requirements}) lists
+     * {@code bookmarksinstore}. If it were missing, the receiver would not read the bookmarks file from the store and the bookmarks would be lost.
      */
     @Test
     void bookmarksInStoreIsAFormatRequirement() throws Exception {
@@ -244,7 +244,7 @@ class StreamCloneVectorTest {
         Files.writeString(copy.resolve(".hg/requires"), "bookmarksinstore\ndotencode\nfncache\nrevlogv1\nstore\n");
         assertThat(StreamClone.requirements(RepoLayout.open(copy))).isEqualTo("bookmarksinstore,revlogv1");
         assertThat(StreamClone.isFormatRequirement("bookmarksinstore")).isTrue();
-        // wire 광고(`streamreqs=`)도 같다: 실제 hg 의 `capabilities` 는 bookmarksinstore 를 streamreqs 에 싣는다
+        // the wire advertisement ({@code streamreqs=}) agrees: the {@code capabilities} of a real hg include bookmarksinstore in streamreqs
         io.github.search5.hg4j.internal.config.ConfigSet c = io.github.search5.hg4j.internal.config.ConfigLoader
                 .load(Map.of("HGRCPATH", ""), copy).config();
         io.github.search5.hg4j.internal.config.RepoFacts facts = new io.github.search5.hg4j.internal.config.RepoFacts(
@@ -261,8 +261,8 @@ class StreamCloneVectorTest {
         ByteArrayOutputStream expected = new ByteArrayOutputStream();
         StreamClone.streamOut(layout, expected, 0);
         try (StreamClone.Snapshot s = StreamClone.snapshot(layout, false, 0)) {
-            // 목록을 정한 뒤 다른 쓰기가 파일을 바꿔 놓는다. 저장소의 쓰기는 하드 링크가 걸린 파일을 그 자리에서 쓰지 않고
-            // 새 파일로 바꿔 끼운다(S01 F-98): 같은 크기의 다른 내용으로 다시 쓰기와 이름 바꾸기 교체를 흉내 낸다
+            // After the file list is fixed, other writes change the files. Repository writes never modify a hard-linked file in place;
+            // they replace it with a new file (S01 F-98). Simulate that by rewriting with different content of the same size and swapping the file in by rename.
             Path idx = copy.resolve(".hg/store/data/p.i");
             Path t1 = copy.resolve(".hg/store/data/p.i.new");
             Files.write(t1, new byte[(int) Files.size(idx)]);
@@ -275,7 +275,7 @@ class StreamCloneVectorTest {
             s.writeV1(during);
             assertThat(during.toByteArray()).isEqualTo(expected.toByteArray());
         }
-        // 닫으면 임시 링크가 남지 않는다
+        // closing the snapshot leaves no temporary links behind
         try (Stream<Path> st = Files.list(copy.resolve(".hg/store"))) {
             assertThat(st.map(p -> p.getFileName().toString()).filter(n -> n.startsWith("hg4j-"))).isEmpty();
         }
@@ -294,8 +294,8 @@ class StreamCloneVectorTest {
     }
 
     /**
-     * 하드 링크를 못 거는 파일 시스템(V08): 이 환경에는 그런 파일 시스템이 없어 링크 함수를 갈아 끼워 흉내 낸다.
-     * 대체 경로 없이 깨끗한 오류로 끝나고(분류되지 않은 실행 예외 없음), 저장소에 스냅샷 폴더가 남지 않고 잠금도 놓인다.
+     * A file system that cannot create hard links (V08): no such file system is available here, so the link function is replaced to simulate it.
+     * The operation must end with a clean {@code IOException} and no fallback path (and no unclassified runtime exception), leave no snapshot folder in the repository, and release the lock.
      */
     /** S04 E-61c (3). */
     @Test
@@ -323,7 +323,7 @@ class StreamCloneVectorTest {
         } finally {
             StreamClone.linker = saved;
         }
-        // 잠금이 놓였으므로 정상 링크로는 다시 된다
+        // the lock was released, so a snapshot with working links succeeds again
         try (StreamClone.Snapshot s = StreamClone.snapshot(layout, false, 0)) {
             assertThat(s.entries()).isNotEmpty();
         }

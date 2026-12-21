@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** clonebundles manifest 형식(S04 9절, E-48). */
+/** Verifies the clonebundles manifest format (S04 section 9, E-48). */
 class ClonebundleManifestTest {
     private static List<ClonebundleManifest.Entry> parse(String s) {
         return ClonebundleManifest.parse(s.getBytes(StandardCharsets.ISO_8859_1));

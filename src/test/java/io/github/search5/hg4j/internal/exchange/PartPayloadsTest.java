@@ -29,7 +29,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** 파트 payload 형식(S04 5.1, E-24, E-25): 왕복과 끊긴 기록의 형식 오류. */
+/** Verifies part payload formats (S04 5.1, E-24, E-25): encode/decode round trips and format errors on truncated records. */
 class PartPayloadsTest {
     private static byte[] n(int v) {
         byte[] b = new byte[20];
@@ -109,7 +109,7 @@ class PartPayloadsTest {
         assertThat(back.get(0).closed()).hasSize(1);
         assertThat(back.get(1).closed()).isEmpty();
         assertThatThrownBy(() -> PartPayloads.decodeBranches(Arrays.copyOf(p, p.length - 3))).isInstanceOf(BundleException.class);
-        // 선언한 수가 입력보다 크면 미리 잡지 않고 거절
+        // a declared count larger than the input is rejected without pre-allocating for it
         byte[] huge = {0, 0, 0, 1, 0x7f, (byte) 0xff, (byte) 0xff, (byte) 0xff, 0, 0, 0, 0, 'x'};
         assertThatThrownBy(() -> PartPayloads.decodeBranches(huge)).isInstanceOf(BundleException.class);
     }

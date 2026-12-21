@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 긴 amend 사슬(시간 순서로 쌓인 marker)에서 옮길 marker 를 고르는 시간이 길이의 제곱이 아니다. */
+/** Selecting the markers to copy from a long amend chain (markers stored in chronological order) takes time that does not grow quadratically with the chain length, and the selected markers are copied verbatim. */
 class ForkMarkerClosureTest {
     private static final int CHAIN = 100_000;
 
@@ -75,7 +75,7 @@ class ForkMarkerClosureTest {
             }
             marker(out, fake(CHAIN - 1), cl.node(0));
             byte[] expected = all.toByteArray();
-            marker(out, fake(-1), fake(-2)); // 상관없는 marker 는 옮기지 않는다
+            marker(out, fake(-1), fake(-2)); // an unrelated marker must not be copied (it is appended after {@code expected} was captured)
             Files.write(from.storeDir().resolve("obsstore"), all.toByteArray());
             long start = System.nanoTime();
             Forker.copyRelevantMarkers(from, to, cl, new int[] {0}, new byte[] {1}, () -> false);

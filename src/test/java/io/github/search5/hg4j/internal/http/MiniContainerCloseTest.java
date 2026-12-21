@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
-/** 컨테이너를 닫으면 처리 중이던 요청이 끝나 있어야 한다: 아니면 뒤이은 시험 폴더 지우기가 서버의 임시 파일 지우기와 겹친다. */
+/** Closing the container must leave no request in flight; otherwise the test directory deletion that follows could overlap with the server's deletion of its temporary files. */
 class MiniContainerCloseTest {
     @Test
     void closeReturnsOnlyAfterTheRequestInFlightHasFinished() throws Exception {
@@ -34,7 +34,7 @@ class MiniContainerCloseTest {
         MiniContainer c = new MiniContainer((req, res) -> {
             entered.countDown();
             try {
-                Thread.sleep(500); // 응답 앞의 뒷정리(받기 임시 파일 지우기 따위)
+                Thread.sleep(500); // cleanup before the response, such as deleting temporary receive files
             } catch (InterruptedException e) {
                 throw new java.io.InterruptedIOException("interrupted while cleaning up");
             }

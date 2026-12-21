@@ -46,9 +46,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * stream 으로 받은 뒤의 LFS, largefiles 객체 자동 받기(S08 R-90, R-90b, R-93): stream 으로 놓은 개정을 보통 pull 과 같은 길로
- * 훑어 객체를 받고, 못 받아도 pull 은 취소하지 않으며(목록에 담음), 한도를 넘는 객체는 목록에 담고, 취소와 기한은 전체를 멈추고, 보통 pull 과 같은 결과를 낸다.
- * 서버는 이 라이브러리의 {@code HgHttpServer}(내장 LFS 서빙), 정답 읽기는 실제 hg.
+ * Automatic fetching of LFS and largefiles objects after a stream clone (S08 R-90, R-90b, R-93): the revisions laid down by the stream are scanned in the same way as in a normal pull
+ * to fetch objects; a pull is not cancelled when an object cannot be fetched (it is recorded in a list), objects over the limit are recorded in the list, cancellation and deadlines stop everything, and the result equals that of a normal pull.
+ * The server is this library's {@code HgHttpServer} (built-in LFS serving); expected contents are read with a real hg.
  */
 class S08StreamObjectsTest {
     private static final String RC = "[web]\nallow-push = *\npush_ssl = false\n[extensions]\nlfs =\nlargefiles =\n"
@@ -158,7 +158,7 @@ class S08StreamObjectsTest {
         return requests.stream().anyMatch(r -> r.contains("stream_out") || r.contains("cmd=getbundle") && r.contains("stream=1"));
     }
 
-    // ---- 받아진다(R-90, R-93)
+    // ---- objects are fetched (R-90, R-93)
 
     @Test
     void objectsArriveAfterAStreamWithoutAWorkingCopy() throws Exception {
@@ -173,8 +173,8 @@ class S08StreamObjectsTest {
         assertThat(Files.readAllBytes(S09Support.objectFile(dst, oid(lfsNew)))).isEqualTo(lfsNew);
         assertThat(Files.readAllBytes(dst.resolve(".hg/largefiles").resolve(S09Support.sha1(large)))).isEqualTo(large);
         assertThat(S09Support.requires(dst)).contains("lfs", "largefiles");
-        assertThat(Files.exists(dst.resolve("data.bin"))).isFalse(); // 작업 사본이 없다
-        // 실제 hg 가 읽는다: 객체까지 verify 하고 내용이 같다
+        assertThat(Files.exists(dst.resolve("data.bin"))).isFalse(); // there is no working copy
+        // a real hg reads it: verify covers the objects too and the contents match
         hgIn(dst, "-R", dst.toString(), "--config", "extensions.lfs=", "--config", "extensions.largefiles=", "verify", "-q", "--large", "--lfa");
         Path out = work.resolve("cat.out");
         hgIn(dst, "-R", dst.toString(), "cat", "-r", "1", "-o", out.toString(), "data.bin");
@@ -191,7 +191,7 @@ class S08StreamObjectsTest {
             assertThat(rr.unfetchedObjects()).as(requests.toString()).isEmpty();
         }
         assertThat(streamRequested()).isTrue();
-        assertThat(objectFiles(normal)).hasSize(3); // LFS 둘, largefile 하나(시험 장치가 맞는지)
+        assertThat(objectFiles(normal)).hasSize(3); // two LFS objects and one largefile (checks that the test setup is right)
         assertThat(objectFiles(viaStream)).isEqualTo(objectFiles(normal));
     }
 
@@ -209,7 +209,7 @@ class S08StreamObjectsTest {
         return out;
     }
 
-    // ---- 못 받아도 취소하지 않는다(R-90, R-93)
+    // ---- a failed fetch does not cancel the pull (R-90, R-93)
 
     @Test
     void missingObjectsAreListedAndTheStreamStaysInstalled() throws Exception {
@@ -229,7 +229,7 @@ class S08StreamObjectsTest {
         assertThat(rs.unfetchedObjects()).hasSize(2);
         assertThat(rs.unfetchedObjects()).extracting(UnfetchedObject::id).contains(oid(lfsOld), S09Support.sha1(large));
         assertThat(summary(rs.unfetchedObjects())).isEqualTo(summary(rn.unfetchedObjects()));
-        // 받을 수 있는 객체는 받았다
+        // the objects that could be fetched were fetched
         assertThat(Files.readAllBytes(S09Support.objectFile(viaStream, oid(lfsNew)))).isEqualTo(lfsNew);
         assertThat(Files.exists(S09Support.objectFile(viaStream, oid(lfsOld)))).isFalse();
     }
@@ -254,7 +254,7 @@ class S08StreamObjectsTest {
 
     @Test
     void anObjectLongerThanItsPointerSaysIsNeverKept() throws Exception {
-        Files.write(S09Support.objectFile(srv, oid(lfsOld)), random(5000, 9)); // 포인터의 크기(2000)보다 길고 해시도 다르다
+        Files.write(S09Support.objectFile(srv, oid(lfsOld)), random(5000, 9)); // longer than the size recorded in the pointer (2000) and with a different hash
         Path dst = newDst("dst");
         PullResult r;
         try (Hg h = open(dst)) {
@@ -269,7 +269,7 @@ class S08StreamObjectsTest {
         }
     }
 
-    // ---- 한도(넘는 객체는 목록에 담는다), 취소와 기한(전체를 멈춘다)
+    // ---- limit (objects over it are recorded in the list), cancellation and deadline (they stop everything)
 
     @Test
     void theReceiveLimitIsAppliedToObjectsTheSameWayAsInANormalPull() throws Exception {
@@ -282,7 +282,7 @@ class S08StreamObjectsTest {
             rs = h.pull().setSource(url).setStream(true).setMaxReceiveBytes(100_000L).call();
         }
         assertThat(streamRequested()).isTrue();
-        // 한도를 넘긴 객체는 저장소에 남지 않고, 두 길이 같은 것을 못 받은 것으로 알린다
+        // an object over the limit is not kept in the repository, and both paths report the same objects as not fetched
         assertThat(rs.newNodes()).hasSize(2);
         assertThat(rs.unfetchedObjects()).extracting(UnfetchedObject::id).contains(oid(lfsNew));
         assertThat(Files.exists(S09Support.objectFile(viaStream, oid(lfsNew)))).isFalse();
@@ -306,7 +306,7 @@ class S08StreamObjectsTest {
     @Test
     void theDeadlineAppliesToObjectFetchAfterAStream() throws Exception {
         Path dst = newDst("dst");
-        // 객체 요청이 오면 서버가 멈춰 마감을 넘기게 한다
+        // when an object request arrives, the server stalls so that the deadline is exceeded
         container.close();
         server.close();
         server = Hg.open(srv);

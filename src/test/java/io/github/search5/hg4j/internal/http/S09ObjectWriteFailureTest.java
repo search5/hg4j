@@ -32,7 +32,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * S09 L-34a(쓰기 실패 뒤 임시 파일이 남지 않음), L-34b(상한 0 이하는 설정 만들 때 거절), G-5b(손상된 기존 객체와 {@code putlfile}).
+ * S09 L-34a (no temporary file remains after a failed write), L-34b (a limit of zero or less is rejected when the
+ * configuration is built) and G-5b (an existing corrupt object and {@code putlfile}).
  */
 class S09ObjectWriteFailureTest {
     private static final byte[] NEW = "a new object body\n".getBytes(StandardCharsets.UTF_8);
@@ -49,7 +50,7 @@ class S09ObjectWriteFailureTest {
         try (S09Fx fx = S09Fx.start("lfs", S09Support.LFS_RC)) {
             String oid = S09Support.oid(NEW);
             Path file = S09Support.objectFile(fx.repo, oid);
-            Files.createDirectories(file.resolve("occupied")); // 객체 이름의 자리에 비어 있지 않은 폴더: 이름 바꾸기 실패
+            Files.createDirectories(file.resolve("occupied")); // a non-empty directory occupies the object's name, so the final rename fails
             assertThat(put(fx.port(), oid, NEW).status()).isBetween(500, 599);
             assertThat(Files.isDirectory(file.resolve("occupied"))).isTrue();
             try (var s = Files.list(file.getParent())) {

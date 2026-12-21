@@ -43,8 +43,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 로컬 원본 pull 의 입력(S08 R-114, R-115, 00 1.6): 진행 감시, 취소, 마감, 받는 총 바이트 상한은 로컬 원본에도 적용되고, 자격, LFS
- * 주소, clone bundle, stream 은 로컬 원본에 적용되지 않는다(받아도 결과가 같다).
+ * Inputs to a pull from a local source (S08 R-114, R-115, 00 1.6): progress monitoring, cancellation, the deadline and the cap on total received bytes also apply to a local source,
+ * while credentials, the LFS URL, clone bundles and stream do not apply to a local source (accepting them gives the same result).
  */
 class LocalPullOptionsApiTest {
     private static RepoBundle repos;

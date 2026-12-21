@@ -50,10 +50,12 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S09 {@code lfs.url} 의 {@code file://}(C-1), 모르는 scheme 의 오류(L-50), {@code lfs.retry}(S09 2절)와 S08 R-90a 의 관계. 정답:
- * 실제 hg 7.2 블랙박스 관찰(2026-12-06): {@code lfs.url=ftp://x/y} 는 {@code abort: lfs: unknown url scheme: ftp}(대문자는 그대로),
- * {@code file://<폴더>} 는 {@code <폴더>/<oid 앞 2>/<나머지 62>} 를 읽고, 없는 객체는 파일 오류, {@code lfs.retry=x} 는 HTTP 로 받을 때
- * {@code config error: lfs.retry is not a valid integer ('x')}. 이 서버의 pull 에서 {@code null://} 은 "설정 없음"이다(R-90a, D-23).
+ * S09 {@code lfs.url} as {@code file://} (C-1), the error for an unknown scheme (L-50), {@code lfs.retry} (S09 section 2), and their
+ * relation to S08 R-90a. The recordings are black-box observations of real hg 7.2 (2026-12-06): {@code lfs.url=ftp://x/y} gives
+ * {@code abort: lfs: unknown url scheme: ftp} (an upper-case scheme is kept as written); {@code file://<folder>} reads
+ * {@code <folder>/<first 2 of oid>/<remaining 62>}, a missing object is a file error, and {@code lfs.retry=x} gives
+ * {@code config error: lfs.retry is not a valid integer ('x')} when receiving over HTTP. In a pull of this server, {@code null://}
+ * means "not configured" (R-90a, D-23).
  */
 class S09LfsUrlTest {
     private static final byte[] BODY = "hello lfs".getBytes(StandardCharsets.UTF_8);
@@ -141,7 +143,7 @@ class S09LfsUrlTest {
     void aFileUrlWithAMissingOrDamagedObjectIsListedAndNothingUnverifiedStays() throws Exception {
         String oid = sha256(BODY);
         String other = sha256("other".getBytes(StandardCharsets.UTF_8));
-        Path root = objectsFolder(oid, "hello XXX".getBytes(StandardCharsets.UTF_8)); // 이름과 내용이 다름
+        Path root = objectsFolder(oid, "hello XXX".getBytes(StandardCharsets.UTF_8)); // the name and the content differ
         OpenRepo repo = open("[lfs]\nurl=file://localhost" + root + "\n");
         try {
             var p = params(repo, "ssh://u@127.0.0.1:1/repo");
@@ -163,7 +165,7 @@ class S09LfsUrlTest {
             assertThatThrownBy(() -> RemotePull.fetchObjects(p, List.of(want(sha256(BODY))))).isInstanceOf(RemoteException.class)
                     .hasMessage("lfs: unknown url scheme: ftp").satisfies(e -> assertThat(((RemoteException) e).kind())
                             .isEqualTo(HgErrorKind.CONFIG));
-            // 응용이 준 주소도 같고 scheme 의 대소문자는 그대로 쓴다
+            // an address supplied by the application is treated the same, and the case of the scheme is used as written
             p.lfsUrl = "FTP://x/y";
             assertThatThrownBy(() -> RemotePull.fetchObjects(p, List.of(want(sha256(BODY))))).hasMessage("lfs: unknown url scheme: FTP");
         } finally {
@@ -184,7 +186,7 @@ class S09LfsUrlTest {
         }
     }
 
-    /** 객체 GET 의 실패 모양(S09 L-64 (3)). {@code RESET}, {@code STALL}, {@code STATUS_500} 만 되풀이하고 나머지는 되풀이하지 않는다. */
+    /** Failure shapes of an object GET (S09 L-64 (3)). Only {@code RESET}, {@code STALL} and {@code STATUS_500} are repeated; the others are not. */
     private enum Fault { RESET, STALL, SHORT_END, STATUS_500, STATUS_404, CLOSE_BEFORE_HEAD, RESET_IN_HEAD, WRONG_BODY }
 
     private ServerSocket server;
@@ -195,7 +197,7 @@ class S09LfsUrlTest {
         return startFlaky(failures, Fault.RESET);
     }
 
-    /** 처음 {@code failures} 번의 객체 요청을 {@code fault} 모양으로 망치는 서버. 돌려주는 값은 객체 요청 횟수. */
+    /** A server that spoils the first {@code failures} object requests with the {@code fault} shape. The returned value is the number of object requests. */
     private AtomicInteger startFlaky(int failures, Fault fault) throws Exception {
         AtomicInteger gets = new AtomicInteger();
         server = new ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"));
@@ -269,7 +271,7 @@ class S09LfsUrlTest {
                 case WRONG_BODY -> reply(out, "200 OK", BODY.length, new byte[BODY.length]);
             }
         } catch (IOException e) {
-            // 클라이언트가 먼저 끊음
+            // the client closed the connection first
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -290,7 +292,7 @@ class S09LfsUrlTest {
         assertThat(gets.get()).isEqualTo(2);
     }
 
-    /** S09 L-64(2026-12-08, 277회차): 5xx 는 되풀이한다. */
+    /** S09 L-64: a 5xx status is retried. */
     @Test
     void aServerErrorStatusIsRepeated() throws Exception {
         AtomicInteger gets = startFlaky(2, Fault.STATUS_500);
@@ -303,7 +305,7 @@ class S09LfsUrlTest {
     void otherFailuresAreNotRepeated(Fault fault) throws Exception {
         AtomicInteger gets = startFlaky(10, fault);
         assertThat(fetchOverHttp("retry=3\n").failures()).hasSize(1);
-        // 응답 머리 전에 닫힌 GET 은 JDK 의 HttpClient 가 스스로 한 번 더 보낼 수 있다(라이브러리의 lfs.retry 와 상관없음)
+        // a GET closed before the response headers may be sent once more by the JDK HttpClient on its own (unrelated to the library's lfs.retry)
         assertThat(gets.get()).isBetween(1, fault == Fault.CLOSE_BEFORE_HEAD ? 2 : 1);
     }
 
@@ -356,7 +358,7 @@ class S09LfsUrlTest {
         assertThat(gets.get()).isEqualTo(6);
     }
 
-    // L-64 (3): 로컬 저장(받은 객체를 폴더에 쓰기)의 입출력 오류는 전송 실패가 아니므로 되풀이하지 않는다
+    // L-64 (3): an I/O error in local storage (writing the received object into the folder) is not a transfer failure, so it is not retried
     @Test
     void aLocalStoreWriteFailureIsNotRetried() throws Exception {
         AtomicInteger gets = startFlaky(0);
@@ -375,7 +377,7 @@ class S09LfsUrlTest {
         }
     }
 
-    // L-64 (1): hg 7.2 는 file://localhost/.. 를 받고 다른 호스트는 거절한다(블랙박스 관찰)
+    // L-64 (1): hg 7.2 accepts file://localhost/.. and rejects any other host (black-box observation)
     @Test
     void aFileUrlWithAnotherHostIsRefusedAndLocalhostIsAccepted() throws Exception {
         String oid = sha256(BODY);

@@ -30,8 +30,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 순서대로 읽으며 부모와 줄 단위로 견주는 verify(V23 의 큰 저장소 속도 개선)가 병합과 가지, 여러 revlog 형식에서 실제 hg 의 verify 와 같은
- * 센 값(개정 수, 파일 개정 수, 파일 수)과 종료 상태를 내는지 {@code hg debugbuilddag} 로 만든 저장소 몇 개로 확인한다.
+ * Checks the sequential verify (V23 speed-up for large repositories) against the real hg. On repositories generated with
+ * {@code hg debugbuilddag}, covering merges, branches and several revlog formats, the changeset, file-revision and file counts and
+ * the exit status must equal those printed by {@code hg verify}. Skipped without hg.
  */
 class VerifyBuildDagHgTest {
     private static final Pattern SUMMARY = Pattern.compile("checked (\\d+) changesets with (\\d+) changes to (\\d+) files");

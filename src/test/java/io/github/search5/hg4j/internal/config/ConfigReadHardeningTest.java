@@ -34,8 +34,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V06: 설정 읽기 규칙의 보강. 실제 hg 7.2 와 Rust 7.2.4 의 관찰(2026-12-03)이 정답이다: section 줄의 {@code [}, 서버 설정 값의
- * 범위와 열거 오류(R3-11), include 오류 글의 펼친 이름과 {@code ~<사용자>}, {@code ui.report_untrusted} 값 오류, 자원 한도(S16 9.2), 무작위 입력(R-4).
+ * V06: additional config reading rules. The reference is what real hg 7.2 and Rust hg 7.2.4 do (observed 2026-12-03): a {@code [} in a section line, the range and enumeration errors of server setting values (R3-11),
+ * the expanded name in include error messages and {@code ~user}, errors for {@code ui.report_untrusted} values, resource limits (S16 9.2) and random input (R-4).
  */
 class ConfigReadHardeningTest {
     private Path d;
@@ -67,11 +67,11 @@ class ConfigReadHardeningTest {
         return new ServerSettings(load(Map.of("HGRCPATH", "")));
     }
 
-    // ---- (1) section 줄의 [ ----
+    // ---- (1) the [ in a section line ----
 
     @Test
     void section_줄에_대괄호가_들면_이름은_여는_괄호_없는_구간이고_여는_괄호가_이름_안에_있으면_오류다() throws IOException {
-        // 관찰(표준판과 Rust 판 같음): 이름 = [ 다음부터 [ 없이 이어지는 가장 긴 구간 + ], 뒤의 글은 무시
+        // observation (the standard build and the Rust build agree): the name is the longest run after the opening [ that contains no further [, up to ]; text after the ] is ignored
         String[][] ok = {{"[a]b]", "a]b"}, {"[a][b]", "a"}, {"[ab]c]", "ab]c"}, {"[x]]]", "x]]"}, {"[ a ]", " a "},
             {"[a] x [b]", "a"}, {"[a]x", "a"}};
         for (String[] c : ok) {
@@ -86,7 +86,7 @@ class ConfigReadHardeningTest {
         }
     }
 
-    // ---- (8) R3-11: 서버 설정의 범위, 열거 오류 ----
+    // ---- (8) R3-11: range and enumeration errors of server settings ----
 
     @Test
     void compressionengines_의_모르는_이름과_대문자와_bzip2_는_설정_오류이고_알려진_이름은_순서와_중복을_정리한다() throws IOException {
@@ -127,7 +127,7 @@ class ConfigReadHardeningTest {
             assertThatThrownBy(server("zstdlevel=" + v)::zstdLevel).as("zstdlevel=" + v).isInstanceOf(RepoFormatException.class)
                 .hasMessageContaining("server.zstdlevel");
         }
-        // 음수와 0 은 hg 도 받는다(zstd 의 빠른 수준). 아래 끝은 clamp 되어 받아 들여진다
+        // negative values and 0 are accepted by hg too (the fast levels of zstd); the extreme values at the end are clamped and accepted
         for (String v : new String[] {"-1", "0", "3", "22", "-131072", "-1000000", "1_0"}) {
             server("zstdlevel=" + v).zstdLevel();
         }
@@ -162,7 +162,7 @@ class ConfigReadHardeningTest {
             .isEqualTo(ServerSettings.ConcurrentPushMode.CHECK_RELATED);
     }
 
-    // ---- C-13: include 오류 글은 펼친 이름, ~<사용자> ----
+    // ---- C-13: include error messages carry the expanded name; ~user ----
 
     @Test
     void include_오류_글의_이름은_환경_변수와_물결표를_펼친_것이고_폴더_기준으로_합치기_전의_이름이다() throws IOException {
@@ -186,12 +186,12 @@ class ConfigReadHardeningTest {
             name -> name.equals("alice") ? d.resolve("home-alice").toString() : null).config();
         assertThat(c.get("h", "from")).isEqualTo("alice");
         assertThat(c.get("a", "k")).isEqualTo("1");
-        // 홈이 폴더이면 hg 처럼 폴더 포함 오류이고, 글에는 펼친 이름이 나온다
+        // if the home is a directory, this is a "cannot include a directory" error as in hg, and the message shows the expanded name
         write("rc2", "%include ~alice\n");
         assertThatThrownBy(() -> ConfigLoader.load(Map.of("HGRCPATH", d.resolve("rc2").toString()), null,
             name -> d.resolve("home-alice").toString()))
             .hasMessage("config error at " + d.resolve("rc2") + ":1: cannot include " + d.resolve("home-alice") + " (Is a directory)");
-        // HGRCPATH 항목의 ~사용자 도 같은 규칙
+        // ~user in an HGRCPATH entry follows the same rule
         ConfigSet viaPath = ConfigLoader.load(Map.of("HGRCPATH", "~alice/h.rc"), null,
             name -> name.equals("alice") ? d.resolve("home-alice").toString() : null).config();
         assertThat(viaPath.get("h", "from")).isEqualTo("alice");
@@ -214,11 +214,11 @@ class ConfigReadHardeningTest {
         assertThat(ConfigLoader.load(Map.of("HGRCPATH", d.resolve("rc").toString()), d.resolve("repo")).warnings()).isEmpty();
     }
 
-    // ---- (4) 자원 한도 (S16 9.2) ----
+    // ---- (4) resource limits (S16 9.2) ----
 
     @Test
     void include_사슬은_한도보다_훨씬_얕으면_받고_훨씬_깊으면_스택을_쓰지_않고_설정_오류로_거절한다() throws IOException {
-        // 한도 200 아래인 150 단계는 받고, 한참 넘는 5000 단계는 거절한다(정확한 경계는 ConfigLimitBoundaryTest 가 본다)
+        // 150 levels, below the limit of 200, are accepted and 5000 levels, far above it, are rejected (the exact boundary is covered by ConfigLimitBoundaryTest)
         int ok = 150;
         for (int i = 1; i <= ok; i++) {
             write("c/f" + i + ".rc", i == ok ? "[leaf]\nk=1\n" : "%include f" + (i + 1) + ".rc\n");
@@ -234,7 +234,7 @@ class ConfigReadHardeningTest {
 
     @Test
     void 같은_파일을_여러_번_포함해_읽는_횟수가_불어나는_것은_읽은_파일_수_한도로_막는다() throws IOException {
-        // 파일 i 가 파일 i+1 을 둘씩 포함하면 읽는 횟수가 2^깊이 로 는다(순환이 아님). 파일이 작아 총 바이트(64 MiB)보다 읽은 파일 수(10000) 한도가 먼저 걸린다. 총 바이트 한도는 ConfigLimitBoundaryTest 가 본다
+        // when file i includes file i+1 twice, the number of reads grows as 2^depth (this is not a cycle); the files are small, so the limit on files read (10000) is hit before the total-bytes limit (64 MiB), which ConfigLimitBoundaryTest covers
         int depth = 40;
         for (int i = 1; i <= depth; i++) {
             write("b/f" + i + ".rc", i == depth ? "[leaf]\nk=1\n" : "%include f" + (i + 1) + ".rc\n%include f" + (i + 1) + ".rc\n");
@@ -250,7 +250,7 @@ class ConfigReadHardeningTest {
         Path big = d.resolve("big.rc");
         try (var out = Files.newOutputStream(big)) {
             byte[] chunk = ("[a]\n" + "k = " + "v".repeat(1000) + "\n").getBytes(StandardCharsets.US_ASCII);
-            for (int i = 0; i < 20_000; i++) { // 약 20 MB
+            for (int i = 0; i < 20_000; i++) { // about 20 MB
                 out.write(chunk);
             }
         }
@@ -260,7 +260,7 @@ class ConfigReadHardeningTest {
         try (var out = Files.newOutputStream(longLine)) {
             out.write("[a]\nk = ".getBytes(StandardCharsets.US_ASCII));
             byte[] chunk = "x".repeat(1 << 16).getBytes(StandardCharsets.US_ASCII);
-            for (int i = 0; i < 32; i++) { // 줄 하나 2 MiB
+            for (int i = 0; i < 32; i++) { // one line of 2 MiB
                 out.write(chunk);
             }
             out.write('\n');
@@ -291,7 +291,7 @@ class ConfigReadHardeningTest {
         assertThat(c.get("s5", "k5")).isEqualTo("v".repeat(50));
     }
 
-    // ---- (5) R-4 무작위 입력 ----
+    // ---- (5) R-4 random input ----
 
     @Test
     void 무작위_바이트와_토막_조합을_읽어도_설정_오류_말고는_예외가_나지_않고_시간이_걸리지_않는다() throws IOException {

@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S09 G-13: largefiles 저장소에 새로 더하는 파일이 large 인지(두 판 관찰값). */
+/** S09 G-13: whether a file newly added to a largefiles repository becomes a largefile, using values observed from both hg builds. */
 class LargefileRulesTest {
     private static final long MIB = 1L << 20;
 

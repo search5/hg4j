@@ -33,7 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 재감사 2차 ② 보강(S02): A-27, A-42, A-83, A-84, A-88(Error). */
+/** Supplementary S02 tests: A-27, A-42, A-83, A-84, A-88 (Error). */
 class TransactionGapTest {
     private Path root;
     private Path hg;
@@ -112,7 +112,7 @@ class TransactionGapTest {
         Path n = tx.trackAppend("data/new.i");
         Files.writeString(n, "N");
         tx.onPreClose(t -> {
-            // 되돌리기가 새 파일을 지우지 못하게 폴더를 쓰기 금지로 만든다
+            // makes the folder non-writable so the rollback cannot delete the new file
             Files.setPosixFilePermissions(store.resolve("data"), PosixFilePermissions.fromString("r-xr-xr-x"));
             throw new IOException("original failure");
         });
@@ -124,7 +124,7 @@ class TransactionGapTest {
         assertThat(exists(store.resolve("journal"))).as("recover 대상으로 journal 을 남긴다").isTrue();
         assertThat(exists(store.resolve("lock"))).as("실패해도 잠금은 놓는다").isFalse();
         assertThat(exists(hg.resolve("wlock"))).isFalse();
-        // 남은 journal 은 다음 쓰기를 거절한다(ABANDONED)
+        // a leftover journal makes the next write rejected (ABANDONED)
         Files.setPosixFilePermissions(store.resolve("data"), PosixFilePermissions.fromString("rwxr-xr-x"));
         assertThatThrownBy(() -> open("commit")).isInstanceOfSatisfying(TxnException.class,
                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.ABANDONED));
@@ -133,7 +133,7 @@ class TransactionGapTest {
     @Test
     void S02_A_83_죽은_트랜잭션의_남은_목록과_사본은_새로_만들고_살아_있는_파일을_자르지_않는다() throws Exception {
         Files.writeString(store.resolve("phaseroots"), "live");
-        // journal 은 없고 journal.backupfiles 와 사본(살아 있는 파일의 하드 링크)이 남아 있다
+        // no journal, but journal.backupfiles and the copies (hard links of live files) remain
         Files.writeString(store.resolve("journal.backupfiles"), "2\n\0phaseroots\0journal.backup.phaseroots.bck\00\n");
         Files.createLink(store.resolve("journal.backup.phaseroots.bck"), store.resolve("phaseroots"));
         Transaction tx = open("commit");
@@ -153,14 +153,14 @@ class TransactionGapTest {
         try (Transaction tx = open("commit")) {
             Files.writeString(tx.trackAppend("data/a.i"), "AAAAB");
             tx.backup(TxnPaths.STORE, "phaseroots");
-            // 아직 닫지 않은 동안 디스크의 journal 과 목록은 줄 단위로 온전하다
+            // while it is not yet closed, the journal and list on disk are intact line by line
             byte[] journal = Files.readAllBytes(store.resolve("journal"));
             assertThat(new String(journal, StandardCharsets.ISO_8859_1)).isEqualTo("data/a.i\u00004\n");
             String backupfiles = str(store.resolve("journal.backupfiles"));
             assertThat(backupfiles).startsWith("2\n").endsWith("\n");
             assertThat(backupfiles.substring(2)).isEqualTo("\0phaseroots\0journal.backup.phaseroots.bck\0" + "0\n");
             assertThat(exists(store.resolve("journal.backup.phaseroots.bck"))).as("목록의 사본이 있다").isTrue();
-            // 사본은 바뀐 뒤에도 원래 내용을 지닌다(원본을 이름 바꾸기로 교체하므로 사본 inode 는 그대로)
+            // the copy keeps its original content after the change (the original is replaced by a rename, so the copy's inode is unchanged)
             tx.publishReplace(Transaction.ORDER_PHASE, "", "phaseroots", "new".getBytes(StandardCharsets.UTF_8), null);
             assertThat(str(store.resolve("journal.backup.phaseroots.bck"))).isEqualTo("old");
             tx.abort();

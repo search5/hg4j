@@ -38,10 +38,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 시험 전용: 실제 hg 클라이언트가 {@code ui.ssh} 로 걸어 우리 JVM 의 {@code HgSshServer} 와 SSH 프로토콜로 말하게 하는 장치. 서버 프로세스
- * 대신 표준 입출력(과 선택으로 표준 오류)을 127.0.0.1 임시 포트의 TCP 에 잇는 작은 래퍼 스크립트(mktemp 폴더 안)를 {@code ui.ssh} 로
- * 건다. TCP 접속 하나가 SSH 세션 하나이고, {@code withErrorChannel} 이면 두 번째 접속이 오류 채널이다(실제 ssh 의 stderr). 제품 코드는
- * 외부 명령을 실행하지 않는다.
+ * Test-only bridge that lets a real hg client, configured through {@code ui.ssh}, talk the SSH protocol to the {@code
+ * HgSshServer} in this JVM. Instead of a server process, {@code ui.ssh} is set to a small wrapper script (in an mktemp
+ * directory) that connects standard input and output (and optionally standard error) to TCP on a temporary 127.0.0.1
+ * port. One TCP connection is one SSH session; with {@code withErrorChannel} a second connection carries the error
+ * channel (the stderr of a real ssh). Product code never runs external commands.
  */
 public final class SshBridge implements AutoCloseable {
     private static final String RELAY = String.join("\n", "import os, socket, sys, threading",
@@ -62,9 +63,9 @@ public final class SshBridge implements AutoCloseable {
     private final boolean withErrorChannel;
     private final Map<String, CompletableFuture<Socket>> errSockets = new ConcurrentHashMap<>();
     private volatile boolean closed;
-    /** 접속을 처리하다 난 예외(시험이 확인한다). */
+    /** Exceptions raised while handling connections (checked by the tests). */
     public final List<Throwable> failures = Collections.synchronizedList(new ArrayList<>());
-    /** 세션마다 받은 바이트와 보낸 바이트(진단용; 앞 64 KiB 까지). */
+    /** The bytes received and sent for each session, for diagnosis (up to the first 64 KiB). */
     public final List<String> transcripts = Collections.synchronizedList(new ArrayList<>());
 
     private final io.github.search5.hg4j.server.HgServerPolicy policy;
@@ -73,19 +74,24 @@ public final class SshBridge implements AutoCloseable {
     private volatile String remoteAddress;
     private volatile long errorPause;
 
-    /** 오류 채널의 flush 마다 잠시 쉰다: 클라이언트가 서버의 쓰기 조각을 하나씩 읽게 만든다. */
+    /**
+     * Pauses briefly after each flush of the error channel, so that the client reads the server's write pieces one by
+     * one.
+     */
     public SshBridge pauseAfterErrorFlush(long millis) {
         this.errorPause = millis;
         return this;
     }
 
-    /** 훅의 HG_URL 에 쓸 클라이언트 주소(S03 D-9; 정책이 있는 생성자에서만 적용). */
+    /**
+     * The client address used for {@code HG_URL} of hooks (S03 D-9); applied only by constructors that take a policy.
+     */
     public SshBridge remoteAddress(String address) {
         this.remoteAddress = address;
         return this;
     }
 
-    /** 서버의 LFS 처리 여부(S09 L-24, L-43; 정책이 있는 생성자에서만 적용). */
+    /** Whether the server handles LFS (S09 L-24, L-43); applied only by constructors that take a policy. */
     public SshBridge lfsServing(io.github.search5.hg4j.server.LfsServing serving) {
         this.lfsServing = serving;
         return this;
@@ -95,7 +101,9 @@ public final class SshBridge implements AutoCloseable {
         this(hg, opts, dir, withErrorChannel, null);
     }
 
-    /** {@code policy} 가 있으면 {@code opts} 의 정책 대신 그것으로 서버를 만든다(훅 시험용). */
+    /**
+     * When {@code policy} is given, the server is built from it instead of the policy in {@code opts} (for hook tests).
+     */
     public SshBridge(Hg hg, Map<String, Object> opts, Path dir, boolean withErrorChannel, io.github.search5.hg4j.server.HgServerPolicy policy)
             throws IOException {
         this.policy = policy;
@@ -237,7 +245,7 @@ public final class SshBridge implements AutoCloseable {
         return new String(b, StandardCharsets.ISO_8859_1).replace("\n", "\\n").replace("\0", "\\0");
     }
 
-    /** {@code --config ui.ssh=...} 에 줄 값. */
+    /** The value to pass as {@code --config ui.ssh=...}. */
     public String uiSsh() {
         return "python3 -I -B " + script + " " + server.getLocalPort() + (withErrorChannel ? " err" : "");
     }
@@ -248,7 +256,7 @@ public final class SshBridge implements AutoCloseable {
         try {
             server.close();
         } catch (IOException e) {
-            // 무시
+            // Ignored.
         }
         pool.shutdownNow();
     }

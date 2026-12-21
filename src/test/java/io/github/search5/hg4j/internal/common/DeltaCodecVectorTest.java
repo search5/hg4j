@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Hex;
 import vectors.Json;
 
-/** S16 5절: 정답 delta_format 16건, delta 16쌍과 명세 D-1~D-5 에서 만든 시험. */
+/** S16 section 5: the 16 {@code delta_format} reference cases, the 16 reference delta pairs, and further tests derived from spec rules D-1 to D-5. */
 class DeltaCodecVectorTest {
     @Test
     void 정답_delta_format_유효한_입력은_같은_결과_틀린_입력은_IOException() throws Exception {
@@ -53,7 +53,7 @@ class DeltaCodecVectorTest {
                 DeltaCodec.apply(base, Hex.decode(Json.str(c.get("delta"))));
                 wrong.add("틀린 입력을 받음 " + c.get("id"));
             } catch (IOException expected) {
-                // 기대한 오류
+                // expected failure
             }
         }
         assertThat(valid).isEqualTo(6);
@@ -105,8 +105,8 @@ class DeltaCodecVectorTest {
 
     @Test
     void 열_줄에_한_줄씩_흩어진_수정의_delta_는_바뀐_줄에_비례한다() throws Exception {
-        // 같은 길이의 공통 구간이 줄줄이 이어지는 글: 가장 긴 구간을 맨 앞 것만 고르면 작업량 상한을 다 써서 글 전체를 바꾸게 되었다
-        // (5만 줄에서 delta 1.9 MB; hg 는 308,889 바이트)
+        // Text made of many consecutive common stretches of equal length: if only the first of the longest stretches is picked, the
+        // work limit is used up and the whole text ends up replaced (at 50,000 lines the delta was 1.9 MB, versus 308,889 bytes from hg)
         for (int lines : new int[] {10_000, 50_000}) {
             StringBuilder a = new StringBuilder();
             StringBuilder b = new StringBuilder();
@@ -118,7 +118,7 @@ class DeltaCodecVectorTest {
             byte[] text = b.toString().getBytes();
             byte[] d = DeltaCodec.make(base, text, false);
             assertThat(DeltaCodec.apply(base, d)).isEqualTo(text);
-            // hg 가 만든 같은 입력의 delta 는 줄 수 x 약 6.2 바이트이고 이 크기의 125퍼센트 안
+            // The delta hg produces for the same input is about 6.2 bytes per line, and ours must stay within 125 percent of that
             assertThat(d.length).as("%d줄", lines).isLessThan((int) (lines * 6.2 * 1.25));
         }
     }
@@ -175,7 +175,7 @@ class DeltaCodecVectorTest {
         byte[] text = b.toString().getBytes();
         byte[] d = DeltaCodec.make(base, text, true);
         assertThat(DeltaCodec.apply(base, d)).isEqualTo(text);
-        // 뒤섞인 글
+        // shuffled text
         Random r = new Random(3);
         List<String> lines = new ArrayList<>();
         for (int i = 0; i < 100_000; i++) {
@@ -208,7 +208,7 @@ class DeltaCodecVectorTest {
     @Test
     void 흐름_적용은_선언한_길이만큼_미리_할당하지_않는다() {
         byte[] base = new byte[10];
-        // 길이 2GB 를 선언하고 데이터는 없다
+        // declares a length of about 2 GB but carries no data
         byte[] d = Hex.decode("00000000" + "00000000" + "7fffffff");
         assertThatThrownBy(() -> DeltaCodec.apply(base, d)).isInstanceOf(IOException.class);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -231,9 +231,9 @@ class DeltaCodecVectorTest {
             int n = Math.min(in.length - pos, 1 + r.nextInt(40));
             int k = r.nextInt(4);
             if (k == 0) {
-                pos += n; // 삭제
+                pos += n; // delete
             } else if (k == 1) {
-                o.writeBytes(randomText(r, 1 + r.nextInt(30))); // 삽입 뒤 복사
+                o.writeBytes(randomText(r, 1 + r.nextInt(30))); // insert, then copy
                 o.write(in, pos, n);
                 pos += n;
             } else {
@@ -244,7 +244,7 @@ class DeltaCodecVectorTest {
         return o.toByteArray();
     }
 
-    /** 메모리 바탕. */
+    /** In-memory delta base. */
     static final class MemBase implements DeltaCodec.BaseSource {
         private final byte[] data;
 

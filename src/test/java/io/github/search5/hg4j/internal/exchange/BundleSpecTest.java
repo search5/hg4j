@@ -23,7 +23,7 @@ import java.io.IOException;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** bundlespec 해석(S04 8.1)의 규칙 표와 거절 글. 기대값은 이 파일에 직접 적어 두었다. */
+/** Verifies bundlespec parsing (S04 8.1): the accepted forms and the exact rejection messages. Expected values are written inline in this file. */
 class BundleSpecTest {
     private static String spec(String requested, boolean generalDelta) throws IOException {
         return BundleSpec.parse(requested, generalDelta).describe("");
@@ -94,10 +94,10 @@ class BundleSpecTest {
                 .hasMessage("repository does not support bundle version 05");
         assertThatThrownBy(() -> BundleSpec.parse("none-v2;cg.version=04", true))
                 .hasMessage("repository does not support bundle version 04");
-        // 틀린 키=값은 깨끗하게 거절(D-1)
+        // Malformed key=value parameters are rejected with a {@code BundleSpecException} (D-1)
         assertThatThrownBy(() -> BundleSpec.parse("none-v2;phases", true)).isInstanceOf(BundleSpecException.class);
         assertThatThrownBy(() -> BundleSpec.parse("none-v2;phases=maybe", true)).isInstanceOf(BundleSpecException.class);
-        // 교환 보류: obsolescence 를 요구하면 거절
+        // Obsolescence markers are not exchanged, so requesting them is rejected
         assertThatThrownBy(() -> BundleSpec.parse("none-v2;obsolescence=true", true))
                 .isInstanceOf(BundleSpecException.class);
         assertThat(BundleSpec.parse("none-v2;obsolescence=false", true).obsolescence()).isFalse();

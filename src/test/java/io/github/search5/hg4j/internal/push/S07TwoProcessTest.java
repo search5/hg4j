@@ -36,10 +36,11 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S07 의 {@code parallel} 여섯 장면을 실제 두 프로세스(JVM 둘)로 겹쳐 재생한다. 첫 요청은 훅 안에서 머물고({@code.hg/gate}),
- * 그 사이에 둘째 JVM 이 같은 저장소에 쓴다. 판정은 한 JVM 의 두 스레드 재생(S07VectorTest)과 같다.
+ * Replays the six S07 {@code parallel} scenes with two real processes (two JVMs) overlapping. The first request parks
+ * inside a hook (gated by {@code .hg/gate}) while the second JVM writes to the same repository. Judging is the same as for the
+ * two-thread replay inside one JVM (S07VectorTest). Needs a real hg executable ({@code S07Replay.HG}).
  */
-@Tag("serial") // 프로세스 사이 잠금 경쟁과 시간에 기대므로 다른 시험과 겹치지 않게 한다
+@Tag("serial") // relies on cross-process lock contention and timing, so it must not overlap other tests
 @Order(5)
 class S07TwoProcessTest {
     private static Process start(Path repo, String scene, int step, Path out, Path log) throws Exception {
@@ -74,7 +75,7 @@ class S07TwoProcessTest {
             scenes++;
             String name = Json.str(sc.get("name"));
             Path work = SafeFiles.newTempDir("s07p-");
-            Path io = SafeFiles.newTempDir("s07pio-"); // 저장소 밖에 생긴 파일을 세는 상태 비교에 섞이지 않게 따로 둔다
+            Path io = SafeFiles.newTempDir("s07pio-"); // kept apart so that it is not mixed into the state comparison, which counts files created outside the repository
             try {
                 Path repo = S07VectorTest.prepare(sc, repos, work);
                 Path gate = repo.resolve(".hg/gate");

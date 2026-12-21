@@ -32,8 +32,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 
 /**
- * SEC(S08 R-24, R-90): 원본의 자격과, 원격의 batch 응답이 준 자격 머리는 다른 origin(여기서는 포트가 다른 서버)으로 가는 redirect 에
- * 따라가지 않는다. 같은 origin 의 redirect 에는 그대로 간다.
+ * SEC (S08 R-24, R-90): credentials from the original request, and credential headers supplied by the remote's batch answer, are not
+ * carried over when a redirect leads to a different origin (here, a server on another port). A redirect within the same origin keeps them.
  */
 class SecCredentialForwardTest {
     private record Seen(String path, String authorization, String cookie, String proxyAuthorization, String keep) {}
@@ -110,7 +110,7 @@ class SecCredentialForwardTest {
             a.stop(0);
             c.stop(0);
         }
-        // a -> b -> a: 다른 origin 을 한 번 거치면 그 뒤 첫 origin 으로 돌아와도 다시 붙이지 않는다
+        // a -> b -> a: once a different origin has been visited, the credentials are not attached again even when the first origin is reached again
         List<Seen> a2 = new CopyOnWriteArrayList<>();
         List<Seen> b2 = new CopyOnWriteArrayList<>();
         HttpServer first2 = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

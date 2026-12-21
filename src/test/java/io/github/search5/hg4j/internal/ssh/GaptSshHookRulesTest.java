@@ -36,7 +36,10 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S03 의 시험 공백: H-19(오류 채널 없는 SSH push 의 훅 출력), J-2(batch 안의 pushkey, phase), J-12(bookmark 만의 push). */
+/**
+ * Fills the S03 test gaps: H-19 (hook output of an SSH push without an error channel), J-2 (pushkey inside a batch, and
+ * the phase), J-12 (a push of bookmarks only).
+ */
 class GaptSshHookRulesTest {
     private static TestHg.Out hg(Path cwd, String... args) throws Exception {
         return TestHg.run(cwd, args);

@@ -39,7 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S15 I-9, I-16, 11.2, 3.2 항목 4와 7 의 경계(명세-코드 대조에서 찾은 것). */
+/** Boundary cases from S15 I-9, I-16, 11.2 and items 4 and 7 of 3.2 that were found by cross-checking the spec against the code: cleanup after a failed init, line breaks in configuration keys, clone-bundle format default, and LFS pointer verification. */
 class S15AuditRulesTest {
     private Path work;
 
@@ -111,7 +111,7 @@ class S15AuditRulesTest {
         }
     }
 
-    /** 개정 하나짜리 inline 색인의 포인터 글에서 {@code from} 을 {@code to} 로 바꾸고 압축하지 않은 조각({@code u})으로 다시 쓴다. */
+    /** Replaces {@code from} with {@code to} in the pointer text of a one-revision inline index and rewrites it as an uncompressed chunk ({@code u}), updating the stored length. */
     private static void replaceInPointer(Path index, String from, String to) throws Exception {
         byte[] file = Files.readAllBytes(index);
         byte[] chunk = java.util.Arrays.copyOfRange(file, 64, file.length);

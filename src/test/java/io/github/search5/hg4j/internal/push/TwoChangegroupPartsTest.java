@@ -38,8 +38,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 8.4: changegroup 파트가 둘인 push 에서 {@code pretxnchangegroup} 과 그 환경 변수(두 번째 묶음). 실제 hg 7.2 에 같은 요청(두
- * 파트를 잇댄 bundle2 를 {@code hg unbundle})을 주어 관찰한 훅 순서와 환경 변수가 정답이다.
+ * S03 8.4: {@code pretxnchangegroup} and its environment variables for a push that carries two changegroup parts (the
+ * second bundle). The expected values are the hook order and environment variables observed by giving a real hg 7.2 the same
+ * request, a bundle2 with the two parts joined, via {@code hg unbundle}. Requires a real {@code hg}.
  */
 class TwoChangegroupPartsTest {
     private static final String HOOK =
@@ -71,7 +72,7 @@ class TwoChangegroupPartsTest {
         throw new IllegalStateException("no changegroup part");
     }
 
-    /** 몸통: REPLYCAPS 뒤에 changegroup 파트 둘(버전 02). */
+    /** Request body: a REPLYCAPS part followed by two changegroup parts (version 02). */
     private static byte[] twoPartBody(Path b1, Path b2) throws Exception {
         return body(List.of(b1, b2), List.of());
     }
@@ -122,7 +123,7 @@ class TwoChangegroupPartsTest {
         return log.stream().map(l -> l.split(" ")[0]).toList();
     }
 
-    /** 실제 hg 7.2 관찰(두 changegroup 파트를 잇댄 bundle2 의 unbundle): 파트마다 prechangegroup 과 pretxnchangegroup 이 돈다. */
+    /** Observed from a real hg 7.2 unbundling a bundle2 with two joined changegroup parts: prechangegroup and pretxnchangegroup each run once per part. */
     @Test
     void preAndPretxnChangegroupRunOncePerChangegroupPart() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -136,7 +137,7 @@ class TwoChangegroupPartsTest {
                     "pretxnclose", "changegroup", "changegroup");
             assertThat(log.get(1)).contains("tip=1");
             assertThat(log.get(3)).contains("tip=3");
-            // 실제 hg 관찰: 환경 변수(NODE, NODE_LAST)는 파트별이고 pretxnclose 는 첫 파트의 값을 본다
+            // Observed from a real hg: the environment variables (NODE, NODE_LAST) are per part, and pretxnclose sees the first part's values
             List<String> n = List.of(TestHg.run(s.dir(), "-R", s.dir().resolve("src").toString(), "log", "-T", "{node} ").out().trim()
                     .split(" "));
             String r0 = n.get(3);
@@ -145,7 +146,7 @@ class TwoChangegroupPartsTest {
             String r3 = n.get(0);
             assertThat(log.get(0)).contains("NODE= LAST= ").contains("BUNDLE2=1").contains("URLSET=set").contains("TXNIDSET=set");
             assertThat(log.get(1)).contains("NODE=" + r0 + " LAST=" + r1 + " ");
-            assertThat(log.get(2)).contains("NODE=" + r0 + " LAST=" + r1 + " "); // 실제 hg 도 둘째 prechangegroup 에 첫 파트의 값이 붙는다
+            assertThat(log.get(2)).contains("NODE=" + r0 + " LAST=" + r1 + " "); // a real hg also carries the first part's values into the second prechangegroup
             assertThat(log.get(3)).contains("NODE=" + r2 + " LAST=" + r3 + " ").contains("SOURCE=serve").contains("TXNIDSET=set");
             assertThat(log.get(4)).contains("NODE=" + r0 + " LAST=" + r1 + " ");
             assertThat(log.get(5)).contains("NODE=" + r0 + " LAST=" + r1 + " ");
@@ -171,7 +172,7 @@ class TwoChangegroupPartsTest {
         }
     }
 
-    /** H-15 와 실제 hg 7.2 관찰: pushvars 의 키가 환경 변수 이름이 될 수 없으면(등호, NUL, 공백, 점 등) 그 항목만 빠지고 push 는 진행한다. */
+    /** H-15, observed from a real hg 7.2: a pushvars key that cannot be an environment variable name (containing an equals sign, NUL, space, dot and so on) drops only that entry, and the push proceeds. */
     @Test
     void pushvarsWithKeysThatCannotBeEnvironmentNamesAreDroppedAndThePushProceeds() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -192,7 +193,7 @@ class TwoChangegroupPartsTest {
         }
     }
 
-    /** B-31: persistent-nodemap 저장소에서 엄격 nodemap 모드로 받는 push 의 닫기 전 훅이 닫기 전 도킷(.n.a)과 짝이 맞는 새 개정을 읽는다. */
+    /** B-31: in a persistent-nodemap repository using strict nodemap mode, the pre-close hook of a received push reads the new revisions consistently with the pending docket ({@code .n.a}). */
     @Test
     void pendingReadInAPersistentNodemapRepositoryFollowsThePendingDocket() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -225,7 +226,7 @@ class TwoChangegroupPartsTest {
         }
     }
 
-    /** changegroup 파트 사이에 pushkey 파트(북마크)가 끼는 요청의 몸통. */
+    /** Request body in which a pushkey (bookmark) part sits between the two changegroup parts. */
     private static byte[] bodyWithPushkeyBetween(Path b1, Path b2, String node) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (Bundle2Writer w = Bundle2Writer.create(out, Bundle2Writer.Compression.NONE)) {
@@ -244,7 +245,7 @@ class TwoChangegroupPartsTest {
         return out.toByteArray();
     }
 
-    /** B-30: 두 changegroup 파트 사이에 pushkey 파트가 끼어도 받는다. 훅 순서와 결과가 실제 hg 7.2 의 unbundle 과 같다. */
+    /** B-30: a pushkey part between two changegroup parts is accepted, with the same hook order and result as a real hg 7.2 unbundle. */
     @Test
     void changegroupPartAfterPushkeyPartIsAcceptedLikeHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

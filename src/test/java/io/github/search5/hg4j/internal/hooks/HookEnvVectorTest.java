@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Json;
 import vectors.Vectors;
 
-/** 정답 hooks, hooks-lock 의 기록(hg 가 훅 안에서 본 환경)과 8.3 표, HG_URL, HG_VALUES 의 모양을 맞춘다. */
+/** Checks the environments recorded in the hooks and hooks-lock reference scenes (what hg exposed inside the hook) against the 8.3 table, and the shapes of {@code HG_URL} and {@code HG_VALUES}. */
 class HookEnvVectorTest {
     private static List<Map<String, Object>> scenarios() throws Exception {
         List<Map<String, Object>> all = new ArrayList<>(Vectors.jsonl("S03", "hooks.jsonl.xz"));
@@ -55,7 +55,7 @@ class HookEnvVectorTest {
             for (Map<String, Object> e : events(sc)) {
                 String type = (String) e.get("hook");
                 if (type.equals("prewlock") || type.equals("prelock")) {
-                    continue; // 트랜잭션 안의 부가 호출(B-4)은 따르지 않는다
+                    continue; // auxiliary calls made inside a transaction (B-4) do not follow the table
                 }
                 Set<String> names = new HashSet<>();
                 for (String k : env(e).keySet()) {
@@ -77,7 +77,7 @@ class HookEnvVectorTest {
         assertThat(unexplained).as("설명되지 않은 %d건", unexplained.size()).isEmpty();
     }
 
-    /** S03 8.3 표의 줄 21개: 표의 훅 줄 21개를 저마다 정답 장면이 지나간다(값 대조는 {@code S03HooksVectorTest}). */
+    /** The 21 hook rows of the S03 8.3 table: each row is exercised by a reference scene (value comparison is done in {@code S03HooksVectorTest}). */
     @Test
     void S03_8_3_표의_모든_훅_줄이_정답_장면에_있다() throws Exception {
         Set<String> seen = new HashSet<>();
@@ -132,7 +132,7 @@ class HookEnvVectorTest {
         assertThat(HookUrls.ssh("")).isEqualTo("remote:ssh:");
     }
 
-    /** 파이썬 사전 표기({@code {'k': 'v', ...}})를 맵으로 풀어 되돌리는 시험용 해석기. */
+    /** Test parser that turns Python dict notation ({@code {'k': 'v', ...}}) back into a map. */
     private static Map<String, String> parseDict(String text) {
         Map<String, String> m = new java.util.LinkedHashMap<>();
         java.util.regex.Matcher mt = java.util.regex.Pattern.compile("'([^']*)': '([^']*)'").matcher(text);
@@ -168,7 +168,7 @@ class HookEnvVectorTest {
         assertThat(HookValues.listkeys(Map.of(), k -> false)).isEqualTo("{}");
     }
 
-    /** R3b1-03, 실제 hg 7.2 관찰: 늘 작은따옴표, 작은따옴표만 \'로, 역슬래시, 큰따옴표, 탭은 그대로, 제어 문자와 비 ASCII 는 바이트마다 \xNN. */
+    /** R3b1-03, observed with hg 7.2: strings are always single-quoted; only the single quote is escaped as {@code \'}; backslash, double quote and tab are written as is; control characters and non-ASCII are written byte by byte as {@code \xNN}. */
     @Test
     void 파이썬_문자열_표기는_실제_hg_관찰을_따른다() {
         assertThat(HookValues.listkeys(Map.of("it's", "v"), k -> false)).isEqualTo("{'it\\'s': 'v'}");
@@ -182,7 +182,7 @@ class HookEnvVectorTest {
         assertThat(HookValues.listkeys(Map.of("del\u007fx", "x"), k -> false)).isEqualTo("{'del\\x7fx': 'x'}");
         assertThat(HookValues.listkeys(Map.of("\u00e9", "x"), k -> false)).isEqualTo("{'\\xc3\\xa9': 'x'}");
         assertThat(HookValues.listkeys(Map.of("emoji\ud83d\ude00", "x"), k -> false)).isEqualTo("{'emoji\\xf0\\x9f\\x98\\x80': 'x'}");
-        // 바이트 순서: 큰따옴표 < 작은따옴표 < 역슬래시 < 소문자 < 비 ASCII
+        // byte order: double quote < single quote < backslash < lowercase < non-ASCII
         java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
         m.put("\u00e9", "1");
         m.put("nl", "2");
@@ -202,7 +202,7 @@ class HookEnvVectorTest {
         assertThat(HookValues.pushvars(client, false)).isEmpty();
     }
 
-    /** 실제 hg 7.2 관찰: 키가 [A-Za-z0-9_]* 가 아니면 그 pushvar 만 훅 환경에서 빠진다(등호, NUL, 공백, 점, 빼기, 비 ASCII). */
+    /** Observed with hg 7.2: a pushvar whose key does not match {@code [A-Za-z0-9_]*} is dropped from the hook environment (equals sign, NUL, space, dot, minus, non-ASCII); the other pushvars are kept. */
     @Test
     void H15_pushvars_의_이름이_될_수_없는_키는_빠지고_나머지는_간다() {
         Map<String, String> client = new java.util.LinkedHashMap<>();

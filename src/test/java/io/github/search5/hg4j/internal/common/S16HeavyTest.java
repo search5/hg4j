@@ -26,7 +26,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S16 L-1, L-2: 큰 입력을 JVM -Xmx256m 에서 흘려 처리한다(OOM 없음). */
+/** S16 L-1, L-2: large inputs are processed as streams under a JVM with {@code -Xmx256m} (no OOM). */
 @Tag("heavy")
 class S16HeavyTest {
     private static final long MIB = 1L << 20;
@@ -42,7 +42,7 @@ class S16HeavyTest {
         assertThat(size.matches("big".getBytes(StandardCharsets.ISO_8859_1))).isTrue();
     }
 
-    /** 0 으로 채운 가상 바탕. */
+    /** A virtual base filled with zeros. */
     private static final class ZeroBase implements DeltaCodec.BaseSource {
         private final long length;
 
@@ -61,7 +61,7 @@ class S16HeavyTest {
         }
     }
 
-    /** 세기만 하고 지정한 위치의 바이트를 확인한다. */
+    /** Only counts the bytes and checks the byte at the given position. */
     private static final class CheckingOut extends OutputStream {
         long count;
         long mismatches;
@@ -101,7 +101,7 @@ class S16HeavyTest {
         CheckingOut out = new CheckingOut(at, patch);
         DeltaCodec.apply(new ZeroBase(length), new ByteArrayInputStream(d.array()), out);
         assertThat(out.count).isEqualTo(length - 4 + patch.length);
-        // 패치 뒤의 바이트는 한 칸 어긋나므로 패치 앞부분까지만 확인한다(어긋난 뒤는 모두 0 이라 같다)
+        // bytes after the patch are shifted by one, so only the part before the patch is checked (after it everything is zero and compares equal)
         assertThat(out.mismatches).isZero();
     }
 
@@ -117,7 +117,7 @@ class S16HeavyTest {
 
     @Test
     void 큰_글_두_개의_delta_만들기는_힙이_입력의_몇_배_안이다() throws IOException {
-        // 40 MiB 글에서 몇 군데만 고친다(줄바꿈 있음)
+        // change only a few places in a 40 MiB text (with line breaks)
         StringBuilder sb = new StringBuilder(41 << 20);
         for (int i = 0; sb.length() < (40 << 20); i++) {
             sb.append("line number ").append(i).append(" of the big manifest-like text\n");

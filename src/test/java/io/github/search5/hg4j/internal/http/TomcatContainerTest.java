@@ -15,7 +15,7 @@
  */
 package io.github.search5.hg4j.internal.http;
 
-/** 임베디드 Tomcat 11 위의 {@code HgHttpServer}. */
+/** Runs {@code HgHttpServer} on an embedded Tomcat 11. */
 class TomcatContainerTest extends ContainerRulesTest {
     @Override
     ContainerFx.Maker maker() {

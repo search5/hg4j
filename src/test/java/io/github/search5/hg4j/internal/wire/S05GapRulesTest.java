@@ -26,7 +26,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S05 재감사(2차) ② 공백 메우기: 명세 문장마다 시험 이름에 번호를 적었다. */
+/** S05 audit gap filling: the number of each specification sentence is written in the test name. */
 class S05GapRulesTest {
     private static final String Z = "0".repeat(40);
     private static final String TIP = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
@@ -35,7 +35,7 @@ class S05GapRulesTest {
         return f.text(f.http("capabilities"));
     }
 
-    /** bundle2 광고를 퍼센트 부호를 풀어 줄 단위로 돌려준다. */
+    /** Returns the bundle2 advertisement as lines, with percent escapes decoded. */
     private static List<String> bundle2Lines(String caps) {
         for (String w : caps.strip().split("[ \n]+")) {
             if (w.startsWith("bundle2=")) {
@@ -45,7 +45,7 @@ class S05GapRulesTest {
         return List.of();
     }
 
-    // ---- S05 W-10a: delta-info-revlog 저장소여도 changegroup 광고에 04 를 더하지 않는다
+    // ---- S05 W-10a: even for a delta-info-revlog repository, the changegroup advertisement does not add 04
     @Test
     void w10aDeltaInfoRepositoryStillAdvertisesOnlyChangegroup010203() throws Exception {
         try (WireFixture plain = WireFixture.of("W1-linear", ""); WireFixture di = WireFixture.of("W1-linear", "")) {
@@ -55,7 +55,7 @@ class S05GapRulesTest {
                 assertThat(lines).contains("changegroup=01,02,03");
                 assertThat(lines).noneMatch(l -> l.startsWith("changegroup=") && l.contains("04"));
             }
-            // 상대 bundlecaps 에 04 가 있어도 서버가 고르는 판은 01~03 중이다
+            // Even if the peer's bundlecaps list 04, the version the server picks is among 01 to 03
             WireReplay.Got g = di.http("getbundle", "bundlecaps", "HG20,bundle2=HG20%0Achangegroup%3D04%2C03", "common", Z, "heads", TIP);
             assertThat(g.kind()).isEqualTo("stream");
             String shape = String.join("\n", WireCanon.bundle(g.data()));
@@ -67,7 +67,7 @@ class S05GapRulesTest {
         return java.util.HexFormat.of().formatHex(s.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    // ---- S05 W-11: 광고하지 않는 낱말(실험 설정을 켜도)
+    // ---- S05 W-11: words that are never advertised (even with the experimental settings on)
     @Test
     void w11NeverAdvertisedWordsStayOutEvenWhenTheExperimentalSettingsAreOn() throws Exception {
         try (WireFixture f = WireFixture.of("W1-linear", "[experimental]\nhttppostargs = true\n")) {
@@ -80,7 +80,7 @@ class S05GapRulesTest {
         }
     }
 
-    // ---- S05 W-14a: revset 식은 평가하지 않는다(wire lookup 도 revset 을 받지 않는다)
+    // ---- S05 W-14a: a revset expression is not evaluated (wire lookup does not accept a revset either)
     @Test
     void w14aLookupDoesNotEvaluateARevsetAndLeavesTheRepositoryAlone() throws Exception {
         try (WireFixture f = WireFixture.of("W1-linear", "")) {
@@ -94,7 +94,7 @@ class S05GapRulesTest {
         }
     }
 
-    // ---- S05 W-39a(쓰기가 든 경우): 상한을 넘으면 fail 이지만 이미 실행한 pushkey 는 되돌리지 않는다
+    // ---- S05 W-39a (batch containing a write): exceeding the limit gives fail, but a pushkey already executed is not rolled back
     @Test
     void w39aAWriteInsideABatchThatThenExceedsTheAnswerLimitIsKept() throws Exception {
         try (WireFixture f = WireFixture.of("W1-linear", "")) {
@@ -110,7 +110,7 @@ class S05GapRulesTest {
         }
     }
 
-    // ---- batch 는 하나라도 실행하기 전에 모든 항목의 모양과 허용 여부를 검증한다(항목을 게으르게 풀어도 이 순서가 유지된다)
+    // ---- batch validates the shape and permission of every item before executing any (this order holds even if the items are parsed lazily)
     @Test
     void aBatchWithABadOrForbiddenLaterItemRunsNoEarlierWrite() throws Exception {
         try (WireFixture f = WireFixture.of("W1-linear", "")) {
@@ -125,7 +125,7 @@ class S05GapRulesTest {
         }
     }
 
-    // ---- S05 G-18: clonebundles 광고는 목록 파일이 있고 확장이 켜졌을 때만
+    // ---- S05 G-18: the clonebundles advertisement appears only when a manifest file exists and the extension is enabled
     @Test
     void g18ClonebundlesIsAdvertisedOnlyWithAManifestAndTheExtension() throws Exception {
         try (WireFixture none = WireFixture.of("W1-linear", "[extensions]\nclonebundles=\n");
@@ -139,7 +139,7 @@ class S05GapRulesTest {
         }
     }
 
-    // ---- S05 §7: pull bundle 이 disablefullbundle 보다 먼저다
+    // ---- S05 section 7: a pull bundle takes precedence over disablefullbundle
     @Test
     void s7APullBundleIsServedBeforeDisableFullBundleRefuses() throws Exception {
         try (WireFixture f = WireFixture.of("X-fork", "[server]\ndisablefullbundle = true\n")) {
@@ -155,7 +155,7 @@ class S05GapRulesTest {
         }
     }
 
-    // ---- S10 B-87: (교환 스위치가 꺼진 서버) listkeys obsolete 의 답은 비고 pushkey obsolete 는 0
+    // ---- S10 B-87: on a server with the exchange switch off, the listkeys obsolete answer is empty and pushkey obsolete answers 0
     @Test
     void b87ObsoleteListkeysIsEmptyAndPushkeyObsoleteAnswersZero() throws Exception {
         try (WireFixture f = WireFixture.of("W1-linear", "[experimental]\nevolution = all\n")) {
@@ -169,7 +169,7 @@ class S05GapRulesTest {
         }
     }
 
-    // ---- S10 D-11(B-56, S07 R-114b): new 가 ffff... 인 pushkey bookmarks 는 0 이고 있던 이름을 지우지 않는다
+    // ---- S10 D-11 (B-56, S07 R-114b): a pushkey bookmarks with new set to ffff... answers 0 and does not delete the existing name
     @Test
     void d11PushkeyBookmarkToTheWorkingDirectoryNodeIsRefused() throws Exception {
         try (WireFixture f = WireFixture.of("W1-linear", "")) {
@@ -185,7 +185,7 @@ class S05GapRulesTest {
         }
     }
 
-    // ---- S05 W-30: pull bundle 줄의 REQUIREDRAM 은 서버 기계 물리 메모리의 66% 까지(읽기는 S08 R-85d)
+    // ---- S05 W-30: REQUIREDRAM of a pull bundle line is up to 66% of the server machine's physical memory (the read side is S08 R-85d)
     @Test
     void w30PullBundleRequiredRamUsesThePhysicalMemoryOfTheServer() throws Exception {
         String[][] cases = {{"708669603", "y"}, {"675M", "y"}, {"-1", "n"}, {"675%20M", "y"}, {"1_0M", "n"}, {"708669604", "n"},

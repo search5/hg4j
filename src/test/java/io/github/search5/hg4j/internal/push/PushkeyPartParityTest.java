@@ -34,8 +34,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S07 R-29, R-112, R-114: {@code pushkey} 파트의 뜻은 명령과 같고(S05 6.2), 비밀 node 를 가리키는 파트의 답은 없는 node 와 같다.
- * bookmark 이름의 앞뒤 공백 판정은 파트와 명령이 같다(ASCII 공백).
+ * S07 R-29, R-112, R-114: the {@code pushkey} part means the same as the pushkey command (S05 6.2), and a part that names a
+ * secret node is answered exactly like one that names a missing node. Leading and trailing whitespace in a bookmark name is
+ * judged identically by the part and the command (ASCII whitespace).
  */
 class PushkeyPartParityTest {
     private Path work;
@@ -95,16 +96,16 @@ class PushkeyPartParityTest {
         }
     }
 
-    /** hg 7.2 의 {@code serve --stdio} 관찰: 상대의 {@code error=} 목록은 {@code pushkey} 밖의 오류 파트 종류를 바꾸지 않는다. */
+    /** Observed from hg 7.2 {@code serve --stdio}: the peer's {@code error=} list does not change the kind of error parts other than {@code pushkey}. */
     @Test
     void theErrorListOfReplycapsDoesNotRewriteOtherErrorKinds() throws Exception {
-        // push() 의 replycaps 는 error=abort,pushkey 이다
+        // The replycaps that push() sends advertise error=abort,pushkey
         assertThat(push(w -> w.writePart("CHECK:HEADS", List.of(), new byte[] {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})))
                 .contains("ERROR:PUSHRACED");
         assertThat(push(w -> w.writePart("NOSUCH", List.of(), new byte[0]))).contains("ERROR:UNSUPPORTEDCONTENT");
     }
 
-    /** S07 R-10: push 는 {@code targetphase} 를 무시한다(hg 7.2 의 push 는 9 도 받는다). */
+    /** S07 R-10: a push ignores {@code targetphase} (hg 7.2 accepts even 9 on push). */
     @Test
     void aPushIgnoresTargetphase() throws Exception {
         for (String value : new String[] {"9", "2", "-1"}) {
@@ -124,7 +125,7 @@ class PushkeyPartParityTest {
 
     @Test
     void phaseNumberMinusOneIsNotDraftAsInTheCommand() throws Exception {
-        // 287회차: -1 은 draft 별칭이 아니라 다른 음수와 같이 old 가 맞지 않는 값이다
+        // -1 is not an alias for draft: like any other negative number it is simply a value that does not match the current phase
         assertThat(succeeded(push(pushkey(false, "phases", c0, "-1", "0")))).isFalse();
         assertThat(succeeded(push(pushkey(false, "phases", c0, "1", "-1")))).isFalse();
     }
@@ -162,7 +163,7 @@ class PushkeyPartParityTest {
         assertThat(Files.readString(repo.resolve(".hg/bookmarks"), StandardCharsets.UTF_8)).isEqualTo(c0 + " " + name + "\n");
     }
 
-    /** hg 7.2 관찰: output 파트의 빈 줄도 {@code remote: } 줄이 되고 CR LF 는 줄 끝 하나다. */
+    /** Observed from hg 7.2: empty lines of an output part also become {@code remote: } lines, and CR LF counts as a single line ending. */
     @Test
     void emptyLinesOfAnOutputPartAreRelayedToo() throws Exception {
         String answer = push(w -> w.writePart("output", List.of(), "a\n\nb\r\nc".getBytes(StandardCharsets.US_ASCII)));

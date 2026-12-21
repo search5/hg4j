@@ -26,7 +26,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** pull 도중에 죽어 남은 받기 임시 파일을 다음 {@code recover} 가 지운다(S08 R-111a). */
+/** A receive temporary file left by a process that died during a pull is deleted by the next {@code recover} (S08 R-111a). */
 class PullSpoolCleanupTest {
     private static void sh(Path dir, String script) throws Exception {
         ProcSupport.Out o = ProcSupport.run(ProcSupport.env(new ProcessBuilder("bash", "-c", "set -e; " + script), dir), 60);

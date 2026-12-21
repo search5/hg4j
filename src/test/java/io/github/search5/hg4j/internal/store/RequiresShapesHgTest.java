@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3-06(S01 F-2~F-4): {@code .hg/requires} 의 모양(같은 이름 두 번, 맨 앞 BOM, 빈 줄, CRLF, NUL, 매우 긴 줄, 폴더, 줄
- * 끝 개행 없음)을 실제 hg 7.2 가 읽는지와 견준다(저장소가 열려 {@code hg log} 가 성공하는지).
+ * Read-rule candidate R3-06 (S01 F-2 to F-4): compares how the shape of {@code .hg/requires} (a name twice, a leading BOM, an empty
+ * line, CRLF, NUL, a very long line, a directory, no trailing line feed) is read by real hg 7.2, judged by whether the repository opens and {@code hg log} succeeds.
  */
 class RequiresShapesHgTest {
     private static final Map<String, String> DIFFERENT = Map.of("empty-file", "요구 줄이 없는 저장소는 옛 배치(store 없음)로 열리고 hg 도 열지만 개정이 보이지 않아 이 시험의 성공 기준(개정 0 이 보임)이 다르다");

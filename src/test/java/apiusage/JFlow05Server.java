@@ -34,7 +34,7 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 흐름 12~14: 훅 등록, HTTP, SSH 서버 처리. 훅 본문은 체크 예외를 그대로 던질 수 있다. */
+/** Flows 12-14: hook registration and HTTP and SSH server handling. Hook bodies may throw checked exceptions directly. */
 public final class JFlow05Server {
     private JFlow05Server() {}
 
@@ -53,7 +53,7 @@ public final class JFlow05Server {
         System.getLogger("audit").log(System.Logger.Level.INFO, ctx.key());
     }
 
-    /** 사후 훅은 반환값이 없어 void 람다와 메서드 참조를 그대로 쓴다. 이름 붙은 사후 훅은 namedPost. */
+    /** Post hooks return nothing, so a void lambda or a method reference works as is. For a named post hook see {@code namedPost}. */
     static HgHooks auditHooks() {
         HgPostHook<PushkeyContext> audit = ctx -> log(ctx);
         return HgHooks.builder()
@@ -75,7 +75,7 @@ public final class JFlow05Server {
                 .onPostChangegroup(ctx -> {
                     s.nodes.addAll(ctx.nodes());
                     s.nodes.addAll(ctx.revealedNodes());
-                    // 훅 안에서 체크 예외(HgException)를 잡지 않고 던져도 된다(HgPostHook.run 도 Exception 을 던진다). 사후 훅은 반환값이 없어 return 이 필요 없다
+                    // A hook body may let the checked HgException propagate (HgPostHook.run also declares Exception). A post hook has no return value, so no return statement is needed
                     ctx.repository().changesets().setNodes(ctx.nodes()).call();
                 })
                 .onPreCommitChangeset(ctx -> ctx.user().equals(user))

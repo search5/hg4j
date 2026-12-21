@@ -27,8 +27,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 측정: 기억에 두지 않는 큰 개정(4 MiB 초과)이 많은 트랜잭션은 개정마다 방금 쓴 색인을 다시 연다. 받는 시간이
- * 개정 수에 대해 어떻게 늘어나는지 잰다(합격 기준 없이 값을 출력).
+ * Measurement: a transaction with many large revisions (over 4 MiB) that are not kept in memory reopens the index it has just written for every revision. This measures
+ * how the receive time grows with the number of revisions (no pass criterion; the values are printed).
  */
 @Tag("measure")
 class LargeRevisionReopenMeasureTest {

@@ -38,9 +38,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 서버가 받는 bundle2 {@code unbundle} 에서 {@code transaction abort!}, {@code rollback completed}
- * 두 줄(S02 C-4a)과 끝 상태. 같은 요청을 실제 hg 7.2 의 {@code serve --stdio} 와 이 서버에 보낸다: 조각이 없는 changegroup, 이미 다
- * 가진 changegroup, 여러 위치에서 잘린 bundle.
+ * The two lines {@code transaction abort!} and {@code rollback completed} (S02 C-4a) and the final state for a bundle2
+ * {@code unbundle} the server receives. The same requests are sent to {@code serve --stdio} of real hg 7.2 and to this
+ * server: a changegroup with no chunks, a changegroup the repository already has, and bundles cut at several positions.
  */
 class UnbundleAbortLinesDifferentialTest {
     private static byte[] i32(int v) {
@@ -115,7 +115,7 @@ class UnbundleAbortLinesDifferentialTest {
             Path file = work.resolve("all.hg");
             assertThat(TestHg.run(source, "bundle", "-q", "-a", "-t", "none-v2", file.toString()).rc()).isZero();
             byte[] bundle = Files.readAllBytes(file);
-            // HG20, 흐름 변수 길이 0 뒤에 replycaps 를 끼운다
+            // Insert {@code replycaps} after HG20 and a stream-parameter length of 0.
             assertThat(ByteBuffer.wrap(bundle, 4, 4).getInt()).isZero();
             byte[] full = cat(Arrays.copyOf(bundle, 8), REPLYCAPS, Arrays.copyOfRange(bundle, 8, bundle.length));
             byte[] params = cat(new byte[] {1, 0, 7, 2}, ascii("version02"));

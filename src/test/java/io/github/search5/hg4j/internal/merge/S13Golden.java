@@ -27,7 +27,7 @@ import java.util.Map;
 import vectors.RepoBundle;
 import vectors.Vectors;
 
-/** S13 정답(golden/answers, extra)의 장면 읽기와 저장소 열기 도구. */
+/** Helper for reading the S13 golden scenes (golden/answers, extra) and opening their repositories. */
 final class S13Golden {
     private S13Golden() {}
 

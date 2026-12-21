@@ -34,7 +34,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S16 L-4, L-6: 같은 작업을 1000번 되풀이해도 열린 파일 서술자와 힙이 늘지 않는다(작은 저장소, 설정 읽기, 모양과 날짜 해석 포함). */
+/** S16 L-4, L-6: repeating the same operation 1000 times does not grow open file descriptors or the heap (small repository, configuration reads, shape and date parsing included). */
 class RepeatResourceTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -68,7 +68,7 @@ class RepeatResourceTest {
                         .call().node();
             }
             Files.writeString(repo.resolve(".hg/hgrc"), "[server]\nzliblevel = 6\n[ui]\nusername = x\n");
-            // 데우기: 첫 반복의 일회성 비용(클래스 적재, 캐시)을 잰 값에서 뺀다
+            // warm-up: subtract the one-time costs of the first iteration (class loading, caches) from the measured value
             round(repo, options, node);
             long fdBefore = openFiles();
             long heapBefore = usedHeapAfterGc();

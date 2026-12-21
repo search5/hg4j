@@ -52,10 +52,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 A-75, A-76, A-92(U-S02-9): 원본 하나와 share 둘. share 를 통한 쓰기는 원본의 store(잠금, journal, undo)를 쓰고 wlock, undo.desc 는
- * 쓴 저장소의 {@code .hg} 에 둔다. 원본과 모든 share 의 쓰기는 한 저장소 잠금으로 배타하고, 한쪽에서 쓴 것을 다른 쪽에서 되돌릴 수 있다.
- * 라이브러리가 share 로 쓴 undo 는 원본에서 되돌려도 원본의 bookmarks 파일을 지우지 않고(실제 hg 가 쓴 undo 를 되돌릴 때도 지우지 않는다. 지우는 쪽은 hg 자신이다), 같은 장면을
- * 실제 hg 7.2 로 돌린 결과와 견준다.
+ * S02 A-75, A-76, A-92 (U-S02-9): one source repository and two shares. A write through a share uses the source's store (lock, journal, undo),
+ * while the wlock and undo.desc live in the {@code .hg} of the repository that wrote. Writes from the source and all shares are mutually exclusive
+ * under one store lock, and what was written through one repository can be rolled back from another. Rolling back from the source an undo that
+ * the library wrote through a share does not delete the source's bookmarks file. The same holds for an undo that real hg wrote through a share:
+ * real hg deletes the file there, but this library deliberately does not follow it. The scenes are compared with the results of real hg 7.2.
  */
 class ShareUndoTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -79,7 +80,7 @@ class ShareUndoTest {
                 .call().node();
     }
 
-    /** 원본 {@code from} 를 가리키는 share 저장소(공유 목록 없음: bookmarks 는 각자). */
+    /** Creates a share repository that points at the source {@code from} (no shared bookmarks: each repository keeps its own). */
     private static void makeShare(Path from, Path share) throws Exception {
         Files.createDirectories(share.resolve(".hg"));
         String req = Files.readString(from.resolve(".hg/requires"), StandardCharsets.ISO_8859_1);
@@ -209,7 +210,7 @@ class ShareUndoTest {
         assumeThat(TestHg.available()).isTrue();
         assertThat(TestHg.run(root, "--config", "extensions.share=", "share", "-q", "src", "hs").rc()).isZero();
         Path hs = root.resolve("hs");
-        // 원본의 bookmarks 는 share 의 트랜잭션보다 전부터 있던 것이다
+        // the source's bookmarks file predates the share's transaction
         Files.setLastModifiedTime(src.resolve(".hg/bookmarks"),
                 java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 60_000));
         byte[] before = Files.readAllBytes(src.resolve(".hg/bookmarks"));
@@ -229,7 +230,7 @@ class ShareUndoTest {
     void anUndoWrittenByRealHgThroughAShareThatSharesBookmarksKeepsTheSourceNames(String operation) throws Exception {
         assumeThat(TestHg.available()).isTrue();
         String ext = "extensions.share=";
-        // 원본의 bookmarks 는 share 의 트랜잭션보다 오래전 것이다
+        // the source's bookmarks file is much older than the share's transaction
         Files.setLastModifiedTime(src.resolve(".hg/bookmarks"),
                 java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 3_600_000));
         assertThat(TestHg.run(root, "--config", ext, "share", "-q", "-B", "-U", "src", "sb").rc()).isZero();
@@ -261,15 +262,16 @@ class ShareUndoTest {
     }
 
     /**
-     * S02 A-92(BMKEEP): 원본 {@code .hg} 에 자기 트랜잭션의 낡은 작업 사본 사본이 있고 원본 bookmarks 를 share 가 다시 쓴 경우는 남기는 조건에
-     * 걸리지 않는다. 지우더라도 그 전에 내용을 보존한다.
+     * S02 A-92 (BMKEEP): a stale working-copy backup left in the source's {@code .hg} by the source's own transaction, combined with the share
+     * having rewritten the source's bookmarks, does not satisfy the condition for keeping the file. Even when the file is removed, its content is
+     * preserved first.
      */
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"commit", "pull"})
     void aStaleCopyInTheSourceCannotMakeTheRollbackLoseTheSourceNames(String operation) throws Exception {
         assumeThat(TestHg.available()).isTrue();
         String ext = "extensions.share=";
-        // 원본이 스스로 커밋해 undo.backup.branch.bck, undo.backup.dirstate.bck 를 남긴다
+        // the source commits on its own, leaving undo.backup.branch.bck and undo.backup.dirstate.bck behind
         assertThat(TestHg.run(src, "update", "-q", "tip").rc()).isZero();
         Files.writeString(src.resolve("own.txt"), "own\n");
         assertThat(TestHg.run(src, "commit", "-q", "-A", "-m", "own", "-u", "t").rc()).isZero();
@@ -308,7 +310,7 @@ class ShareUndoTest {
         assertThat(TestHg.run(root, "--config", ext, "share", "-q", "-B", "src", "sb").rc()).isZero();
         assertThat(TestHg.run(root.resolve("sb"), "--config", ext, "bookmark", "-q", "-r", "0", "viashare").rc()).isZero();
         byte[] before = Files.readAllBytes(src.resolve(".hg/bookmarks"));
-        // 이전 보존 사본은 덮지 않는다
+        // an earlier preserved copy is not overwritten
         Files.writeString(src.resolve(".hg/bookmarks.rollback.bak"), "earlier\n");
         try (Hg hg = Hg.open(src, options())) {
             RollbackResult r = hg.rollback().call();
@@ -320,7 +322,7 @@ class ShareUndoTest {
         assertThat(src.resolve(".hg/bookmarks.rollback.1.bak")).hasBinaryContent(before);
     }
 
-    /** 10802: 보존 사본은 원본에만 두는 운영 파일이다. 원본의 secret 이름이 들 수 있어 fork 에 옮기지 않는다. */
+    /** The preserved bookmarks copy is an operational file that belongs to the source only; it may contain the source's secret names, so a fork does not carry it. */
     @Test
     void forkDoesNotCarryThePreservedBookmarkCopy() throws Exception {
         Files.writeString(src.resolve(".hg/bookmarks.rollback.bak"), "earlier\n");
@@ -332,7 +334,7 @@ class ShareUndoTest {
         assertThat(dst.resolve(".hg/bookmarks.rollback.bak")).doesNotExist();
     }
 
-    /** 10804: 트랜잭션이 첫 bookmarks 를 만들고 마무리가 2초보다 오래 걸려도(느린 pretxnclose) rollback 은 그 파일을 남기지 않는다. */
+    /** Even if a transaction that created the first bookmarks file takes longer than two seconds to finish (slow pretxnclose), rollback leaves no such file behind. */
     @Test
     void aSlowTransactionThatCreatedTheBookmarksFileStillRemovesIt() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -349,7 +351,7 @@ class ShareUndoTest {
         assertThat(own.resolve(".hg/bookmarks")).doesNotExist();
     }
 
-    /** 끊긴 트랜잭션(share 의 것)을 원본에서 recover 해도 같다. */
+    /** Recovering from the source an interrupted transaction (one written through a share) behaves the same way: the deleted bookmarks are preserved. */
     @Test
     void recoverPreservesTheBookmarksItDeletes() throws Exception {
         byte[] before = Files.readAllBytes(src.resolve(".hg/bookmarks"));

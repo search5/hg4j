@@ -39,9 +39,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 17.3 {@code many-big}(M-2, M-3): 20 MiB 글 16개를 모두 줄 병합해야 하는 병합 한 번과, 파일마다 커밋 하나인 16개의 graft(미리 보기와 실행),
- * 같은 파일을 고친 400개 changeset 의 graft 연쇄.
- * 결과 글을 모두 힙에 들면 320 MiB 라 {@code -Xmx256m} 에서 못 돈다. 결과는 실제 hg {@code verify} 가 깨끗하고 파일마다 양쪽의 바꿈이 모두 든다.
+ * S13 17.3 {@code many-big} (M-2, M-3): one merge in which sixteen 20 MiB files must all be line-merged, sixteen grafts of one
+ * commit per file (preview and execution), and a graft chain of 400 changesets that edit the same file.
+ * Keeping all result texts on the heap would take 320 MiB, which cannot run under {@code -Xmx256m}. The result passes a real hg {@code verify}
+ * cleanly and every file contains the changes of both sides.
  */
 class MergeBigChainHeavyTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -55,7 +56,7 @@ class MergeBigChainHeavyTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** 줄마다 앞 8자리가 줄 번호라 모든 줄이 서로 다르다. 변형 1 은 첫 줄 첫 글자를, 변형 2 는 마지막 줄 첫 글자를 바꾸고(겹치지 않음), 변형 3 은 첫 줄과 마지막 줄의 첫 글자를 모두 바꾼다. */
+    /** The first 8 digits of each line are its line number, so all lines differ. Variant 1 changes the first character of the first line, variant 2 that of the last line (no overlap), and variant 3 changes both. */
     static FileContent generated(long size, long lineLen, int variant) {
         return () -> new InputStream() {
             long done;
@@ -93,7 +94,7 @@ class MergeBigChainHeavyTest {
         };
     }
 
-    /** 줄 번호가 {@code changed} 에 든 줄의 첫 글자만 'Z' 로 바꾼 글(변형 0 과 같은 줄 모양). */
+    /** Text in which only the first character of the lines whose number is in {@code changed} is replaced by 'Z' (same line shape as variant 0). */
     static FileContent changed(long size, long lineLen, java.util.function.LongPredicate changed) {
         return () -> new InputStream() {
             long done;
@@ -139,7 +140,7 @@ class MergeBigChainHeavyTest {
         return java.util.HexFormat.of().formatHex(md.digest());
     }
 
-    /** 실제 hg 가 읽은 파일 내용의 SHA-256(힙에 모으지 않고 흘려 센다). */
+    /** The SHA-256 of the file content as read by a real hg (counted while streaming, not collected on the heap). */
     static String hgCatSha(Path repo, String node, String path) throws Exception {
         Process p = new ProcessBuilder("sh", "-c", "ulimit -v 4000000; HGRCPATH= exec /usr/bin/hg -R \"$0\" cat -r " + node + " \"path:$1\"",
                 repo.toString(), path).redirectError(ProcessBuilder.Redirect.DISCARD).start();
@@ -190,7 +191,7 @@ class MergeBigChainHeavyTest {
             assertThat(node).isEqualTo(((MergeOutcome.Created) dry).node().toHex());
         }
         assertThat(MergePublicApiTest.hg(work.resolve("r"), "verify", "-q")).endsWith("#0");
-        // 모든 파일의 결과가 양쪽의 바꿈(첫 줄과 마지막 줄)을 모두 가진다: 실제 hg 가 읽은 내용의 SHA-256 이 기대 글과 같다
+        // every file's result has the changes of both sides (first and last line): the SHA-256 of the content read by a real hg equals the expected text
         long lines = SIZE / LINE;
         String want = sha256(changed(SIZE, LINE, l -> l == 0 || l == lines - 1));
         for (int i = 0; i < FILES; i++) {
@@ -200,8 +201,9 @@ class MergeBigChainHeavyTest {
     }
 
     /**
-     * 큰 파일 넷(20 MiB)을 번갈아 고치는 긴 graft. 새 개정 내용 기억 예산(48 MiB)보다 커서 앞 단계 결과를 다시 계산해야 해도
-     * 단계 수에 따라 연쇄로 깊어지지 않고(12 단계가 {@code -Xmx256m} 과 시간 한도 안), 결과 글이 맞다.
+     * A long graft that alternately edits four big files (20 MiB). Even when the new-revision content memory budget (48 MiB) is
+     * exceeded and earlier results must be recomputed, the recomputation does not nest deeper with the number of steps (12 steps
+     * fit within {@code -Xmx256m} and the time limit), and the result text is correct.
      */
     @Test
     @Tag("heavy")
@@ -261,7 +263,7 @@ class MergeBigChainHeavyTest {
             assertThat(a.steps()).hasSize(FILES);
             assertThat(a.steps().stream().map(s -> s.result().toHex()).toList())
                     .isEqualTo(((GraftOutcome.Applied) dry).steps().stream().map(s -> s.result().toHex()).toList());
-            // 파일 i 는 원본 i 를 옮긴 단계에서 양쪽의 바꿈을 얻는다: 마지막 결과에서 모든 파일이 첫 줄과 마지막 줄을 가진다
+            // file i gets the changes of both sides at the step that moves source i: in the last result every file has the first and last line
             long lines = SIZE / LINE;
             String want = sha256(changed(SIZE, LINE, l -> l == 0 || l == lines - 1));
             String tip = a.steps().get(FILES - 1).result().toHex();
@@ -274,8 +276,8 @@ class MergeBigChainHeavyTest {
     }
 
     /**
-     * 17.3 {@code many-commits}: 2 MiB 파일을 고친 400개 changeset 의 연쇄를 graft 한다(미리 보기, 실행). 단계마다 만든 글을 모두 모으면 800 MiB 라
-     * -Xmx256m 에서 못 돈다. 목적지는 첫 줄 근처를 따로 고쳐 단계마다 줄 병합이 든다.
+     * 17.3 {@code many-commits}: grafts a chain of 400 changesets that edit a 2 MiB file (preview and execution). Collecting the text
+     * made at every step would take 800 MiB, which cannot run under -Xmx256m. The destination edits near the first line separately, so every step involves a line merge.
      */
     @Test
     @Tag("heavy")

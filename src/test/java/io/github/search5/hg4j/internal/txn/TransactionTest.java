@@ -32,7 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 3~7절: 트랜잭션 열기, 중단, 닫기, undo, 남은 트랜잭션 거절, 되돌리다 만 저장소 표지. */
+/** S02 sections 3 to 7: opening a transaction, abort, close, undo, rejecting a leftover transaction, and the marker of a half-rolled-back repository. */
 class TransactionTest {
     private Path root;
     private Path hg;
@@ -162,7 +162,7 @@ class TransactionTest {
         }
         assertThat(exists(hg.resolve("journal.backup.bookmarks.bck"))).isFalse();
         assertThat(exists(hg.resolve("wlock"))).isFalse();
-        // 되돌리면 트랜잭션 전
+        // a rollback returns to before the transaction
         Rollback.Result r = Rollback.rollback(layout(), 0, false);
         assertThat(r.applied()).isTrue();
         assertThat(r.transactionName()).isEqualTo("commit");
@@ -170,7 +170,7 @@ class TransactionTest {
         assertThat(str(hg.resolve("bookmarks"))).isEqualTo("oldbm");
     }
 
-    /** A-89: {@code requires} 를 바꾸는 쓰기는 새 changelog 색인 게시보다 늦지 않다(읽는 쪽이 lfs 개정을 요구 없이 보지 않게). */
+    /** A-89: a write that changes {@code requires} is not later than publishing the new changelog index (so a reader never sees an lfs revision without the requirement). */
     @Test
     void requirementsPublicationIsNotLaterThanTheChangelogIndex() throws Exception {
         Transaction tx = open("pull");
@@ -185,14 +185,14 @@ class TransactionTest {
         assertThat(order.toString()).isEqualTo("RCSB");
     }
 
-    /** A-89: 게시 순간의 디스크 상태. changelog 색인이 아직 옛것일 때 {@code requires} 는 이미 새것이다. */
+    /** A-89: the disk state at the moment of publication. While the changelog index is still old, {@code requires} is already new. */
     @Test
     void atTheMomentTheChangelogIndexIsPublishedTheRequirementsAreAlreadyOnDisk() throws Exception {
         RepoLayout layout = layout();
         Path requires = layout.hgDir().resolve("requires");
         Path index = layout.storeDir().resolve("00changelog.i");
         Transaction tx = open("pull");
-        Files.writeString(index, "old"); // 열 때의 개정 수 읽기 뒤에 둔다
+        Files.writeString(index, "old"); // placed after reading the revision count at open time
         java.util.List<String> seen = new java.util.ArrayList<>();
         tx.addPublication(Transaction.ORDER_CHANGELOG, () -> seen.add(Files.readString(requires).contains("lfs\n") + " " + Files.readString(index)),
                 null);
@@ -288,7 +288,7 @@ class TransactionTest {
         assertThat(exists(store.resolve("lock"))).as("거절하면 잠금을 놓는다").isFalse();
         assertThat(exists(hg.resolve("wlock"))).isFalse();
         assertThat(str(store.resolve("journal"))).isEmpty();
-        // 읽기는 막지 않는다
+        // reads are not blocked
         assertThat(layout()).isNotNull();
     }
 
@@ -305,7 +305,7 @@ class TransactionTest {
 
     @Test
     void halfRolledBackRepositoryIsDetectedAfterStaleLockBreak() throws Exception {
-        // A-91: journal 없음, undo 있음, 낡은 잠금, 일부 항목은 적힌 길이와 같고 일부는 더 김
+        // A-91: no journal, undo present, stale lock, some entries equal to the recorded length and some longer
         Files.writeString(store.resolve("data/a.i"), "01234567");
         Files.writeString(store.resolve("data/b.i"), "0123");
         Files.writeString(store.resolve("undo"), "data/a.i\u00004\ndata/b.i\u00004\n");
@@ -315,11 +315,11 @@ class TransactionTest {
                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.ROLLBACK_INCOMPLETE));
         assertThat(exists(store.resolve("rollback-incomplete"))).isTrue();
         assertThat(str(store.resolve("data/a.i"))).isEqualTo("01234567");
-        // 잠금이 풀린 뒤의 두 번째 쓰기도 거절(표지)
+        // a second write after the lock is released is also rejected (marker)
         assertThat(exists(store.resolve("lock"))).isFalse();
         assertThatThrownBy(() -> open("pull")).isInstanceOfSatisfying(TxnException.class,
                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.ROLLBACK_INCOMPLETE));
-        // recover 는 undo 길이를 다시 대조해 아직 반쯤 되돌린 모양이면 표지를 지우지 않고 알리며, 라이브러리 rollback 이 끝내면 지운다
+        // recover compares the undo lengths again and, if the repository is still half rolled back, reports it without removing the marker; it is removed once the library rollback finishes
         assertThat(Recovery.recover(layout(), 0)).isEqualTo(Recovery.Outcome.MARKER_KEPT);
         assertThat(exists(store.resolve("rollback-incomplete"))).isTrue();
         Rollback.Result r = Rollback.rollback(layout(), 0, false);
@@ -333,14 +333,14 @@ class TransactionTest {
     void noRefusalWhenOnlyStaleLockOrAllEntriesShorterOrLockNotStale() throws Exception {
         Files.writeString(store.resolve("data/a.i"), "01234567");
         Files.writeString(store.resolve("data/b.i"), "01234567");
-        Files.writeString(store.resolve("undo"), "data/a.i\u00004\ndata/b.i\u00004\n"); // 모두 실제보다 짧음: 정상
+        Files.writeString(store.resolve("undo"), "data/a.i\u00004\ndata/b.i\u00004\n"); // all shorter than actual: normal
         Files.createSymbolicLink(store.resolve("lock"), Path.of(StateRepos.staleOwner()));
         open("pull").abort();
-        // 낡은 잠금이 아니면 대조하지 않는다
+        // no comparison when the lock is not stale
         Files.writeString(store.resolve("data/b.i"), "0123");
         open("pull").abort();
         assertThat(exists(store.resolve("rollback-incomplete"))).isFalse();
-        // 낡은 잠금만 있는 정상 저장소(undo 없음)
+        // a normal repository with only a stale lock (no undo)
         Files.delete(store.resolve("undo"));
         Files.createSymbolicLink(store.resolve("lock"), Path.of(StateRepos.staleOwner()));
         open("pull").abort();
@@ -348,7 +348,7 @@ class TransactionTest {
 
     @Test
     void abortStillWorksOnInterruptedThread() throws Exception {
-        // A-88: interrupt 상태에서도 되돌리기와 해제가 끝까지 되고, 끝난 뒤 interrupt 상태를 되돌려 놓는다
+        // A-88: even in the interrupted state the rollback and release run to the end, and the interrupt state is restored afterwards
         Files.writeString(store.resolve("data/a.i"), "AAAA");
         Transaction tx = open("commit");
         Files.writeString(tx.trackAppend("data/a.i"), "AAAAB");
@@ -375,7 +375,7 @@ class TransactionTest {
 
     @Test
     void workingCopyAbandonedLayoutWithoutStoreUsesHgDir() throws Exception {
-        // A-74: store 요구가 없으면 journal, undo, lock 이 .hg 에 있다
+        // A-74: without the store requirement, journal, undo and lock are in .hg
         SafeFiles.deleteTree(store);
         Files.writeString(hg.resolve("requires"), "revlogv1\n");
         Files.writeString(hg.resolve("data.tmp"), "x");

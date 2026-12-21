@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-/** P1: 나란히 처리하는 줄의 약속: 같은 줄은 차례대로, 실패는 차례가 가장 앞선 것, 쌓이는 크기에는 한도. */
+/** P1: contract of the parallel ingest lanes: jobs on one lane run in submission order, the failure with the earliest sequence number is the one reported, and the queued byte size is bounded. */
 class IngestLanesTest {
     private static void await(CountDownLatch l) throws IOException {
         try {
@@ -94,7 +94,7 @@ class IngestLanesTest {
         try (IngestLanes lanes = new IngestLanes(2, 1 << 20)) {
             lanes.submit(0, 1, 10, () -> {
                 await(failed);
-                ran.incrementAndGet(); // 차례 1 은 실패한 차례 2 보다 앞이라 끝까지 한다
+                ran.incrementAndGet(); // sequence 1 precedes the failing sequence 2, so it still runs to completion
             });
             lanes.submit(1, 2, 10, () -> {
                 failed.countDown();
@@ -117,7 +117,7 @@ class IngestLanesTest {
             });
             Thread t = new Thread(() -> {
                 try {
-                    lanes.submit(0, 1, 100, started::incrementAndGet); // 한도가 차서 앞의 일이 끝나야 들어간다
+                    lanes.submit(0, 1, 100, started::incrementAndGet); // the byte budget is full, so this submit blocks until the earlier job finishes
                 } catch (IOException e) {
                     throw new IllegalStateException(e);
                 }

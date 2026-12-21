@@ -39,7 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S13 명세 대조(B2a)에서 어긋남이 드러난 규칙. 기대 값은 명세 문장과 실제 hg 7.2 의 결과이다. */
+/** Rules where the audit against the S13 specification (B2a) found mismatches. Expected values come from the specification text and from real hg 7.2. */
 class AuditS13RulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime EPOCH = OffsetDateTime.of(1970, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
@@ -91,7 +91,7 @@ class AuditS13RulesTest {
         return repo("fork", "echo k > k; c base; echo a > a; c ours; hg up -q 0; echo b > b; c theirs\n");
     }
 
-    /** C-1, P-5: 미리 보기도 같은 거절을 한다(사용자를 주지 않았어도). */
+    /** C-1, P-5: a preview rejects the same way, even when no user was given. */
     @Test
     void aPreviewWithoutAUserStillRejectsABlankMessageAndABadDate() throws Exception {
         Path r = fork();
@@ -102,7 +102,7 @@ class AuditS13RulesTest {
         }
     }
 
-    /** P-3: node 를 정할 입력이 다 없으면 node 를 답하지 않는다. */
+    /** P-3: when the inputs that decide the node are not all present, no node is reported. */
     @Test
     void aPreviewWithoutAMessageHasNoNode() throws Exception {
         Path r = fork();
@@ -113,7 +113,7 @@ class AuditS13RulesTest {
         }
     }
 
-    /** C-11: 만들 node 가 이미 있어도 pretxncommit 은 돈다(hg 7.2 관찰). */
+    /** C-11: pretxncommit runs even when the node to be created already exists (observed on hg 7.2). */
     @Test
     void pretxncommitRunsWhenTheNodeAlreadyExists() throws Exception {
         Path r = fork();
@@ -131,7 +131,7 @@ class AuditS13RulesTest {
         assertThat(Files.readAllLines(r.resolve("hooked"))).hasSize(2);
     }
 
-    /** W-2, S14 C-24, C-25: 새 bookmark 는 "없어야 함"을 줄 때만 만들고 이름을 검사한다. */
+    /** W-2, S14 C-24, C-25: a new bookmark is created only when "must be absent" is given, and its name is validated. */
     @Test
     void aLandingBookmarkNameIsCheckedAndAMissingOneNeedsAbsent() throws Exception {
         Path r = fork();
@@ -149,7 +149,7 @@ class AuditS13RulesTest {
         assertThat(sh(r, "hg bookmarks -T '{bookmark}={rev}'")).isEqualTo("new=3");
     }
 
-    /** C-15, S14 C-31: 두 부모의 branch 가 아닌, 이미 있는 branch 이름은 거절한다. */
+    /** C-15, S14 C-31: an existing branch name that belongs to neither parent is rejected. */
     @Test
     void anExistingBranchOfNeitherParentIsRejected() throws Exception {
         Path r = repo("br", "echo r > r; c r; hg branch -q other; echo o > o; c o; hg up -q 0; hg branch -q third; echo t > t; c t\n"
@@ -165,7 +165,7 @@ class AuditS13RulesTest {
         }
     }
 
-    /** R-1: 이름 바꾸기 연쇄는 길이와 상관없이 끝 이름이 저쪽의 수정을 받는다. */
+    /** R-1: a rename chain of any length is followed, so the final name receives the other side's modification. */
     @Test
     void aLongRenameChainIsFollowedAsHgDoes() throws Exception {
         Path r = repo("chain", "printf 'a\\nb\\nc\\nd\\ne\\n' > n0; c base\n"
@@ -183,7 +183,7 @@ class AuditS13RulesTest {
         }
     }
 
-    /** C-17: 지운 파일의 목록 여부는 {@code preferancestor} 와 상관없이 모든 최저 공통 조상으로 정한다. */
+    /** C-17: whether a removed file is listed is decided against all lowest common ancestors, regardless of {@code preferancestor}. */
     @Test
     void removedFilesAreListedAgainstAllLowestCommonAncestors() throws Exception {
         Path r = repo("cx", "echo r > r; c r; echo v > g; echo x > x; c X; hg up -q 0; echo y > y; c Y\n"
@@ -200,7 +200,7 @@ class AuditS13RulesTest {
         }
     }
 
-    /** L-6: 같은 standin 글이면 파일 개정이 달라도 {@code large} 충돌이 아니다. */
+    /** L-6: identical standin text is not a {@code large} conflict even when the file revisions differ. */
     @Test
     void equalStandinsWithDifferentHistoriesDoNotConflict() throws Exception {
         Path r = repo("lf", "mkdir .hglf; echo 1111 > .hglf/big; c base; echo 2222 > .hglf/big; c ours\n"
@@ -211,7 +211,7 @@ class AuditS13RulesTest {
         }
     }
 
-    /** P-7: 결과의 내용과 표시가 ours 와 같은 파일은 어느 목록에도 넣지 않는다. */
+    /** P-7: a file whose content and flags in the result equal ours is put in no list. */
     @Test
     void aFileEqualToOursIsInNoList() throws Exception {
         Path r = repo("same", "printf '1\\n2\\n3\\n' > f; printf 'a\\nb\\nc\\nd\\ne\\n' > g; c base\n"
@@ -225,7 +225,7 @@ class AuditS13RulesTest {
         }
     }
 
-    /** C-9, C-9a: 검열 개정의 길이는 색인의 크기 칸(삭제 표시의 길이)이 아니라 내용(ignore 면 0)이다. */
+    /** C-9, C-9a: the length of a censored revision comes from its content (0 under ignore), not from the size field of the index (the length of the deletion marker). */
     @Test
     void aCensoredTextIsEmptyWhenComparedUnderIgnore() throws Exception {
         Path r = repo("cen", ": > f; echo k > k; c base; echo secret > f; c theirs; echo later > f; c tip\n"
@@ -239,7 +239,7 @@ class AuditS13RulesTest {
         }
     }
 
-    /** L-1: 두 포인터의 oid 가 같으면 객체를 읽지 않고 같다고 본다. */
+    /** L-1: two pointers with the same oid are equal without reading the objects. */
     @Test
     void equalLfsPointersAreEqualWithoutTheObjects() throws Exception {
         Path r = repo("lfs", "printf '[extensions]\\nlfs=\\n[lfs]\\ntrack=all()\\nusercache=%s-uc\\n' \"$PWD\" > .hg/hgrc\n"

@@ -43,11 +43,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S05 G-5 (나), {@code clone-bundles.auto-generate.on-change} 의 점검이 병합, graft, 서명 커밋, pull 뒤에도 돈다
- * (모든 쓰기의 성공 지점이 {@code markWritten} 하나를 거치므로, 끝에서 끝까지 게시 콜백이 불리는지로 본다). 각 장면은 점검을 켜기
- * 전의 기준을 만든 뒤, 쓰기 하나를 하고 새 bundle 이 게시되는지 기다린다. rollback 과 recover 도 같은 길을 거치지만 저장소 내용만
- * 줄이는 것이라 새 bundle 이 만들어지지 않고, 이 시험은 다루지 않는다(작업 종류와 이벤트는 {@code OperationKindEventTest}). breakLock 과
- * configure 는 저장소 내용을 바꾸지 않아 점검을 켜지 않는 설계이며 이 시험은 다루지 않는다.
+ * S05 G-5 (b): the check driven by {@code clone-bundles.auto-generate.on-change} also runs after a merge, graft, signed commit, and pull
+ * (every write succeeds through the single {@code markWritten} point, so this is verified end to end by checking that the publish callback is invoked). Each scene builds a baseline before enabling the check,
+ * performs one write, and waits for a new bundle to be published. Rollback and recover go through the same path, but they only shrink the repository content, so no new bundle is created
+ * and they are not covered here (operation kinds and events are in {@code OperationKindEventTest}). breakLock and configure do not change repository content and are designed not to trigger the check, so they are not covered either.
  */
 class CloneBundleWriteWiringTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -100,7 +99,7 @@ class CloneBundleWriteWiringTest {
                 hg.graft().setDestination(a).setSources(List.of(c)).setUser(USER).setDate(WHEN).call();
                 awaitPublished(n + 1, "graft 뒤");
             }
-            // pull: 같은 뿌리에서 갈라진 다른 저장소의 새 changeset 을 가져온다
+            // pull: fetch new changesets from another repository that diverged from the same root
             Path src = work.resolve("s");
             S08VectorTest.hg(work, List.of("clone", "-q", "-r", "0", repo.toString(), src.toString()));
             try (Hg s = Hg.open(src, OpenOptions.defaults().environment(env()))) {

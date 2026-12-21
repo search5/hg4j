@@ -42,7 +42,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 요청 몸통을 읽지 않거나 답을 조금씩 보내는 HTTP 원격도 마감으로 끝난다(S08 R-16c). */
+/** An HTTP remote that never reads the request body or sends its answer in small pieces still ends at the deadline (S08 R-16c). */
 class HttpStalledRemoteTest {
     private static final String CAPS = "capabilities lookup known batch httppostargs";
     private Path work;
@@ -63,7 +63,7 @@ class HttpStalledRemoteTest {
         SafeFiles.deleteTree(work);
     }
 
-    /** 요청 머리만 읽는다. */
+    /** Reads only the request head. */
     private static String head(InputStream in) throws IOException {
         StringBuilder b = new StringBuilder();
         while (b.indexOf("\r\n\r\n") < 0) {
@@ -97,7 +97,7 @@ class HttpStalledRemoteTest {
                             other.answer(s.getOutputStream());
                         }
                     } catch (Exception e) {
-                        // 서버나 연결이 닫혔다
+                        // the server or the connection was closed
                     }
                 }
             });

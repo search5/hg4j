@@ -1,4 +1,4 @@
-# tip 이 숨김일 때: 마지막 개정 33 을 가지치기하고 작업 디렉터리 부모를 1 로 옮긴 변형(저장소 r2).
+# When tip is hidden: a variant where the last revision 33 is pruned and the working directory parent is moved to 1 (repository r2).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; rm -rf $B/r2; cp -r $B/r.pristine $B/r2; cd $B/r2
 H update -q 1; echo t33 > t33; H add t33; H commit -q -d "1033 0" -m t33
 N33=$(H log -r 33 -T '{node}'); H debugobsolete -d "2050 0" -u "m <m@x>" $N33 >/dev/null; H update -q 1

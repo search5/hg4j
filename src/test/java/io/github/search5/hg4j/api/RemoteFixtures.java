@@ -52,9 +52,9 @@ import org.apache.sshd.server.command.Command;
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
 
 /**
- * S08 원격 시험의 가짜 원격들(시험 전용): 실제 hg 의 {@code hg serve}(블랙박스, 127.0.0.1 임시 포트), 그 앞의 기록 프록시(정답
- * 재생기의 프록시와 같은 일을 JDK 서버로 새로 씀), {@code hg -R <경로> serve --stdio} 를 실행하는 MINA SSHD 서버. 시험 코드만 외부 프로그램을
- * 실행한다.
+ * Fake remotes for the S08 remote tests (test-only): a real {@code hg serve} (black box, temporary port on 127.0.0.1), a recording proxy in front of it (a fresh JDK-server rewrite of
+ * the proxy used by the recording player), and a MINA SSHD server that runs {@code hg -R <path> serve --stdio}. Only test code
+ * runs external programs.
  */
 public final class RemoteFixtures {
     public static final String HG = "/usr/bin/hg";
@@ -62,27 +62,27 @@ public final class RemoteFixtures {
     private RemoteFixtures() {}
 
     /**
-     * 시험이 띄우는 서버 프로세스를 이 JVM 에 묶는 껍데기. 서버를 자식으로 띄우고 표준 입력(이 JVM 과의 파이프)이 끝나거나
-     * TERM 을 받으면 서버를 죽인다. JVM 이 닫기를 부르지 못하고 죽어도(SIGKILL 포함) 파이프는 닫히므로 서버가 남지 않는다.
-     * 되풀이는 서버가 살아 있는 동안만 돈다.
+     * A shell that ties a server process started by a test to this JVM. It starts the server as a child and kills it when standard input (a pipe from this JVM) ends or
+     * when it receives TERM. Even if the JVM dies without running its close handler (SIGKILL included), the pipe is closed, so no server is left behind.
+     * Retries run only while the server is alive.
      */
     private static final String TETHER = "ulimit -v 4000000; \"$@\" </dev/null & c=$!; trap 'kill $c 2>/dev/null' TERM; "
             + "while kill -0 $c 2>/dev/null; do read -r -t 1 _; r=$?; [ $r -eq 0 ] || [ $r -gt 128 ] || break; "
             + "done; kill $c 2>/dev/null; wait $c";
 
-    /** {@code command} 를 이 JVM 에 묶어 띄울 {@link ProcessBuilder} 의 명령 줄. 표준 입력은 파이프로 두어야 한다. */
+    /** The command line of the {@link ProcessBuilder} that starts {@code command} tied to this JVM. Standard input must be left as a pipe. */
     public static List<String> tethered(List<String> command) {
         List<String> cmd = new ArrayList<>(List.of("bash", "-c", TETHER, "tether"));
         cmd.addAll(command);
         return cmd;
     }
 
-    /** {@link #tethered} 로 띄운 서버를 끝낸다. */
+    /** Ends a server started with {@link #tethered}. */
     public static void stopTethered(Process p) {
         try {
             p.getOutputStream().close();
         } catch (IOException e) {
-            // 이미 끝남
+            // already ended
         }
         try {
             if (!p.waitFor(10, TimeUnit.SECONDS)) {
@@ -97,8 +97,8 @@ public final class RemoteFixtures {
     }
 
     /**
-     * {@code hg serve -p 0 --print-url} 의 출력에서 hg 가 실제로 잡은 포트를 읽는다(최대 60초). 포트를 미리 골라 접속이 되는지
-     * 보는 방식은 그 사이에 다른 프로세스가 포트를 가져가면 남의 서버를 hg 로 여긴다. 읽은 뒤의 출력은 버린다.
+     * Reads the port hg actually bound from the output of {@code hg serve -p 0 --print-url} (up to 60 seconds). Picking a port in advance and checking that a connection succeeds
+     * would, if another process took the port in between, mistake someone else's server for hg. Output after that line is discarded.
      */
     public static int printedPort(Process p) throws InterruptedException {
         java.util.concurrent.CompletableFuture<Integer> port = new java.util.concurrent.CompletableFuture<>();
@@ -146,7 +146,7 @@ public final class RemoteFixtures {
         return pb;
     }
 
-    /** {@code hg serve} 프로세스(HTTP). */
+    /** The {@code hg serve} process (HTTP). */
     public static final class HgServe implements AutoCloseable {
         public final int port;
         private final Process process;
@@ -155,7 +155,7 @@ public final class RemoteFixtures {
             this(HG, work, repo, config);
         }
 
-        /** 실행 파일을 고른다(V28: 표준판과 Rust 판). */
+        /** Picks the executable (V28: the standard build and the Rust build). */
         public HgServe(String hgBinary, Path work, Path repo, List<String> config) throws Exception {
             List<String> args = new ArrayList<>(List.of("-R", repo.toString(), "serve", "-a", "127.0.0.1", "-p", "0",
                     "--print-url", "--config", "web.push_ssl=false"));
@@ -164,7 +164,7 @@ public final class RemoteFixtures {
                 args.add(c);
             }
             ProcessBuilder pb = hgProcess(hgBinary, work, args);
-            // hgProcess 의 ulimit 껍데기 자리에 같은 ulimit 을 거는 묶음 껍데기를 둔다
+            // in place of the ulimit shell of hgProcess, use a tethering shell that applies the same ulimit
             pb.command(tethered(pb.command().subList(4, pb.command().size())));
             process = pb.redirectErrorStream(true).start();
             port = printedPort(process);
@@ -180,10 +180,10 @@ public final class RemoteFixtures {
         }
     }
 
-    /** 프록시가 기록한 요청 하나. */
+    /** One request recorded by the proxy. */
     record Entry(String method, String path, String cmd, List<String[]> args, boolean auth, int status) {}
 
-    /** 기록 프록시. 옵션은 정답 장면의 {@code proxy} 칸과 같다. */
+    /** The recording proxy. Its options match the {@code proxy} field of a recorded scene. */
     public static final class Proxy implements AutoCloseable {
         final HttpServer srv;
         public final int port;
@@ -295,7 +295,7 @@ public final class RemoteFixtures {
             }
             if (opts.get("delay_ms") != null && (opts.get("delay_cmd") == null || opts.get("delay_cmd").equals(cmd))) {
                 try {
-                    Thread.sleep(((Number) opts.get("delay_ms")).longValue()); // 느린 원격
+                    Thread.sleep(((Number) opts.get("delay_ms")).longValue()); // slow remote
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -321,7 +321,7 @@ public final class RemoteFixtures {
                 Thread.currentThread().interrupt();
                 throw new IOException(e);
             } catch (IOException e) {
-                // 클라이언트에는 끊긴 연결로만 보이므로 까닭을 시험 출력에 남긴다
+                // the client sees only a dropped connection, so the reason is left in the test output
                 System.err.println("test proxy: upstream request failed for cmd=" + cmd + ": " + e);
                 throw e;
             }
@@ -345,13 +345,13 @@ public final class RemoteFixtures {
                 List<Object> t = (List<Object>) opts.get("truncate");
                 if (t.get(0).equals(cmd)) {
                     int n = ((Number) t.get(1)).intValue();
-                    // 음수는 비율(백분율)이다: -50 이면 응답의 절반에서 끊는다
+                    // a negative value is a ratio (percentage): -50 cuts the connection at half of the response
                     int keep = n < 0 ? (int) ((long) data.length * -n / 100) : n;
                     data = java.util.Arrays.copyOf(data, Math.min(data.length, keep));
                 }
             }
             if (opts.get("replace") != null) {
-                // [명령, byte[]]: 그 명령의 답을 만들어 둔 bundle2 바이트로 바꾼다(압축 없는 0.2 틀)
+                // [command, byte[]]: replaces that command's answer with prepared bundle2 bytes (an uncompressed 0.2 frame)
                 List<Object> t = (List<Object>) opts.get("replace");
                 if (t.get(0).equals(cmd)) {
                     byte[] repl = (byte[]) t.get(1);
@@ -377,12 +377,12 @@ public final class RemoteFixtures {
         }
     }
 
-    /** hg 프로세스를 띄우는 대신 접속마다 명령을 넘겨 받아 처리하는 서버(우리 라이브러리의 {@code HgSshServer} 등). */
+    /** A server that takes the command of each connection and handles it itself instead of starting an hg process (such as this library's {@code HgSshServer}). */
     public interface Backend {
         void serve(String command, InputStream in, OutputStream out, OutputStream err) throws IOException;
     }
 
-    /** 시험용 SSH 서버: 접속마다 {@code hg -R <경로> serve --stdio} 를 시험 폴더에서 실행하거나, {@link Backend} 가 있으면 그것으로 처리한다. */
+    /** Test SSH server: for each connection it runs {@code hg -R <path> serve --stdio} in the test folder, or, when a {@link Backend} is set, handles it with that. */
     public static final class SshHg implements AutoCloseable {
         final SshServer sshd;
         public final int port;
@@ -403,7 +403,7 @@ public final class RemoteFixtures {
             this(work, backend, 0);
         }
 
-        /** @param window 0 이 아니면 서버가 알리는 채널 창 크기(명령이 읽지 않으면 클라이언트의 쓰기가 막힌다). */
+        /** @param window when not 0, the channel window size the server advertises (if the command does not read, the client's writes block). */
         SshHg(Path work, Backend backend, long window) throws Exception {
             this.backend = backend;
             sshd = SshServer.setUpDefaultServer();
@@ -443,7 +443,7 @@ public final class RemoteFixtures {
         }
     }
 
-    /** 한 접속의 명령 실행. */
+    /** Executes the command of one connection. */
     static final class HgCommand implements Command {
         private final Path cwd;
         private final String command;
@@ -511,7 +511,7 @@ public final class RemoteFixtures {
                 return;
             }
             String repo = w[2].startsWith("'") ? w[2].substring(1, w[2].length() - 1) : w[2];
-            // hg 는 인자가 정확히 `-R 경로 serve --stdio` 일 때만 받는다: 설정은 HGRCPATH 파일로 준다
+            // hg accepts only the exact arguments `-R path serve --stdio`; the configuration is passed through an HGRCPATH file
             Path rcFile = cwd.resolve("ssh.hgrc");
             Files.writeString(rcFile, "[storage]\nrevlog.persistent-nodemap.slow-path=allow\n");
             ProcessBuilder pb = new ProcessBuilder(List.of("bash", "-c", "ulimit -v 4000000; exec \"$@\"", "hg", owner.hgBinary, "-R", repo,
@@ -549,7 +549,7 @@ public final class RemoteFixtures {
                     err.write(all);
                     err.flush();
                 } catch (IOException e) {
-                    // 무시
+                    // ignored
                 }
             });
             er.setDaemon(true);
@@ -585,7 +585,7 @@ public final class RemoteFixtures {
         }
     }
 
-    /** 클라이언트가 SSH 로 보낸 바이트를 명령 목록으로 해석한다(선언 인자 틀). */
+    /** Interprets the bytes the client sent over SSH as a list of commands (declared-argument frames). */
     static List<String> parseSshCommands(byte[] data) {
         Map<String, List<String>> decl = new LinkedHashMap<>();
         decl.put("hello", List.of());

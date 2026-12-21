@@ -1,4 +1,4 @@
-# 사용: wire.py <repo> [--hidden] ; ssh1 프로토콜로 heads/lookup/known/branchmap/listkeys 를 서버 프로세스에 보내고 결과를 출력한다.
+# Usage: wire.py <repo> [--hidden]. Sends heads/lookup/known/branchmap/listkeys over the ssh1 protocol to a server process and prints the replies.
 import subprocess, sys, os
 repo = sys.argv[1]; hidden = '--hidden' in sys.argv[2:]
 nodes = dict(l.split() for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nodes.txt')))

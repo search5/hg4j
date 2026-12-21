@@ -39,8 +39,8 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * S02 C-3: 같은 초 안에 파일(bookmarks)을 연달아 교체하면 새 파일의 mtime 이 이전 mtime 의 초 + 1초 이상으로 올라간다(실제 hg 7.2 관찰:
- * 다섯 번 연달아 바꾼 mtime 이 매번 1초 이상 늘어난다). 정답 녹화 {@code gapa-replaced-mtime.jsonl.xz}.
+ * S02 C-3: when a file (bookmarks) is replaced repeatedly within the same second, the mtime of the new file rises to at least the previous mtime's second plus one (observed with real hg 7.2:
+ * five consecutive replacements each raise the mtime by one second or more). Recording: {@code gapa-replaced-mtime.jsonl.xz}.
  */
 class ReplacedFileMtimeHgTest {
     private static final String HG = "/usr/bin/hg";
@@ -99,7 +99,7 @@ class ReplacedFileMtimeHgTest {
                         .addChange(new FileChange.Put("f", FileContent.of("y\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)), null))
                         .call().node();
                 for (int i = 1; i <= 6; i++) {
-                    // 놓는 곳이 매번 달라야 파일이 다시 쓰인다
+                    // the destination must differ each time for the file to be rewritten
                     h.bookmark().setName("b").setTarget(i % 2 == 1 ? c : d).setForce(true).call();
                     secs.add(Files.getLastModifiedTime(repo.resolve(".hg/bookmarks")).to(TimeUnit.SECONDS));
                 }

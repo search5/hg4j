@@ -21,11 +21,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** S09 시험의 공통 도구: 실제 hg 블랙박스로 저장소 상태 읽기. */
+/** Shared helpers for the S09 tests, including reading repository state through a real hg used as a black box. */
 final class S09Support {
     private S09Support() {}
 
-    /** {@code hg log} 의 node 목록. */
+    /** The node list reported by {@code hg log}. */
     static List<String> log(Path home, Path repo) throws Exception {
         S06Scenes.Run r = S06Scenes.hg(S06Scenes.HG, home, null, List.of("--config", "storage.revlog.persistent-nodemap.slow-path=allow",
                 "-R", repo.toString(), "log", "-T", "{node}\\n"), 60);
@@ -38,7 +38,7 @@ final class S09Support {
         return out;
     }
 
-    /** requires 중 lfs, largefiles(정렬). */
+    /** The lfs and largefiles entries among the repository requirements, sorted. */
     static List<String> requires(Path repo) throws IOException {
         List<String> out = new ArrayList<>();
         for (String n : List.of("requires", "store/requires")) {
@@ -78,7 +78,7 @@ final class S09Support {
         }
     }
 
-    /** 원시 요청 하나를 보내고(보낸 뒤 쓰기 쪽을 닫아 서버가 짧은 몸통을 끝으로 보게 한다) 응답을 읽는다. */
+    /** Sends one raw request and reads the response; the write side is shut down after sending so the server sees a short body as complete. */
     static RawHttp.Response raw(int port, String head, byte[] body) throws IOException {
         try (java.net.Socket s = new java.net.Socket(java.net.InetAddress.getLoopbackAddress(), port)) {
             s.setSoTimeout(60000);
@@ -90,7 +90,7 @@ final class S09Support {
                 s.getOutputStream().flush();
                 s.shutdownOutput();
             } catch (IOException e) {
-                // 서버가 먼저 답하고 끊었을 수 있다
+                // The server may have answered first and closed the connection
             }
             byte[] all;
             try {
@@ -102,14 +102,14 @@ final class S09Support {
         }
     }
 
-    /** 요청 줄과 머리(끝의 빈 줄 없이) 뒤에 Host 와 Connection 과 빈 줄을 붙인다. */
+    /** Appends the Host and Connection headers and the terminating blank line to a request line and headers that lack the final blank line. */
     private static String withHost(String head, int port) {
         return head + "\r\nHost: 127.0.0.1:" + port + "\r\nConnection: close\r\n\r\n";
     }
 
-    /** 이름이 {@code tmp-} 로 시작하는 임시 파일이나 객체 모양이 아닌 파일. */
+    /** Lists stray files: temporary files whose names start with {@code tmp-}, and any file that does not look like an object. */
     static List<String> strays(Path objectsDir) throws IOException {
-        // 서버가 임시 파일을 지우는 동안 순회하면 파일이 사라질 수 있으므로(NoSuchFileException) 그 경우는 처음부터 다시 훑는다.
+        // The server may delete a temporary file while the directory is being walked (NoSuchFileException), so such a walk is restarted from the beginning.
         for (int attempt = 0; ; attempt++) {
             try {
                 return straysOnce(objectsDir);

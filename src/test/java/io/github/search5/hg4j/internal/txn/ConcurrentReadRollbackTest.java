@@ -43,9 +43,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 되돌리기와 겹친 읽기(A-87, R3b1-39): 비밀(secret) changeset 을 반복해서 만들고 되돌리는 쓰기와 동시에 새로 연 읽기들이 돈다.
- * 읽기는 끝나야 하고 오류가 없어야 하며 기본 범위(secret 제외)에서 그 changeset 이 한 번도 보이면 안 된다(옛 색인과 새 phaseroots 의 짝을
- * 공개로 내보내는 것이 A-87 이 막는 것). 쓰는 쪽이 라이브러리인 경우와 실제 hg(별도 프로세스)인 경우 둘 다.
+ * Reads overlapping a rollback (A-87, R3b1-39): freshly opened readers run while a writer repeatedly creates and rolls back a secret changeset.
+ * Every read must finish without error and the default range (which excludes secret) must never show that changeset; publishing a pairing of an
+ * old index with new phaseroots is exactly what A-87 forbids. Covered both when the writer is this library and when it is real hg (a separate process).
  */
 @Tag("serial")
 class ConcurrentReadRollbackTest {
@@ -102,7 +102,7 @@ class ConcurrentReadRollbackTest {
                         }
                         reads.incrementAndGet();
                     } catch (io.github.search5.hg4j.errors.HgRepositoryException e) {
-                        // A-56 은 오류를 허용하지만, 열다가 파일이 줄어든 CORRUPT 는 RepoState 가 다시 읽어 숨긴다: 어떤 종류든 문제
+                        // A-56 allows errors, but a CORRUPT caused by a file shrinking during open is re-read and hidden by RepoState, so any kind reaching here is a problem
                         transient_.incrementAndGet();
                         problems.add(e + " kind=" + e.kind());
                     } catch (io.github.search5.hg4j.errors.HgCursorException e) {
@@ -200,8 +200,8 @@ class ConcurrentReadRollbackTest {
         watcher.join();
         p.destroyForcibly();
         assertThat(p.exitValue()).as(Files.readString(root.resolve("hgloop.log"))).isZero();
-        // 실제 hg 의 rollback 은 phaseroots 를 색인 자르기보다 먼저 되돌릴 수 있어(S02 A-38 의 "hg 와 다른 점") 읽는 쪽이 이 틈을 막지 못한다:
-        // 틀린 답은 세기만 하고(관찰), 그 밖의 문제(예기치 않은 예외 종류)만 단언한다
+        // real hg rollback may restore phaseroots before truncating the index (the "differs from hg" note of S02 A-38), which a reader cannot prevent:
+        // wrong answers are only counted (observation); only other problems (unexpected exception kinds) are asserted
         assertThat(problems.stream().filter(x -> !x.contains("tip") && !x.contains("changeset 수"))).isEmpty();
         assertThat(ProcSupport.hg(repo, "verify", "-q").rc()).isZero();
     }

@@ -30,8 +30,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 2절 잠금 규칙(A-4~A-20). */
-// 직렬 전용: 잠금 대기 시간(150ms)을 재는 시험(docs BUILD.md)
+/** The lock rules of S02 section 2 (A-4 to A-20). */
+// serial only: includes a test that measures the lock wait time (150 ms)
 @Tag("serial")
 class RepoLockTest {
     private Path dir;
@@ -65,7 +65,7 @@ class RepoLockTest {
 
     @Test
     void ownerStringShape() {
-        // A-5: <host>/<ns 16진수>:<pid>
+        // A-5: <host>/<ns in hex>:<pid>
         assertThat(me()).matches("[^/:]+/[0-9a-f]+:" + ProcessHandle.current().pid());
     }
 
@@ -101,7 +101,7 @@ class RepoLockTest {
 
     @Test
     void otherThreadOfSameJvmIsExcluded() throws Exception {
-        // A-18: pid 가 같아도 다른 스레드는 자기 것으로 보지 않는다
+        // A-18: another thread does not regard the lock as its own even with the same pid
         try (RepoLock a = RepoLock.acquire(lock, 0)) {
             AtomicReference<Throwable> err = new AtomicReference<>();
             Thread t = new Thread(() -> {
@@ -158,7 +158,7 @@ class RepoLockTest {
 
     @Test
     void staleBreakFileIsCleaned() throws Exception {
-        // A-9: .break 자체가 낡았으면 정리하고 진행한다
+        // A-9: if .break itself is stale, it is cleaned up and the acquisition proceeds
         long dead = deadPid();
         Files.createSymbolicLink(lock, Path.of(sameNsWithPid(dead)));
         Files.createSymbolicLink(Path.of(lock + ".break"), Path.of(sameNsWithPid(dead)));
@@ -169,7 +169,7 @@ class RepoLockTest {
 
     @Test
     void liveBreakOwnerBlocksBreaking() throws Exception {
-        // A-9: .break 가 살아 있는 남의 것이면 깨지 않는다. 오류의 소유자는 대상 잠금의 것
+        // A-9: a live .break owned by someone else is not broken. The owner in the error is the target lock's
         String stale = sameNsWithPid(deadPid());
         Files.createSymbolicLink(lock, Path.of(stale));
         Files.createSymbolicLink(Path.of(lock + ".break"), Path.of(me()));
@@ -193,7 +193,7 @@ class RepoLockTest {
 
     @Test
     void waitingSucceedsWhenReleased() throws Exception {
-        // A-12: 기다리는 동안 풀리면 이어서 성공한다
+        // A-12: if the lock is released while waiting, acquisition continues and succeeds
         Files.createSymbolicLink(lock, Path.of("otherhost/1:1"));
         CountDownLatch go = new CountDownLatch(1);
         Thread t = new Thread(() -> {
@@ -228,7 +228,7 @@ class RepoLockTest {
         Path ro = dir.resolve("ro");
         Files.createDirectory(ro);
         if (!ro.toFile().setWritable(false) || ro.toFile().canWrite()) {
-            return; // root 등 권한이 막지 못하는 환경
+            return; // environments such as root where permissions do not block
         }
         try {
             assertThatThrownBy(() -> RepoLock.acquire(ro.resolve("lock"), 0)).isInstanceOfSatisfying(TxnException.class,

@@ -31,11 +31,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * 트리의 {@code setIncludeLastChange} 가 읽는 이력이 손상되면 {@code call()} 은 성공하고 그 항목을 받을 때
- * {@code HgCursorException(CORRUPT)} 이 나온다. 손상 입력은 가장 오래된 changelog 항목의 압축 글(최신 개정의 목록에는 필요 없다).
+ * When the history read by the tree's {@code setIncludeLastChange} is corrupt, {@code call()} succeeds and {@code
+ * HgCursorException(CORRUPT)} is raised when that entry is received. The corrupt input is the compressed text of the oldest changelog
+ * entry (the listing of the newest revision does not need it).
  */
 class TreeLastChangeCursorErrorTest {
-    /** 첫 바이트: 모르는 압축 종류, zlib, zstd. 뒤는 해제할 수 없는 글. */
+    /** First byte: unknown compression kind, zlib, zstd. The rest is text that cannot be decompressed. */
     @ParameterizedTest
     @ValueSource(ints = {0xfe, 'x', '('})
     void aBrokenOldChangesetSurfacesWhenTheEntryIsRead(int first) throws Exception {
@@ -55,10 +56,10 @@ class TreeLastChangeCursorErrorTest {
             try (RandomAccessFile x = new RandomAccessFile(index.toFile(), "r");
                     RandomAccessFile f = new RandomAccessFile((inline ? index : data).toFile(), "rw")) {
                 x.seek(8);
-                byte[] junk = new byte[x.readInt()]; // revlog v1 첫 항목의 저장 길이
+                byte[] junk = new byte[x.readInt()]; // stored length of the first revlog v1 entry
                 java.util.Arrays.fill(junk, (byte) 0xfe);
                 junk[0] = (byte) first;
-                f.seek(inline ? 64 : 0); // 첫 항목의 글: 인라인이면 64바이트 색인 바로 뒤, 아니면 .d 의 처음
+                f.seek(inline ? 64 : 0); // text of the first entry: right after the 64-byte index if inline, otherwise the start of the .d file
                 f.write(junk);
             }
             var node = io.github.search5.hg4j.NodeId.fromHex(tip);
@@ -73,7 +74,7 @@ class TreeLastChangeCursorErrorTest {
                         c.forEach(e -> { });
                     }
                 }).isInstanceOfSatisfying(HgCursorException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.CORRUPT));
-                // 열이 아닌 길도 같은 kind(00 1.7)
+                // reading the same corrupt entry through log gives the same kind (00 1.7)
                 assertThatThrownBy(() -> {
                     try (var c = h.log().setStart(node).call()) {
                         c.forEach(e -> { });

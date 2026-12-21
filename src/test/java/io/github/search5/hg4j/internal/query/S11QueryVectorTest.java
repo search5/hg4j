@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** S11 정답 {@code expected.jsonl.xz} 중 이름 해석, tip, bookmark, tag, branch, head 묶음. */
+/** The S11 expected answers in {@code expected.jsonl.xz} for name resolution, tip, bookmarks, tags, branches and heads. */
 class S11QueryVectorTest {
     static final HexFormat HEX = HexFormat.of();
 
@@ -84,7 +84,7 @@ class S11QueryVectorTest {
         throw new IllegalStateException(e);
     }
 
-    /** 재생기와 같은 비교: 오류 종류, 기본 범위의 secret 은 hidden 또는 unknown 도 허용. */
+    /** Same comparison as the replayer: the error kind must match, and for secret changesets in the default scope hidden or unknown is also accepted. */
     static boolean matches(Map<String, Object> row, List<String> got) {
         List<?> want = (List<?>) row.get("x");
         String k = (String) row.get("k");

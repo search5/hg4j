@@ -45,8 +45,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 BC-13, S11 H-8b: {@code warmBranchCache} 의 마감과 취소. 계산 중에도 잠금을 기다리는 중에도 듣고, 끊으면 캐시 파일도 임시 파일도 만들지
- * 않으며 기존 파일은 그대로다. 주입 자리({@code stop.poll})가 JVM 전체의 값이라 직렬이다.
+ * S01 BC-13, S11 H-8b: deadline and cancellation of {@code warmBranchCache}. Both are honored during the computation and while waiting
+ * for the lock; when interrupted, neither a cache file nor a temporary file is created and an existing file is left as is. Serial
+ * because the injection point ({@code stop.poll}) is JVM-wide.
  */
 @Tag("serial")
 class WarmBranchCacheCancelTest {
@@ -138,7 +139,7 @@ class WarmBranchCacheCancelTest {
         try (Hg hg = Hg.open(repo, options(Duration.ZERO))) {
             HeapInjection.at = name -> {
                 if (name.equals("stop.poll")) {
-                    Thread.currentThread().interrupt(); // 호출 도중 취소
+                    Thread.currentThread().interrupt(); // cancel in the middle of the call
                 }
                 return false;
             };
@@ -204,7 +205,7 @@ class WarmBranchCacheCancelTest {
     void theDeadlineIsHeardWhileWaitingForTheLock() throws Exception {
         grow(300_000);
         Files.delete(cache());
-        Files.createSymbolicLink(repo.resolve(".hg/store/lock"), Path.of("otherhost:1")); // 다른 호스트가 쥔 잠금: 낡은 것으로 깨지 않는다
+        Files.createSymbolicLink(repo.resolve(".hg/store/lock"), Path.of("otherhost:1")); // lock held by another host: it is not broken as stale
         try (Hg hg = Hg.open(repo, options(Duration.ofSeconds(60)))) {
             long t0 = System.nanoTime();
             assertThatThrownBy(() -> hg.warmBranchCache().setTimeout(Duration.ofMillis(300)).call())

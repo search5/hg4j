@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** 따옴표 글 읽기 규칙. 기대값은 hg 7.2 표준판과 Rust 7.2.4 의 {@code hg debugfileset --show-stage parsed} 관찰(2026-12-06, 두 판 같음). */
+/** Reading rules for quoted string literals in filesets. Expected values were observed from {@code hg debugfileset --show-stage parsed} in the standard hg 7.2 and in the Rust 7.2.4 build, which agree. */
 class FilesetStringLiteralTest {
     private static String v(String lit) {
         boolean raw = lit.startsWith("r");

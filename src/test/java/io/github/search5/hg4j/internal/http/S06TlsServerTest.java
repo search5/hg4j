@@ -26,9 +26,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * TLS 위의 {@code HgHttpServer}(S06 12절 항목): 실제 Tomcat 11 과 Jetty 12 의 TLS 연결에서 {@code isSecure()} 가 참이라
- * {@code push_ssl}(기본 참)이어도 쓰기가 되고, 평문 연결의 쓰기는 {@code 403 ssl required} 이며, 프록시 뒤의
- * {@code X-Forwarded-Proto} 는 보지 않는다(S09 12절: 요청의 scheme 과 {@code Host} 만 본다). 클라이언트는 실제 hg 7.2 이다.
+ * {@code HgHttpServer} over TLS (S06 section 12): on TLS connections of real Tomcat 11 and Jetty 12, {@code isSecure()} is true, so
+ * writes succeed even with {@code push_ssl} (true by default), writes over a plain connection get {@code 403 ssl required}, and
+ * {@code X-Forwarded-Proto} behind a proxy is ignored (S09 section 12: only the request scheme and {@code Host} count). The client is a real hg 7.2.
  */
 class S06TlsServerTest {
     private static final String ALICE = "Basic " + Base64.getEncoder().encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8));
@@ -48,7 +48,7 @@ class S06TlsServerTest {
         try (TlsFx fx = TlsFx.open(jetty)) {
             List<String> tls = List.of("--config", "web.cacerts=" + fx.caPem);
             Path one = fx.dir.resolve("one");
-            // TLS 위 clone, push, identify(실제 hg 가 인증서를 검증한다)
+            // clone, push and identify over TLS (the real hg verifies the certificate)
             S06Scenes.Run r = ContainerFx.hg(S06Scenes.HG, fx.dir, fx.dir, argv(tls, "clone", fx.tlsUrl("alice"), one.toString()));
             assertThat(r.code()).as(hgText(r)).isZero();
             assertThat(hgText(r)).contains("added 5 changesets");
@@ -58,10 +58,10 @@ class S06TlsServerTest {
             assertThat(hgText(r)).contains("added 1 changesets");
             r = ContainerFx.hg(S06Scenes.HG, fx.dir, fx.dir, argv(tls, "identify", fx.tlsUrl("alice")));
             assertThat(r.code()).as(hgText(r)).isZero();
-            // 모르는 CA 면 실제 hg 도 거절한다(우리 서버의 인증서가 이 시험의 CA 뿐임을 확인)
+            // an unknown CA is refused by the real hg too (confirms that our server's certificate chains only to this test's CA)
             r = ContainerFx.hg(S06Scenes.HG, fx.dir, fx.dir, argv(List.of("--config", "web.cacerts=" + fx.otherCaPem), "identify", fx.tlsUrl("alice")));
             assertThat(r.code()).as(hgText(r)).isNotZero();
-            // 평문 연결의 쓰기는 push_ssl 로 403, 읽기는 된다
+            // writes over a plain connection get 403 because of push_ssl, while reads work
             commitNew(fx, one, "plain1");
             String before = S06Scenes.stateHash(fx.repo);
             r = ContainerFx.hg(S06Scenes.HG, fx.dir, one, "-R", one.toString(), "push", "-f", fx.plainUrl("alice"));
@@ -70,7 +70,7 @@ class S06TlsServerTest {
             assertThat(S06Scenes.stateHash(fx.repo)).as("거절된 쓰기 뒤 저장소 불변").isEqualTo(before);
             r = ContainerFx.hg(S06Scenes.HG, fx.dir, fx.dir, "identify", fx.plainUrl("alice"));
             assertThat(r.code()).as(hgText(r)).isZero();
-            // 프록시 머리를 보내도 평문 연결은 보안 연결이 아니다
+            // a plain connection is not a secure connection even when proxy headers are sent
             RawHttp.Response w = RawHttp.send(fx.host.plainPort(), "POST", "/?cmd=unbundle",
                     List.of(new String[] {"Authorization", ALICE}, new String[] {"X-Forwarded-Proto", "https"},
                             new String[] {"Forwarded", "proto=https"}, new String[] {"X-Forwarded-Ssl", "on"},

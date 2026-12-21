@@ -36,8 +36,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * commit, tag, bookmark, phase 의 힙 부족은 반영 전이면 {@code RESOURCE} 로 끝나고 저장소는 그대로이며,
- * 반영(트랜잭션 닫기) 뒤의 힙 부족은 성공을 실패로 바꾸지 않는다(반영 뒤 시험은 commit, tag, bookmark 만 본다). 주입 자리는 JVM 전체의 값이라 직렬이다.
+ * Heap exhaustion in commit, tag, bookmark and phase before the change is applied ends with {@code RESOURCE} and leaves the repository
+ * unchanged; heap exhaustion after it is applied (the transaction closed) does not turn the success into a failure (the after-apply
+ * tests cover only commit, tag and bookmark). The injection point is JVM-wide, so the tests run serially.
  */
 @Tag("serial")
 class WriteHeapAndAppliedRuleTest {
@@ -111,7 +112,7 @@ class WriteHeapAndAppliedRuleTest {
             Hg.init().setDirectory(dir.resolve("r")).call().close();
             try (Hg hg = Hg.open(dir.resolve("r"))) {
                 var base = commit(hg, new ParentSpec.Root(), "base").call().node();
-                // 트랜잭션 밖의 파일(B-39)을 읽을 수 없게 만든다
+                // make the file outside the transaction (B-39) unreadable
                 java.nio.file.Files.createDirectory(dir.resolve("r/.hg/bookmarks.current"));
                 hg.bookmark().setName("m").setTarget(base).call();
                 java.nio.file.Files.delete(dir.resolve("r/.hg/bookmarks.current"));

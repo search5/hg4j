@@ -30,15 +30,15 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S16 9.2 표의 큰 저장소 장면(T9.2-2~6). 개정이 5만이거나 파일이 10만인 장면은 몇 분에서 십몇
- * 분 걸려 270절에 직접 잰 값을 두고(같은 도구 {@link S16SceneBench} 로 개정 약 5만 병합 이력 656초 만들기, 병합 242 ms 등), 이 시험은 표의 힙
- * 으로 줄인 크기를 돌려 같은 합격 조건(끝남, 힙 부족 없음, 디스크 임시 0)을 고정한다:
+ * The large-repository scenes of the S16 9.2 table (T9.2-2 to 6). Scenes with 50,000 revisions or 100,000 files take minutes to a quarter of an hour at full size
+ * (for example building a history of about 50,000 merged revisions with the same tool, {@link S16SceneBench}, or running a merge), so this test runs
+ * reduced sizes under the heap limits of the table and pins the same pass conditions (finishes, no out-of-memory, no temporary files on disk):
  * <ul>
- * <li>big-merge-graph(512m): 개정 약 1만의 병합 이력에서 오래 떨어진 두 head 의 병합, squash, graft 가 끝나고 {@code .hg} 에 임시 파일이 없다.</li>
- * <li>parallel(1g): 384 MiB 한 파일 저장소를 빈 저장소 넷으로 동시에 pull 한다.</li>
+ * <li>big-merge-graph (512m): in a merge history of about 10,000 revisions, merging two heads far apart, squash and graft finish and leave no temporary files in {@code .hg}.</li>
+ * <li>parallel (1g): four empty repositories pull a single-file 384 MiB repository at the same time.</li>
  * </ul>
- * 나머지 줄은 기존 시험이 맡는다: big-history 의 조상 질의는 {@code S08R113S11M6ScaleHeavyTest}, many-files 의 파일 10만 커밋과 열린 파일 수는
- * {@code CommitManyFilesHeavyTest}, 병합은 {@code MergeManyFilesHeavyTest}, big-verify 는 {@code VerifyBench} 측정이다.
+ * The remaining scenes are covered elsewhere: ancestor queries of big-history by {@code S08R113S11M6ScaleHeavyTest}, committing 100,000 files and the open-file count of many-files by
+ * {@code CommitManyFilesHeavyTest}, merging by {@code MergeManyFilesHeavyTest}, and big-verify by the {@code VerifyBench} measurement.
  */
 @Tag("heavy")
 class S16BigScenesHeavyTest {

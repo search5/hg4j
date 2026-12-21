@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 K-18a: {@code server.bundle1gd} 의 "generaldelta 저장소" 판정은 유효 요구에 {@code generaldelta} 가 있는가이다. 저장소 모양 8가지에서
- * {@code bundle1gd=false} 인 실제 hg 서버의 bundle1 pull 거절 여부와 견준다.
+ * S03 K-18a: whether a repository counts as a "generaldelta repository" for {@code server.bundle1gd} is decided by whether the effective requirements contain {@code generaldelta}.
+ * Eight repository shapes are compared with whether a real hg server with {@code bundle1gd=false} refuses a bundle1 pull. Skipped when no real hg is available.
  */
 class Bundle1GdRepoShapesHgTest {
     private static final String[] SHARE = {"--config", "extensions.share="};

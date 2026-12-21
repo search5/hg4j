@@ -35,9 +35,11 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * S11 H-8b: 복사 원본을 따라가는 단계가 옛 상한(100,000)을 넘는 이름 바꾸기 사슬(선형 이력 105,000 개정, 100 개정마다 이름
- * 바꾸기, 1049번)에서 {@code status -C --rev 0 --rev tip} 이 hg 와 같이 끝까지 따라간 원본을 보고한다. 정답은 실제 hg 의 같은 질의
- * ({@link HgRecording}; {@code HG4J_HG_CHECK=1} 이면 실제 hg 와 확인). 저장소는 실제 hg 로 init 한 뒤 TraceChainStore 가 StoreWriter 로 개정 로그를 직접 써서 만든다(3~4분).
+ * S11 H-8b: on a rename chain where tracing the copy source goes past the former limit of 100,000 steps (linear history of 105,000
+ * revisions, a rename every 100 revisions, case 1049), {@code status -C --rev 0 --rev tip} reports the source it followed all the way
+ * back, as hg does. The expected answer is the same query on real hg ({@link HgRecording}; with {@code HG4J_HG_CHECK=1} it is checked
+ * against real hg). The repository is initialized with real hg and then filled in by TraceChainStore, which writes the revision log
+ * directly through StoreWriter (3 to 4 minutes).
  */
 @Tag("slow")
 class TraceChainBeyondOldLimitHgTest {

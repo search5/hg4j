@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.zip.InflaterInputStream;
 import org.junit.jupiter.api.Test;
 
-/** S06 3절(요청 해석)과 4.2 절(압축 협상)의 규칙을 명세 문장에서 직접 시험한다(정답 장면은 S06 HTTP 정답 시험이 맡는다). */
+/** Tests the rules of S06 section 3 (request parsing) and 4.2 (compression negotiation) directly from the specification text; the reference scenes are covered by the S06 HTTP vector test. */
 class HttpRequestRulesTest {
     private static byte[] b(String s) {
         return s.getBytes(StandardCharsets.ISO_8859_1);
@@ -38,7 +38,7 @@ class HttpRequestRulesTest {
         return new String(v, StandardCharsets.ISO_8859_1);
     }
 
-    // ---- T-16 form 부호화 ----
+    // ---- T-16 form encoding ----
 
     @Test
     void formSplitsOnAmpersandAndFirstEquals() {
@@ -76,7 +76,7 @@ class HttpRequestRulesTest {
         assertThat(FormArgs.parse(b("k%65y=v"))).containsOnlyKeys("key");
     }
 
-    // ---- T-9 ~ T-11, T-38 저장소 주소 ----
+    // ---- T-9 ~ T-11, T-38 repository URLs ----
 
     @Test
     void addressRootMatchesOnlyRoot() throws Exception {
@@ -160,7 +160,7 @@ class HttpRequestRulesTest {
         assertThat(q.ambiguous()).isFalse();
     }
 
-    // ---- T-21 상대 기능 ----
+    // ---- T-21 peer capabilities ----
 
     @Test
     void protoWordsSplitOnWhitespace() {
@@ -168,7 +168,7 @@ class HttpRequestRulesTest {
         assertThat(Negotiation.words("")).isEmpty();
     }
 
-    // ---- T-26, T-27 협상 ----
+    // ---- T-26, T-27 negotiation ----
 
     private static Negotiation.Choice pick(String words, String... server) {
         return Negotiation.choose(Negotiation.words(words), List.of(server));

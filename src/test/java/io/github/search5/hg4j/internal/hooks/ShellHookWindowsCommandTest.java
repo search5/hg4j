@@ -23,7 +23,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S03 H-5a: 셸 훅의 명령줄과 {@code HG} 찾기의 Windows 규칙. 실제 Windows 에서 확인한 것은 아니다(순수 함수 시험). */
+/** S03 H-5a: Windows rules for the shell hook command line and for locating {@code HG}. These are pure-function checks and were not run on a real Windows system. */
 class ShellHookWindowsCommandTest {
     @Test
     void posixUsesBinSh() {

@@ -33,7 +33,7 @@ import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** 2026-12-08 명세 정정(FIX-P)의 저장소 단위 규칙. */
+/** Repository-level rules of the FIX-P specification corrections. */
 class FixPRulesTest {
     @TempDir
     Path tmp;
@@ -120,7 +120,7 @@ class FixPRulesTest {
         hg(r, "bookmark", "first");
         Path marks = r.resolve(".hg/bookmarks");
         assertThat(marks).exists();
-        // share 가 쓴 undo 를 원본에 적용하는 모양: "없던 bookmarks" 항목인데 파일은 트랜잭션보다 오래됨
+        // The shape of applying an undo written by share to the original: the entry says "bookmarks did not exist" but the file is older than the transaction
         Files.setLastModifiedTime(marks, FileTime.from(Instant.parse("2000-01-01T00:00:00Z")));
         try (Hg h = Hg.open(r)) {
             h.rollback().call();
@@ -136,7 +136,7 @@ class FixPRulesTest {
         var off = io.github.search5.hg4j.HgLimits.builder().uploadObjectMaxBytes(null).inflatedMaxBytes(null).build();
         assertThat(off.uploadObjectMaxBytes()).isNull();
         assertThat(off.inflatedMaxBytes()).isNull();
-        // S09 L-34b: 0 이하는 설정을 만들 때 거절한다("없음"은 null)
+        // S09 L-34b: zero or negative values are rejected when the configuration is built (null means "no limit")
         for (long bad : new long[] {0, -1}) {
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> io.github.search5.hg4j.HgLimits.builder().uploadObjectMaxBytes(bad).build())
                     .isInstanceOf(IllegalArgumentException.class);
@@ -153,7 +153,7 @@ class FixPRulesTest {
         }
     }
 
-    /** S02 A-36a(2026-12-08): store 의 LFS 객체 폴더와 객체는 store 폴더의 권한을 따른다. */
+    /** S02 A-36a: the store's LFS object directories and objects inherit the permissions of the store directory. */
     @Test
     void lfsObjectsFollowTheStorePermissions() throws Exception {
         Path r = repo("mode");
@@ -170,7 +170,7 @@ class FixPRulesTest {
         }
     }
 
-    /** S16 M-10(2026-12-08): 모르는 syntax 이름은 직전 해석을 유지하고 알리지도 않는다(실제 hg 7.2 도 경고가 없다). */
+    /** S16 M-10: an unknown syntax name keeps the previous syntax and emits no warning (real hg 7.2 does not warn either). */
     @Test
     void anUnknownSyntaxNameInAPatternFileKeepsThePreviousSyntaxSilently() throws Exception {
         Files.writeString(tmp.resolve("pats"), "syntax: glob\nsyntax: relglob\n*.c\n");

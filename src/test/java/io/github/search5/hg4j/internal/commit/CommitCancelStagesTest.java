@@ -48,8 +48,10 @@ import org.junit.jupiter.api.Timeout;
 import vectors.SafeFiles;
 
 /**
- * S14 M-8: LFS 객체 놓기, large file 해시, 내장 줄 끝 필터, 응용 필터 콜백, 훅 실행 중의 취소. 시간에 기대지 않도록 취소 신호는
- * 그 단계가 입력을 읽는 도중이나 콜백 안에서 올린다. 취소되면 changelog, 객체, journal, 잠금이 남지 않는다.
+ * S14 M-8: cancellation during LFS object placement, large-file hashing, the built-in end-of-line filter, application filter
+ * callbacks, and hook execution. To avoid depending on timing, the cancel signal is raised while that stage is reading its input or
+ * inside the callback. A cancelled commit leaves no changelog entry, object, journal or lock behind: the {@code .hg} state stays
+ * byte-identical.
  */
 class CommitCancelStagesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -61,7 +63,7 @@ class CommitCancelStagesTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** {@code SIZE} 바이트의 글; 절반을 읽으면 {@code flag} 를 올린다. */
+    /** Content of {@code SIZE} bytes of letters with periodic newlines; sets {@code flag} once half of it has been read. */
     private static FileContent raising(AtomicBoolean flag) {
         return () -> new InputStream() {
             private int pos;
@@ -164,7 +166,7 @@ class CommitCancelStagesTest {
         }).build()).addChange(new FileChange.Put("q.sql", raising(new AtomicBoolean()), null)));
     }
 
-    /** 셸 훅은 취소로 죽이지 않는다(M-8 은 훅을 들지 않는다). 훅이 끝난 뒤의 취소 확인에서 전부 되돌린다(성공 아니면 불변). */
+    /** A shell hook is not killed by cancellation (M-8 does not cover hooks). The cancellation check after the hook returns rolls everything back, so the outcome is either success or an unchanged repository. */
     @Test
     @Timeout(value = 60, unit = TimeUnit.SECONDS)
     void 셸_훅이_도는_중의_취소는_성공이거나_불변이다() throws Exception {
@@ -191,7 +193,7 @@ class CommitCancelStagesTest {
         }
     }
 
-    /** 닫기 전 Java 훅 안에서 올린 취소: 성공 아니면 불변(M-8). */
+    /** Cancellation raised inside a Java pre-commit hook: the outcome is either success or an unchanged repository (M-8). */
     @Test
     void Java_훅_안에서_올린_취소는_성공이거나_불변이다() throws Exception {
         Path work = SafeFiles.newTempDir("cstage");

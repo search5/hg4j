@@ -33,9 +33,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S07 정답에서 {@code expect: record} 인 4단계(재생기가 판정하지 않고 기록만 하는 단계)를 우리 서버에 실제로 불러 본다.
- * hg 가 내부 오류로 죽은 입력 셋 가운데 fmt-empty-bundle 과 lfs-server-without-extension 은 거절(저장소 불변), fmt-tagsfnodes-unknown 은
- * 명세 C-2 가 허용한 대로 항목을 무시하고 받는다. lfile-server-without-extension 은 hg 처럼 받는다.
+ * Runs the four S07 reference steps marked {@code expect: record} (steps the replayer only records instead of judging) against
+ * our server. Of the inputs that crashed hg with an internal error, fmt-empty-bundle and lfs-server-without-extension must be
+ * rejected with the repository unchanged, and fmt-tagsfnodes-unknown is accepted with its entries ignored, as spec C-2 allows.
+ * lfile-server-without-extension is accepted as hg does. Needs a real hg executable ({@code S07Replay.HG}); skipped without it.
  */
 @Tag("slow")
 @Order(6)
@@ -62,7 +63,7 @@ class S07RecordStepsTest {
                     Got got = S07Replay.call(new PushReceiver(S07Replay.open(repo), new PushPolicy()), step);
                     Map<String, Object> after = S07Replay.state(repo);
                     String name = Json.str(sc.get("name"));
-                    // 정답 kind 가 fail 인 입력(hg 가 내부 오류로 죽음)은 거절하고 저장소 불변이거나 명세가 허용한 수용(C-2)이다
+                    // An input whose reference kind is fail (hg died with an internal error) is either rejected with the repository unchanged, or accepted as the spec allows (C-2)
                     boolean changed = !before.equals(after);
                     boolean accepted = !got.rejected();
                     if (accepted != changed) {

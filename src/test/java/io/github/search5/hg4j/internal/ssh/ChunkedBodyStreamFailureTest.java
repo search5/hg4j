@@ -24,11 +24,12 @@ import java.io.InputStream;
 import org.junit.jupiter.api.Test;
 
 /**
- * S06 T-54, T-57: 두 단계 요청의 몸통을 읽다 접속의 입출력 오류가 나면 {@code streamFailed} 가 서고(호출한 쪽에 던질 것),
- * 몸통의 모양이 틀린 것({@link SshWire.Violation})이나 정상 끝에서는 서지 않는다.
+ * S06 T-54, T-57: when reading the body of a two-phase request hits an I/O error on the connection, {@code
+ * streamFailed} is set (so that it is rethrown to the caller); a malformed body ({@link SshWire.Violation}) or a normal
+ * end does not set it.
  */
 class ChunkedBodyStreamFailureTest {
-    /** 앞 바이트를 준 뒤 입출력 오류를 낸다. */
+    /** An input stream that returns the given leading bytes and then fails with an I/O error. */
     private static InputStream failingAfter(byte[] head) {
         return new InputStream() {
             private final ByteArrayInputStream in = new ByteArrayInputStream(head);

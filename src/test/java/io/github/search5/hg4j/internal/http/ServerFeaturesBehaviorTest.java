@@ -37,10 +37,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code ServerFeatures} 의 필드가 설정에 쓰이고 서버가 읽는 값({@code ServerSettings})에 닿으며, 관찰할 수 있는 것은 실제 서버 응답에
- * 닿는다. 기대값은 실제 hg 7.2 의 {@code hg serve} 를 같은 설정으로 띄워 관찰한 것(2026-12-04): 압축 엔진 목록은 {@code compression=} 줄, strict 는
- * bundle2 의 {@code checkheads} 항목이 빠짐, 끄면 {@code streamreqs=} 줄이 빠짐, {@code disablefullbundle} 이면 {@code --pull} 복제는
- * {@code server has pull-based clones disabled}.
+ * Each {@code ServerFeatures} field is written into the configuration, reaches the values the server reads
+ * ({@code ServerSettings}), and, where observable, shows up in the actual server response.
+ *
+ * <p>The expected values were observed by running a real hg 7.2 {@code hg serve} with the same settings: the
+ * compression engine list appears as the {@code compression=} line; strict mode drops the {@code checkheads} entry
+ * from the bundle2 capabilities; switching streaming off drops the {@code streamreqs=} line; and with
+ * {@code disablefullbundle} a {@code --pull} clone fails with {@code server has pull-based clones disabled}.
  */
 class ServerFeaturesBehaviorTest {
     private static OpenOptions options() {
@@ -68,7 +71,7 @@ class ServerFeaturesBehaviorTest {
             assertThat(s.bundle1()).isFalse();
             assertThat(s.bundle1Push()).isTrue();
             assertThat(s.bundle1Pull()).isFalse();
-            // generaldelta 저장소는 bundle1gd 계열이 bundle1 계열을 이어서 덮어쓴다(push 는 gd 쪽 false, pull 은 gd 쪽 true)
+            // On a generaldelta repository the bundle1gd family overrides the bundle1 family (for push the gd side is false, for pull it is true)
             assertThat(s.acceptsLegacyBundle(true, false)).isTrue();
             assertThat(s.acceptsLegacyBundle(false, false)).isFalse();
             assertThat(s.acceptsLegacyBundle(true, true)).isFalse();
@@ -76,7 +79,7 @@ class ServerFeaturesBehaviorTest {
             assertThat(s.compressionEngines()).containsExactly("zlib", "none");
             assertThat(s.zlibLevel()).isEqualTo(5);
             assertThat(s.zstdLevel()).isEqualTo(9);
-            // 설정 파일에 그대로 쓴 값(서버 밖의 읽는 쪽: 확장과 그 설정)
+            // Values written verbatim to the configuration file, as seen by readers outside the server (extensions and their settings)
             assertThat(hg.config().get("phases", "publish")).isIn("false", "no");
             assertThat(hg.config().get("extensions", "clonebundles")).isNotNull();
             assertThat(hg.config().get("clone-bundles", "auto-generate.formats")).isEqualTo("gzip-v2,zstd-v2");

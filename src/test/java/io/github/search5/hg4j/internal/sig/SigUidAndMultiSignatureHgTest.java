@@ -27,7 +27,10 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S12 V-8b(비 UTF-8 user id)와 B-7(한 줄의 여러 서명은 서명마다 자기 지문). */
+/**
+ * S12 V-8b (a user id that is not UTF-8) and B-7 (several signatures on one line each report their own fingerprint),
+ * checked against real hg.
+ */
 class SigUidAndMultiSignatureHgTest {
     private static String latinKey(SigLab lab, Path home) throws Exception {
         byte[] params = ("%no-protection\nKey-Type: eddsa\nKey-Curve: ed25519\nKey-Usage: sign\nName-Real: café key\n"

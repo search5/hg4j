@@ -41,10 +41,12 @@ import vectors.ArchiveReader;
 import vectors.SafeFiles;
 
 /**
- * S11 C-4(읽기 보강 27번): 검열된 파일 개정의 조회. 저장소는 실제 hg 의 censor 확장으로 만든다(개정 1 의 x 를 검열). 실제 hg 7.2 의 관찰:
- * 기본 정책(abort, warn 도 같음)에서는 검열된 개정을 읽어야 하는 일(cat, diff 의 어느 쪽이든, archive, log --patch, annotate)이
- * {@code abort: censored node} 이고 읽지 않는 일(manifest, files, status, log 의 경로 이력, 다른 개정의 cat)은 그대로이다.
- * {@code censor.policy=ignore} 이면 검열된 개정의 내용이 빈 글이다(cat 은 빈 출력, diff 는 빈 쪽과 비교, archive 는 빈 파일).
+ * S11 C-4 (read hardening item 27): querying a censored file revision. The repository is made with real hg's censor extension (x of
+ * revision 1 is censored). Observed with real hg 7.2: under the default policy (abort; warn behaves the same), any operation that has
+ * to read the censored revision (cat, diff on either side, archive, log --patch, annotate) fails with {@code abort: censored node},
+ * while operations that do not read it (manifest, files, status, path history in log, cat of another revision) are unaffected. With
+ * {@code censor.policy=ignore} the content of the censored revision is empty (cat prints nothing, diff compares against an empty
+ * side, archive produces an empty file).
  */
 class S11CensoredReadTest {
     private static OpenOptions options() {
@@ -111,23 +113,23 @@ class S11CensoredReadTest {
                         in.readAllBytes();
                     }
                 });
-                // 이웃 개정은 읽힌다
+                // neighboring revisions can be read
                 assertThat(new String(h.cat().setRevision(n0).setPath("x").call(), StandardCharsets.UTF_8)).isEqualTo("secret1\n");
                 assertThat(new String(h.cat().setRevision(n2).setPath("x").call(), StandardCharsets.UTF_8)).isEqualTo("three\n");
                 assertThat(new String(h.cat().setRevision(n1).setPath("y").call(), StandardCharsets.UTF_8)).isEqualTo("keep\n");
-                // diff: 검열된 개정이 어느 쪽이든 읽어야 하므로 거절(hg 는 abort)
+                // diff: rejected, because the censored revision must be read whichever side it is on (hg aborts)
                 expectCensored(() -> diffText(h, n0, n1));
                 expectCensored(() -> diffText(h, n1, n2));
-                // 검열된 개정을 거치지 않는 비교는 된다(hg diff -r 0 -r 2 도 성공)
+                // a comparison that does not go through the censored revision works (hg diff -r 0 -r 2 succeeds too)
                 assertThat(diffText(h, n0, n2)).contains("-secret1\n").contains("+three\n");
-                // archive: 거절하고 아무것도 남기지 않는다
+                // archive: rejected, and nothing is left behind
                 Path out = work.resolve("a.tar");
                 expectCensored(() -> h.archive().setRevision(new RevisionSelector.Node(n1)).setFormat(ArchiveFormat.TAR).setDestination(out).call());
                 assertThat(out).doesNotExist();
                 Path files = work.resolve("af");
                 expectCensored(() -> h.archive().setRevision(new RevisionSelector.Node(n1)).setFormat(ArchiveFormat.FILES).setDestination(files).call());
                 assertThat(files).doesNotExist();
-                // 읽지 않는 일은 된다
+                // operations that do not read it work
                 List<String> names = new ArrayList<>();
                 try (var m = h.manifest().setRevision(n1).call()) {
                     m.forEach(e -> names.add(e.toString()));
@@ -152,7 +154,7 @@ class S11CensoredReadTest {
         }
     }
 
-    /** ignore 가 아닌 값(warn, bogus, IGNORE, Ignore)은 오류가 아니라 abort 와 같다. */
+    /** A value other than ignore (warn, bogus, IGNORE, Ignore) is not an error but behaves like abort. */
     @Test
     void policyValuesOtherThanIgnoreBehaveAsAbort() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -184,12 +186,12 @@ class S11CensoredReadTest {
                 assertThat(h.cat().setRevision(n1).setPath("x").size()).isZero();
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 assertThat(h.cat().setRevision(n1).setPath("x").copyTo(o)).isZero();
-                // hg diff -r 0 -r 1: 빈 쪽과 비교, hg diff -r 1 -r 2: 빈 쪽에서 three
+                // hg diff -r 0 -r 1: compared against the empty side; hg diff -r 1 -r 2: three from the empty side
                 String d01 = diffText(h, n0, n1);
                 assertThat(d01).contains("@@ -1,1 +0,0 @@").contains("-secret1\n");
                 String d12 = diffText(h, n1, n2);
                 assertThat(d12).contains("@@ -0,0 +1,1 @@").contains("+three\n");
-                // archive: 빈 파일
+                // archive: an empty file
                 Path out = work.resolve("a.tar");
                 h.archive().setRevision(new RevisionSelector.Node(n1)).setFormat(ArchiveFormat.TAR).setDestination(out).setMeta(false).setPrefix(".").call();
                 var entries = ArchiveReader.read(out, "tar");

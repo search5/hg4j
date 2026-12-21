@@ -25,10 +25,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 힙에 올리지 않는 큰 개정의 적용({@code ChangeApplier.addLarge}, 바탕 글 임시 파일과 새 글 임시 파일을 함께
- * 둔다) 도중 실제 ENOSPC. 저장소를 작은 tmpfs 에 두고 9 MiB 파일의 7바이트 수정(delta 는 작지만 바탕이 8 MiB 를 넘어 큰 길로 간다)을 push
- * 한다. 바탕 글 사본(9 MiB)이 만들어진 뒤 새 글(9 MiB)을 쓰다 디스크가 찬다. push 는 실패하고, 저장소는 push 전과 같고, 남는 임시 파일이
- * 없고, 서버는 살아 이어서 작은 push 를 받아야 한다. 같은 장면을 넉넉한 크기에서 하면 성공함을 대조로 본다(실패가 공간 때문임).
+ * Real ENOSPC during the application of a large revision that is not held on the heap ({@code ChangeApplier.addLarge}, which keeps a
+ * base-text temporary file and a new-text temporary file together). The repository sits on a small tmpfs and a 7-byte edit of a 9 MiB
+ * file is pushed (the delta is small, but the base exceeds 8 MiB so it takes the large path). After the copy of the base text (9 MiB)
+ * is made, the disk fills while the new text (9 MiB) is written. The push must fail, the repository must equal its state before the
+ * push, no temporary files may remain, and the server must stay alive and accept a small push afterwards. As a control, the same scene
+ * at a generous size succeeds (showing that the failure is due to space).
  */
 @Tag("serial")
 class NoSpaceLargeRevisionDockerTest {
@@ -62,7 +64,7 @@ class NoSpaceLargeRevisionDockerTest {
                     Thread.sleep(200);
                 }
                 String url = "http://" + box.ip() + ":8000/";
-                // 저장소를 연 뒤 받은 몸통과 임시 파일이 들어갈 자리가 이 크기에서 모자란지: 바탕 사본과 새 글이 각각 약 9 MiB
+                // whether, at this size, there is not enough room for the received body and temporary files after the repository is opened: the base copy and the new text are about 9 MiB each
                 String before = box.sh(LIST);
                 DockerEnv.Run push = DockerEnv.hg(work, "-R", src.toString(), "push", url);
                 System.out.println("ENOSPC large " + size + ": rc=" + push.code() + " " + push.all() + "\n server log: "

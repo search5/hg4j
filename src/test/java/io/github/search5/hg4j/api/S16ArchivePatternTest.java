@@ -33,7 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S16 4절(M-3, M-6, M-6a, M-8): archive 의 포함과 제외에서 {@code set:} 과 모양 파일, 틀린 모양의 오류. */
+/** S16 section 4 (M-3, M-6, M-6a, M-8): {@code set:} filesets and pattern files in archive includes and excludes, and the errors for malformed patterns. */
 class S16ArchivePatternTest {
     private Path work;
     private Path repo;

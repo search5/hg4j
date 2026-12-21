@@ -39,8 +39,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * S05 W-38 과 W-14, S11 R-5a(477번 12400): HTTP 전송 층을 거친 {@code batch} 의 빈 항목과 {@code lookup}(감춘 개정을
- * 가리키는 {@code x} 접두 포함)의 답을 {@code hg serve} 와 견준다.
+ * S05 W-38 and W-14, S11 R-5a: compares with {@code hg serve} the empty entries of {@code batch} and the answers of {@code lookup}
+ * (including an {@code x} prefix that names a hidden revision) when they go through the HTTP transport layer.
  */
 @Tag("serial")
 class HttpBatchLookupHgTest {
@@ -89,12 +89,12 @@ class HttpBatchLookupHgTest {
             try (MiniContainer ours = new MiniContainer(server::service);
                     RemoteFixtures.HgServe theirs = new RemoteFixtures.HgServe(work, dir, List.of("web.allow-push=*"))) {
                 for (String[] q : requests) {
-                    // 해석할 수 없는 batch 는 쓰기로 본다(S06 5.2): GET 이면 405 이므로 batch 는 POST 로 견준다
+                    // a batch that cannot be parsed is treated as a write (S06 5.2): GET would give 405, so batch is compared with POST
                     String method = q[0].equals("batch") ? "POST" : "GET";
                     String want = get(client, theirs.port, q[0], q[1], method);
                     String got = get(client, ours.port(), q[0], q[1], method);
                     if (want.startsWith("500 ") && got.startsWith("500 ")) {
-                        continue; // 실패의 본문은 같게 두지 않는다(S06 의 고정 글)
+                        continue; // the body of a failure is not required to match (fixed text in S06)
                     }
                     if (!want.equals(got)) {
                         diffs.add(q[0] + " " + q[1] + "\n  hg: " + want + "\n  우리: " + got);

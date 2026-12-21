@@ -35,10 +35,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SSH getbundle 인자의 모양(읽기 규칙 빈틈 R3b1-12, S06 T-47; V09). 기대값은 실제 hg 7.2 와 Rust 7.2.4 의 {@code serve --stdio} 를
- * 같은 저장소(공개 아님 draft 하나와 그 위의 secret 하나)에 같은 입력으로 실행해 관찰한 것이다(2026-12-04): 모르는 인자는 무시하고 오류
- * 채널에 경고 한 줄, heads 가 없거나 비면 보이는 모든 head, common 의 모르는 node 와 안 보이는 node 는 같은 응답(존재가 새지 않음),
- * heads 에 안 보이는 node 는 fail, 대문자 16진은 받음, common 과 heads 가 같으면 빈 bundle.
+ * Shapes of SSH getbundle arguments (read-rule gap R3b1-12, S06 T-47; V09). The expected values were observed by
+ * running {@code serve --stdio} of real hg 7.2 and Rust 7.2.4 on the same repository (one non-public draft with one
+ * secret on top) with the same input. Unknown arguments are ignored with one warning line on the error channel; a
+ * missing or empty heads means all visible heads; an unknown node and an invisible node in common give the same
+ * response (so existence does not leak); an invisible node in heads fails; upper-case hex is accepted; and equal common
+ * and heads give an empty bundle.
  */
 class SshGetbundleArgsTest {
     private static Path work;

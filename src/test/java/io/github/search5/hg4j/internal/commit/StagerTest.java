@@ -25,7 +25,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 파일 개정 저장 글의 머리 규칙(S01 F-35)과 4 MiB 넘는 내용의 파일 흘림(S14 M-1). */
+/** {@code Stager}: the header rule for stored file-revision text (S01 F-35), and spilling content larger than 4 MiB to a temporary file (S14 M-1). */
 class StagerTest {
     private static byte[] b(String s) {
         return s.getBytes(StandardCharsets.ISO_8859_1);

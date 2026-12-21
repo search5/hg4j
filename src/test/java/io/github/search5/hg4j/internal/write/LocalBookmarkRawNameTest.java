@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 로컬 bookmark 연산이 UTF-8 아닌 이름 줄({@code n\xe9w})이 든 파일을 만날 때. 실제 hg 7.2 관찰(2026-12-05, 로컬
- * 명령): 이름은 풀어서(기본 ISO-8859-1) {@code néw} 로 찾고, 파일을 바꾸는 연산(다른 이름 만들기, 옮기기, 지우기, 이름 바꾸기)은 모든 줄을
- * UTF-8 로 다시 쓴다. 없는 이름을 지우는 요청은 거절하고 파일을 그대로 둔다.
+ * When a local bookmark operation meets a file with a non-UTF-8 name line ({@code n\xe9w}). Observed on real hg 7.2 (local command): the name is
+ * decoded (default ISO-8859-1) and found as {@code néw}, and operations that change the file (creating another name, moving, deleting, renaming) rewrite
+ * every line as UTF-8. A request to delete a missing name is rejected and the file is left as is.
  */
 class LocalBookmarkRawNameTest {
     private static final HexFormat HEX = HexFormat.of();

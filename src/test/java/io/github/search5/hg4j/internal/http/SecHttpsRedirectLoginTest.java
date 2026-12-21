@@ -34,7 +34,7 @@ import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import org.junit.jupiter.api.Test;
 
-/** S08 R-24: https 원격의 wire 요청이 다른 https origin 으로 redirect 되면 원본의 자격이 따라가지 않는다. */
+/** S08 R-24: when a wire request to an https remote is redirected to a different https origin, the original credentials do not follow it. */
 class SecHttpsRedirectLoginTest {
     private static HttpsServer server(SSLContext tls, List<String> seen, String redirectTo) throws Exception {
         HttpsServer s = HttpsServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -46,7 +46,7 @@ class SecHttpsRedirectLoginTest {
                 h.sendResponseHeaders(401, -1);
             } else if (h.getRequestHeaders().getFirst("Authorization") == null) {
                 h.getResponseHeaders().set("WWW-Authenticate", "Basic realm=\"x\"");
-                h.sendResponseHeaders(401, -1); // 자격을 먼저 붙이게 한 뒤 redirect 한다
+                h.sendResponseHeaders(401, -1); // first challenge so the client attaches credentials, and only then redirect
             } else {
                 h.getResponseHeaders().set("Location", redirectTo + "?" + h.getRequestURI().getRawQuery());
                 h.sendResponseHeaders(302, -1);

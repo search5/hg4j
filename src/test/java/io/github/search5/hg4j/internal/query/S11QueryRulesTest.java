@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S11 규칙 중 정답에 없는 것: T-1(줄 나누기), V-6(범위 사이에 새지 않음), R-2, R-5(U-S11-10 B), D-5(쓰지 않음), S02 A-55(범위 밖 linkrev). */
+/** S11 rules that the expected answers do not cover: T-1 (line splitting), V-6 (no leakage between ranges), R-2, R-5 (U-S11-10 B), D-5 (unused), and S02 A-55 (out-of-range linkrev). */
 class S11QueryRulesTest {
     private static final HexFormat HEX = HexFormat.of();
 
@@ -65,19 +65,20 @@ class S11QueryRulesTest {
             }
             assertThat(names).containsKeys("cr", "a\tb", "", "crlf", "last");
             assertThat(names).doesNotContainKeys("mid", "x", "\tx");
-            // U+00A0 은 구분이 아니라 node 칸의 일부이므로 줄 전체가 무시된다
+            // a non-breaking space (U+00A0) is part of the node column rather than a separator, so the whole line is ignored
             assertThat(names.keySet()).noneMatch(n -> n.contains("nb"));
             assertThat(names.get("cr")).isTrue();
         });
     }
 
-    // S02 A-55: changelog 개수 이상(또는 음수)인 filelog linkrev 의 개정은 이력 열거에서 없는 것으로 본다(예외도, 유령 changeset 도 없음)
+    // S02 A-55: a filelog revision whose linkrev is at or beyond the changelog length (or negative) is treated as absent from history
+    // enumeration: no exception is thrown and no phantom changeset appears
     @Test
     void aFilelogRevisionWithAnOutOfRangeLinkrevIsLeftOutOfTheHistory() throws Exception {
         withCopy("basic", repo -> {
             Query q0 = Query.of(open(repo), io.github.search5.hg4j.HgScope.INCLUDING_SECRET);
             int tip = q0.tipRev();
-            // 이름이 단순한 파일(영문 소문자, 점, 숫자만) 하나를 고른다
+            // pick one file whose name is simple (lowercase letters, dots and digits only)
             byte[] path = q0.tree(tip, new byte[0], 0, new byte[0], -1, true).stream()
                     .filter(i -> i.kind() == 'f' || i.kind() == 'l' || i.kind() == 'x')
                     .map(Query.TreeItem::key).filter(k -> new String(k, StandardCharsets.UTF_8).matches("[a-z0-9][a-z0-9._]*")).findFirst()
@@ -170,7 +171,7 @@ class S11QueryRulesTest {
     void scopesDoNotLeakThroughSharedState() throws Exception {
         withCopy("basic", repo -> {
             RepoState st = open(repo);
-            // 먼저 secret 포함 범위를 계산해 캐시를 채운 뒤 기본 범위를 읽는다(반대 순서도)
+            // fill the caches with the secret-including scope first, then read the default scope (and the reverse order)
             List<Query.TagEntry> withSecret = Query.of(st, io.github.search5.hg4j.HgScope.INCLUDING_SECRET).tags();
             List<Query.TagEntry> dflt = Query.of(st, io.github.search5.hg4j.HgScope.VISIBLE).tags();
             assertThat(dflt).hasSizeLessThanOrEqualTo(withSecret.size());

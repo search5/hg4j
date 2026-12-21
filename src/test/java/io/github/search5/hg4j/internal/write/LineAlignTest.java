@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-/** manifest 의 delta 는 줄 경계에서 시작하고 끝나야 한다(S01 F-41): 바이트 단위 delta 를 줄에 맞춘 결과를 무작위로 확인한다. */
+/** A manifest delta must start and end on line boundaries (S01 F-41): randomly checks the result of aligning a byte-level delta to lines. */
 class LineAlignTest {
     private static String line(Random r, int maxLen) {
         StringBuilder sb = new StringBuilder();
@@ -106,7 +106,7 @@ class LineAlignTest {
                     case 0 -> nl.remove(at);
                     case 1 -> nl.add(at, line(r, maxLen));
                     case 2 -> {
-                        // 줄 안의 글자 몇 개만 바꾼다: 바이트 delta 는 줄 가운데서 시작하고 끝난다
+                        // Change only a few characters inside a line: the byte delta starts and ends in the middle of the line
                         String s = nl.get(at);
                         int p = r.nextInt(s.length() - 1);
                         nl.set(at, s.substring(0, p) + (char) ('A' + r.nextInt(20)) + s.substring(p + 1));

@@ -32,8 +32,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-49(S16 4.3 M-6c): 파일 집합 식 {@code size()} 의 숫자 꼴(밑줄, 부호, 지수 꼴, 선행 0, 매우 큰 값, 음수, 공백,
- * 소수점, 단위 대소문자)을 실제 hg 7.2 의 {@code hg files -r 0 'set:size(...)'} 와 견준다(성공이면 고른 파일 목록, 실패이면 오류).
+ * R3b2-49 (S16 4.3 M-6c): compares the number shapes accepted by the fileset expression {@code size()} (underscores, signs,
+ * exponent forms, leading zeros, very large values, negatives, whitespace, decimal points, unit case) with the real hg 7.2
+ * {@code hg files -r 0 'set:size(...)'}. On success the selected file lists must match; on failure both must report an error.
+ * Skipped without hg.
  */
 class FilesetSizeShapesHgTest {
     private static final long[] SIZES = {0, 5, 999, 1000, 1001, 1024, 1025, 5000, 1048576, 1572864};
@@ -89,7 +91,7 @@ class FilesetSizeShapesHgTest {
             "1_000_0", "1__0", "_1", "1_", "0x10", "1,000", "１", "1k ", " >5", "> 5", ">5 ", "1e0", "5.", ".5k", "2g", "99999999999999999999",
             "9223372036854775807", "9223372036854775808", ">=0", "<=0", "1000-1001", "1001-1000", "1.k", "5.k", ">1.k", "1.m"};
 
-    /** S16 M-6c(2026-12-08): hg 가 파이썬 숫자 글이라 받지만 도움말에 없는 모양. 이 서버는 거절한다. */
+    /** S16 M-6c: shapes that hg accepts only because it parses them as Python number text, although its help does not document them. This library rejects them. */
     private static final java.util.Set<String> REFUSED_HERE = java.util.Set.of("1_000", "+5", "1_0", "1_000_0", "1.k", ">1.k", "1.m", "5.k");
 
     @Test

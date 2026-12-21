@@ -24,8 +24,9 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 /**
- * 메모리 구조를 바꾼 {@link LineMerge}(세는 판과 정확한 크기 쓰기 판)가 이전 구현({@link LineMergeReference})과 결과 글과 충돌 여부가
- * 바이트까지 같음을 무작위 세 글로 본다. 충돌 여부만 구하는 {@link LineMerge#conflicts} 도 같은 값을 줘야 한다.
+ * Checks with random three-way inputs that {@link LineMerge}, whose memory layout was changed (a counting variant and a variant
+ * that writes with the exact size), gives the same result text and conflict flag, byte for byte, as the previous implementation
+ * ({@link LineMergeReference}). {@link LineMerge#conflicts}, which only computes whether there is a conflict, must give the same value.
  */
 class LineMergeDifferentialTest {
     private static byte[] join(List<String> lines, boolean endNl, String eol) {

@@ -39,7 +39,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * P1: manifest 와 filelog 개정을 나란히 처리하는 받기가 차례대로 처리한 것과 같다: 같은 저장소 내용(색인, 자료, fncache; undo 는 따로 줄 순서까지 비교), 실제 hg verify 통과, 망가진 번들은 같은 오류.
+ * P1: receiving with manifest and filelog revisions processed in parallel gives the same result as sequential processing: identical repository content (index, data, fncache; the undo files are additionally compared down to line order), a pass from a real {@code hg verify}, and the same error for a corrupted bundle.
  */
 @Tag("slow")
 class ParallelIngestTest {
@@ -60,7 +60,7 @@ class ParallelIngestTest {
         return files.toString();
     }
 
-    /** 새 빈 저장소(hg init 한 것의 사본)에 번들을 받는다. 성공하면 "ok: 저장소 내용", 실패하면 오류의 종류와 글. */
+    /** Receives the bundle into a copy of a fresh empty repository (created by {@code hg init}). Returns {@code "ok: "} followed by a description of the repository content on success, or the exception class and message plus the content description on failure. */
     private static String receive(Path empty, Path work, Path bundle, int lanes) throws Exception {
         Path dest = work.resolve("d" + lanes + "-" + System.nanoTime());
         copyTree(empty, dest);
@@ -118,7 +118,7 @@ class ParallelIngestTest {
                 for (int lanes : new int[] {2, 3, 5}) {
                     assertThat(receive(empty, dir, bundle, lanes)).as(shape[0] + " 줄 " + lanes).isEqualTo(serial);
                 }
-                // 받은 저장소는 실제 hg 가 온전하다고 본다
+                // a real hg considers the resulting repository sound
                 Path dest = dir.resolve("verified-" + shape[0]);
                 copyTree(empty, dest);
                 OpenRepo open = OpenRepo.open(dest, HgEnvironment.builder().build());
@@ -171,14 +171,14 @@ class ParallelIngestTest {
         }
     }
 
-    /** {@code undo} 와 {@code undo.backupfiles} 의 줄을 그대로 이은 글. */
+    /** The lines of {@code undo} and {@code undo.backupfiles} concatenated as is. */
     private static String undoLists(Path repo) throws IOException {
         Path store = repo.resolve(".hg").resolve("store");
         return Files.readString(store.resolve("undo"), java.nio.charset.StandardCharsets.ISO_8859_1) + "----\n"
                 + Files.readString(store.resolve("undo.backupfiles"), java.nio.charset.StandardCharsets.ISO_8859_1);
     }
 
-    /** 파일 40개를 200 개 개정에 걸쳐 바꾼 번들; 몇 파일은 중간에 inline 한도를 넘어 분리 전환한다. */
+    /** Builds a bundle that changes 40 files across 200 revisions; some files outgrow the inline revlog limit midway and switch to separate data files. */
     private static Path manyFilesBundle(Path dir) throws Exception {
         Path src = dir.resolve("src40");
         Path bundle = dir.resolve("src40.hg");

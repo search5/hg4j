@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 술어 인자와 연산자 자리의 식 오류 글을 실제 hg 7.2 의 {@code hg files 'set:...'} 와 견준다. */
+/** Compares the error texts for bad predicate arguments and operator positions in fileset expressions with those of the real hg 7.2 {@code hg files 'set:...'}. Skipped without hg. */
 class FilesetErrorTextHgTest {
     private static final String[] EXPRESSIONS = {
         "size(a-b)", "size(not x)", "size(a, b)", "size(f())", "size()", "size(x:1)", "size(re:1)", "size(path:1)", "size(-1)",
@@ -37,7 +37,7 @@ class FilesetErrorTextHgTest {
         "binary() not binary()", "binary() !binary()", "a not", "(a not b)", "binary() (binary())", "(a) (b)", "'a' (b)", "(a):b",
         "a:b:c", "(a) (b", "(a) (b) )", "(a) :", "binary() binary()", "(a b)", "(a \"b\")", "binary((a) b)", "(a", "(a:b c)",
         "path:(a)", "path:((a))", "path:((a)", "path:()", "zz:(a)", "path:(a b)", "-", "(-)", "- a", "a or -",
-        // 문법 오류의 자리(바이트 위치; 따옴표 글은 내용의 처음)
+        // Positions of syntax errors (byte offsets; for quoted strings, the start of the content)
         "all() all()", "(all() all())", "(all()", "all())", "all() not", "all() and", "and all()", "()", "  ()", "!", "-", " -", " - a",
         "all() ||", "\"abc", " r\"abc", "all() ,", ",", "$", "all() $", "size(", "size(1", "size(1 2)", "all( )x", "a b", "all() - ",
         "(a)(", "x:(", "a !b", "a \"bb\"", "(a \"bb\")", "\u00e9 \u00e9", "\u00e9 $", ")", "a)", "( a"
@@ -74,7 +74,7 @@ class FilesetErrorTextHgTest {
         }
     }
 
-    /** {@code revs}, {@code status} 안쪽 식의 오류는 개정을 푼 뒤에 알린다. 평가까지 해야 나는 오류의 차례를 견준다. */
+    /** Errors in expressions nested inside {@code revs} and {@code status} are reported only after the revisions are resolved. This compares the order of errors that appear only once the expression is evaluated. */
     @Test
     void errorOrderOfNestedExpressionsMatchesRealHg() throws Exception {
         assumeTrue(TestHg.available());

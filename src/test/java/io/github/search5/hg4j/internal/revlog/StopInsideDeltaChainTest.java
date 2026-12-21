@@ -39,8 +39,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 한 개정을 복원하는 delta 사슬 안의 확인 지점: 사슬 길이만큼 확인 지점이 불리고, 지정한 번째에서 마감이 지나거나
- * 인터럽트되면 그 자리에서 끝나며(더 부르지 않음) 형식 오류로 바뀌지 않는다. 마감 칸이 없는 스레드에서는 아무 일도 없다.
+ * Checkpoints inside the delta chain that restores one revision: the checkpoint is invoked once per chain link, and when the deadline passes or the thread is
+ * interrupted at the designated invocation the call ends there (no further invocations) and is not turned into a format error. On a thread without a deadline slot nothing happens.
  */
 @Tag("serial")
 @SuppressWarnings("try")
@@ -119,7 +119,7 @@ class StopInsideDeltaChainTest {
     }
 
     private void stops(Work w) throws Exception {
-        w.run(); // 데우기
+        w.run(); // warm up
         count(0, () -> { });
         try (var s = StopCheck.open(Duration.ofMinutes(5))) {
             w.run();
@@ -143,7 +143,7 @@ class StopInsideDeltaChainTest {
         assertThat(polls.get()).isEqualTo(at);
         Thread.interrupted();
         HeapInjection.at = null;
-        w.run(); // 멈춘 뒤에도 같은 색인이 멀쩡하다
+        w.run(); // the same index is still intact after stopping
     }
 
     @Test

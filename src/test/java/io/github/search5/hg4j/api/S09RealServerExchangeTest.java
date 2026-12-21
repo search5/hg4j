@@ -49,10 +49,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V28: 이 라이브러리의 클라이언트가 실제 hg(표준 7.2 와 Rust 7.2.4)의 largefiles 와 lfs 확장을 켠 서버(HTTP: {@code hg serve},
- * SSH: {@code hg -R 경로 serve --stdio})에서 largefile 과 LFS 객체를 받는 교환(S08 R-90, R-93). 받은 저장소는 실제 hg 로
- * 확인하고, 같은 서버에서 실제 hg 클라이언트가 받은 것과 견준다. hg 의 사용자 캐시(largefiles.usercache, lfs.usercache)와
- * XDG_CACHE_HOME 은 시험 폴더로 돌린다.
+ * V28: exchange in which this library's client receives largefile and LFS objects from a real hg (standard 7.2 and Rust 7.2.4)
+ * server with the largefiles and lfs extensions enabled (HTTP: {@code hg serve}, SSH: {@code hg -R path serve --stdio}) (S08 R-90,
+ * R-93). The received repository is checked with real hg and compared with what a real hg client receives from the same server.
+ * hg's user caches (largefiles.usercache, lfs.usercache) and XDG_CACHE_HOME are redirected into the test folder.
  */
 @Tag("serial")
 class S09RealServerExchangeTest {
@@ -72,7 +72,7 @@ class S09RealServerExchangeTest {
     private static String oidLfs1;
     private static String oidLfs2;
 
-    // ---- 도구
+    // ---- helpers
 
     private record Run(int code, String out) {}
 
@@ -140,7 +140,7 @@ class S09RealServerExchangeTest {
         return out;
     }
 
-    /** LFS 객체 폴더({@code <앞 두 글자>/<나머지>})의 oid 들. */
+    /** The oids in the LFS object folder ({@code <first two characters>/<rest>}). */
     private static Set<String> oids(Path dir) throws IOException {
         Set<String> out = new TreeSet<>();
         if (Files.isDirectory(dir)) {
@@ -188,7 +188,7 @@ class S09RealServerExchangeTest {
         ok(hg(PY, srv, h, "commit", "-m", "two", "-d", "1 0"), "c2");
         Files.write(srv.resolve("data.lfs"), lfs2);
         ok(hg(PY, srv, h, "commit", "-m", "three", "-d", "2 0"), "c3");
-        // 두 사용자 캐시를 서버가 쓰지 않게 비운다(저장소 안 객체만 서빙: 캐시는 따로 시험)
+        // empty both user caches so the server cannot use them (only objects inside the repository are served; caches are tested separately)
         SafeFiles.deleteTree(h.resolve("lfuc"));
         SafeFiles.deleteTree(h.resolve("lfsuc"));
         assertThat(names(srv.resolve(".hg/largefiles"), "[0-9a-f]{40}")).containsExactlyInAnyOrder(shaV1, shaV2, shaOther);
@@ -202,9 +202,9 @@ class S09RealServerExchangeTest {
         }
     }
 
-    // ---- 서버 복사본
+    // ---- server copies
 
-    /** 서버 저장소 복사본(자기 사용자 캐시 폴더, 비어 있음). */
+    /** A copy of the server repository (with its own, empty user cache folder). */
     private static Path copyOfServer(String name) throws Exception {
         Path dst = work.resolve(name);
         copyTree(srv, dst);
@@ -254,7 +254,7 @@ class S09RealServerExchangeTest {
             return "ssh://u@127.0.0.1:" + ssh.port + "/" + rel;
         }
 
-        /** SSH 로는 LFS 객체가 가지 않으므로(L-39) 같은 저장소의 HTTP 서버 주소를 준다. */
+        /** LFS objects do not travel over SSH (L-39), so the HTTP server address of the same repository is supplied. */
         public String lfsUrl() {
             return "http://127.0.0.1:" + lfsServe.port + "/.git/info/lfs";
         }
@@ -265,7 +265,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    // ---- 우리 클라이언트
+    // ---- our client
 
     private static PullResult ourPull(Remote remote, Path target) throws Exception {
         HgEnvironment env = HgEnvironment.builder().addressPolicy(AddressPolicy.builder().allow("127.0.0.1").build()).build();
@@ -294,7 +294,7 @@ class S09RealServerExchangeTest {
         for (String sha : expectLf) {
             assertThat(hex("SHA-1", Files.readAllBytes(target.resolve(".hg/largefiles").resolve(sha)))).isEqualTo(sha);
         }
-        // 받은 저장소를 실제 hg 가 읽는다: verify 와 largefiles 확인, 갱신하면 내용이 나온다(캐시는 시험 폴더)
+        // real hg reads the received repository: verify and the largefiles check; updating produces the content (the cache is in the test folder)
         Path h = home("client-" + target.getFileName());
         ok(hg(PY, target, h, "-R", target.toString(), "verify", "-q"), "verify");
         ok(hg(PY, target, h, "-R", target.toString(), "verify", "--large", "--lfa", "-q"), "verify --large --lfa");
@@ -310,7 +310,7 @@ class S09RealServerExchangeTest {
         return new TreeSet<>(List.of(s));
     }
 
-    // ---- 시험
+    // ---- tests
 
     @Test
     void ourClientReceivesLargefilesAndLfsFromPythonServeOverHttp() throws Exception {
@@ -334,7 +334,7 @@ class S09RealServerExchangeTest {
         check(RUST, true, srv, set(shaV1, shaV2, shaOther), set(oidLfs1, oidLfs2));
     }
 
-    /** 실제 hg 클라이언트가 같은 서버에서 받는 것(꼭대기 개정이 쓰는 객체)은 우리가 받은 것의 부분집합이다. */
+    /** What a real hg client receives from the same server (the objects used by the top revision) is a subset of what we received. */
     @Test
     void realClientsReceiveASubsetOfWhatOurClientReceives() throws Exception {
         for (String bin : new String[] {PY, RUST}) {
@@ -355,7 +355,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    /** 서버에 largefile 하나가 없으면(statlfile 이 1) 그 객체만 못 받은 것으로 알리고 pull 은 성공한다. */
+    /** When the server lacks one largefile (statlfile answers 1), only that object is reported as not received and the pull succeeds. */
     @Test
     void aLargefileMissingOnTheServerIsListedAndTheRestIsReceived() throws Exception {
         Path bad = copyOfServer("srv-missing");
@@ -375,7 +375,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    /** 서버의 largefile 내용이 해시와 다르면 받는 쪽이 SHA-1 로 거절하고 저장소에 남기지 않는다. */
+    /** When the server's largefile content differs from its hash, the receiver rejects it by SHA-1 and leaves nothing in the repository. */
     @Test
     void aCorruptLargefileOnTheServerIsRejectedByTheClientAndNotKept() throws Exception {
         Path bad = copyOfServer("srv-corrupt");
@@ -396,7 +396,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    /** 서버에 LFS 객체가 없으면 batch 가 객체별 오류로 답하고 그 객체만 못 받은 것으로 알린다. */
+    /** When the server has no LFS object, batch answers with a per-object error and only that object is reported as not received. */
     @Test
     void anLfsObjectMissingOnTheServerIsListed() throws Exception {
         Path bad = copyOfServer("srv-lfsmissing");
@@ -412,7 +412,7 @@ class S09RealServerExchangeTest {
         assertThat(oids(target.resolve(".hg/store/lfs/objects"))).isEqualTo(set(oidLfs2));
     }
 
-    // ---- 받는 도중의 끊김과 서버 쪽 변화, 동시 받기, lfpull 집합
+    // ---- interruptions while receiving, changes on the server side, concurrent receiving, the lfpull set
 
     private static HgEnvironment localEnv() {
         return HgEnvironment.builder().addressPolicy(AddressPolicy.builder().allow("127.0.0.1").build()).build();
@@ -442,7 +442,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    /** 실제 hg 서버의 getlfile 몸통이 중간에 끊기면 그 객체만 DISCONNECTED 이고 나머지는 받으며, 다시 받으면 채워진다. */
+    /** When the getlfile body of a real hg server is cut off midway, only that object is DISCONNECTED and the rest are received; receiving again fills it in. */
     @Test
     void aGetlfileCutInTheMiddleIsReportedAsDisconnectedAndARetryWorks() throws Exception {
         try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(PY, work, srv, List.of());
@@ -461,7 +461,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    /** SSH 에서 getlfile 몸통이 중간에 끊기면 틀린 내용은 남지 않고 못 받은 것을 모두 알리며, 다시 받으면 채워진다. */
+    /** When the getlfile body is cut off midway over SSH, no wrong content remains and all objects not received are reported; receiving again fills them in. */
     @Test
     void aGetlfileCutInTheMiddleOverSshKeepsNothingWrongAndARetryWorks() throws Exception {
         java.util.concurrent.atomic.AtomicLong allowance = new java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE);
@@ -478,7 +478,7 @@ class S09RealServerExchangeTest {
                         to.flush();
                     }
                 } catch (IOException e) {
-                    // 연결이 닫힘
+                    // the connection closed
                 }
             });
             feed.setDaemon(true);
@@ -507,7 +507,7 @@ class S09RealServerExchangeTest {
             io.github.search5.hg4j.api.Hg.init().setDirectory(target).call().close();
             try (var h = io.github.search5.hg4j.api.Hg.open(target, OpenOptions.defaults().environment(localEnv()))) {
                 h.pull().setSource(url).setCredentials(key).setFetchObjects(false).call();
-                allowance.set(60_000); // 첫 largefile 몸통(200,000 바이트 이상) 안에서 끊는다
+                allowance.set(60_000); // cut inside the body of the first largefile (200,000 bytes or more)
                 var cut = h.fetchObjects().setSource(url).setCredentials(key).setTimeout(Duration.ofSeconds(60)).call();
                 List<String> kept = allFiles(target.resolve(".hg/largefiles"));
                 for (String name : kept) {
@@ -524,7 +524,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    /** statlfile 뒤 getlfile 전에 서버의 객체가 짧아지거나 바뀌거나 사라져도 틀린 내용은 남지 않고 그 객체만 못 받는다. */
+    /** If the server's object becomes shorter, changes or disappears between statlfile and getlfile, no wrong content remains and only that object is not received. */
     @Test
     void aLargefileChangedOnTheServerWhileBeingReceivedIsNeverKept() throws Exception {
         for (String how : new String[] {"shorter", "longer", "other", "gone"}) {
@@ -545,7 +545,7 @@ class S09RealServerExchangeTest {
                     throw new java.io.UncheckedIOException(e);
                 }
             };
-            // 첫 statlfile 앞이 아니라 getlfile 앞에서 바꾼다. v2 의 getlfile 이 아닐 때도 부르지만 v2 의 statlfile 답은 이미 0 일 수 있다
+            // the change is made before getlfile, not before the first statlfile; it also fires for getlfile calls other than v2, but the v2 statlfile answer may already be 0
             try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(PY, work, repo, List.of());
                     TamperProxy proxy = new TamperProxy(serve.port, Set.of("batch"), Map.of(), null, 0).before("getlfile", change)) {
                 String url = "http://127.0.0.1:" + proxy.port + "/";
@@ -557,7 +557,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    /** 같은 저장소에 두 호출이 같은 객체들을 동시에 받아도 둘 다 성공하고 객체가 온전하며 임시 파일이 남지 않는다. */
+    /** When two calls receive the same objects into the same repository concurrently, both succeed, the objects are intact and no temporary file remains. */
     @Test
     void twoConcurrentFetchesOfTheSameObjectsFromARealServerBothSucceed() throws Exception {
         try (Remote remote = http(PY, srv)) {
@@ -583,7 +583,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    /** 실제 hg 의 {@code lfpull -r "all()"} 이 받는 largefile 집합과 {@code fetchObjects} 의 largefile 집합이 같다. */
+    /** The set of largefiles received by real hg's {@code lfpull -r "all()"} equals the set of largefiles of {@code fetchObjects}. */
     @Test
     void lfpullOfAllRevisionsReceivesTheSameLargefilesAsFetchObjects() throws Exception {
         try (Remote remote = http(PY, srv)) {
@@ -598,7 +598,7 @@ class S09RealServerExchangeTest {
         }
     }
 
-    // ---- wire 대조: 같은 SSH 입력을 두 판 hg 와 우리 서버에 보내 표준 출력을 견준다
+    // ---- wire comparison: the same SSH input is sent to two versions of hg and to our server, and the standard outputs are compared
 
     private static String frame(String cmd, String... kv) {
         StringBuilder s = new StringBuilder(cmd + "\n");
@@ -637,10 +637,10 @@ class S09RealServerExchangeTest {
     }
 
     /**
-     * 실제 largefiles 서버가 있는 객체, 없는 객체, 내용이 깨진 객체에 대해 {@code statlfile}, {@code getlfile}, {@code lheads},
-     * {@code heads} 에 주는 답의 바이트가 두 판 hg 와 우리 서버에서 같다(S05 W-45~W-47, S09 G 절). 의도한 차이는 둘이다:
-     * 내용이 깨진 객체의 {@code statlfile} 은 hg 가 0, 우리가 2(D-13)이고, 대소문자를 무시하는 파일 시스템에서 대문자 해시의 {@code statlfile} 은
-     * hg 가 0, 우리가 2 이다.
+     * For objects that the real largefiles server has, lacks, or holds with corrupted content, the bytes of the answers to {@code statlfile},
+     * {@code getlfile}, {@code lheads} and {@code heads} are the same for the two hg versions and our server (S05 W-45 to W-47, S09
+     * section G). There are two intentional differences: for an object with corrupted content, {@code statlfile} is 0 in hg and 2 in
+     * ours (D-13); and on a case-insensitive file system, {@code statlfile} for an upper-case hash is 0 in hg and 2 in ours.
      */
     @Test
     void largefilesWireAnswersAreByteIdenticalToBothHgBuilds() throws Exception {
@@ -668,11 +668,11 @@ class S09RealServerExchangeTest {
             byte[] py = realStdio(PY, repo, e.getValue());
             byte[] us = ourStdio(repo, e.getValue());
             if (e.getKey().equals("statlfile-corrupt")) {
-                // 확정된 의도적 차이 D-13: hg 는 해시를 보지 않고 0, 우리는 내용을 확인해 2
+                // settled intentional difference D-13: hg does not look at the hash and answers 0, we verify the content and answer 2
                 assertThat(show(py)).isEqualTo("5B:2\\n0\\n\\n");
                 assertThat(show(us)).isEqualTo("5B:2\\n2\\n\\n");
             } else if (e.getKey().equals("statlfile-upper") && Files.exists(repo.resolve(".HG"))) {
-                // 대소문자를 무시하는 파일 시스템에서 hg 는 대문자 해시도 파일을 찾아 0, 우리는 파일 시스템과 상관없이 소문자만 이름으로 보아 2(181절)
+                // on a case-insensitive file system hg finds the file for an upper-case hash too and answers 0, whereas we treat only lower case as the name regardless of the file system and answer 2 (section 181)
                 assertThat(show(py)).isEqualTo("5B:2\\n0\\n\\n");
                 assertThat(show(us)).isEqualTo("5B:2\\n2\\n\\n");
             } else if (!java.util.Arrays.equals(py, us)) {

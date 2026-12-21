@@ -34,9 +34,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * zstd 입력의 모양(읽기 규칙 빈틈 R3b1-31, V08): 사전 id 프레임, 건너뛰기 프레임, 프레임 여러 개, 프레임 뒤 여분 바이트, 잘린 검사값,
- * 모르는 Compression 값을 실제 hg(표준판과 Rust 판)의 {@code unbundle} 이 받는지와 견준다. hg 가 거절하거나 비정상 종료한 것은
- * 깨끗이 거절하고, hg 가 받은 것은 받는다.
+ * Input shapes of zstd bundles (reader-rule gap R3b1-31, V08): dictionary-id frames, skippable frames, multiple frames, extra bytes after a frame, a truncated checksum,
+ * and an unknown Compression value. Each shape is checked against whether a real hg (the standard and the Rust implementation) accepts it with {@code unbundle}. Shapes that hg rejects or
+ * crashes on must be rejected cleanly by this library; shapes that hg accepts must be accepted.
  */
 class ZstdInputShapesTest {
     private static byte[] zstd(byte[] data, String... args) throws Exception {
@@ -47,7 +47,7 @@ class ZstdInputShapesTest {
             try (var o = p.getOutputStream()) {
                 o.write(data);
             } catch (IOException ignored) {
-                // 상대가 끝남
+                // the zstd process has exited
             }
         });
         t.start();
@@ -76,7 +76,7 @@ class ZstdInputShapesTest {
         try {
             byte[] body = new byte[4];
             byte[] good = zstd(body);
-            // 사전: 비슷한 작은 파일 여럿으로 훈련한다
+            // dictionary: trained on many similar small files
             Path train = Files.createDirectory(dir.resolve("train"));
             List<String> tcmd = new ArrayList<>(List.of("/usr/bin/zstd", "-q", "--train", "-o", dir.resolve("d.dict").toString(),
                     "--maxdict=4096"));

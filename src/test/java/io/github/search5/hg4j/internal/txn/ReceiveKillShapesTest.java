@@ -50,10 +50,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 받기 도중의 죽음의 남은 길과 저장 배치(9801): 이 라이브러리의 HTTP push 받기, bundle2 SSH push 받기, HTTP 원격 pull(보통, stream)
- * 과 persistent-nodemap, share, obsolete marker, LFS, largefiles 배치의 pull 을 N 번째 파일 변경 호출에서 SIGKILL 로 죽인다. 판정은 hg 와
- * 라이브러리의 {@code recover} 뒤 작업 전과 같음, {@code hg verify}, 다시 받기이다. 한 상황은 폴더 하나이며 받는 저장소는 그 안의 {@code repo}
- * (share 이면 원본 {@code base} 도)다.
+ * Leftover paths and storage layouts after a death during receive (9801): the library's HTTP push receive, bundle2 SSH push receive, HTTP remote pull (plain and stream),
+ * and pulls into persistent-nodemap, share, obsolete-marker, LFS and largefiles layouts are killed with SIGKILL at the N-th file-changing call. The verdict is
+ * equality with the pre-operation state after hg and library {@code recover}, {@code hg verify}, and receiving again. One scene is one folder, and the receiving repository is {@code repo} in it
+ * (plus the source {@code base} for a share).
  */
 @Tag("serial")
 class ReceiveKillShapesTest {
@@ -74,9 +74,9 @@ class ReceiveKillShapesTest {
         }
     }
 
-    // ---- 상황 ----
+    // ---- scenes ----
 
-    /** {@code scene/repo} 가 받는 쪽, {@code src} 가 보내는 쪽. {@code config} 는 두 저장소의 hgrc. */
+    /** {@code scene/repo} is the receiving side and {@code src} the sending side. {@code config} is the hgrc of both repositories. */
     private record Scene(String name, Path scene, Path src) {
         Path repo() {
             return scene.resolve("repo");
@@ -134,14 +134,14 @@ class ReceiveKillShapesTest {
     private static final String HUGE_STREAMED = "&& head -c 9000000 /dev/urandom > huge && hg add -q huge && hg commit -qm huge ";
     private static final String HUGE_LARGE = "&& head -c 4000000 /dev/urandom > huge && hg add -q --large huge && hg commit -qm huge ";
 
-    /** 받는 쪽의 largefiles 사용자 캐시를 보내는 쪽과 나눈다. 같으면 서버가 이미 가졌다고 답해 올리지 않는다. */
+    /** Shares the receiver's largefiles user cache with the sender. When they match, the server answers that it already has the file, so nothing is uploaded. */
     private static Scene ownCache(Scene s) throws IOException {
         Path rc = s.repo().resolve(".hg/hgrc");
         Files.writeString(rc, Files.readString(rc).replace("/lf-cache", "/lf-cache-" + s.name()));
         return s;
     }
 
-    // ---- 죽이는 시험 ----
+    // ---- kill tests ----
 
     @Test
     void httpPushWithPersistentNodemapKilled() throws Exception {
@@ -161,18 +161,18 @@ class ReceiveKillShapesTest {
     @Test
     void httpPushWithHooksKilled() throws Exception {
         sweepHttpPush(scene("push-hooks", HOOKS, "", false, false));
-        // 13103: 죽이지 않은 실행에서 훅이 실제로 돌았다
+        // 13103: the hook actually ran in the run that was not killed
         assertThat(root.resolve("push-hooks-count/repo/hooklog")).content().contains("closed");
     }
 
-    /** LFS PUT(4 MB 객체)과 그 뒤의 받기 도중. */
+    /** During a LFS PUT (4 MB object) and the receive after it. */
     @Test
     void httpPushWithLfsKilled() throws Exception {
         sweepHttpPush(scene("push-lfs", LFS, HUGE, false, false));
         assertThat(objectTemps).as("객체를 쓰는 중에 죽은 지점").isPositive();
     }
 
-    /** HTTP putlfile(4 MB 객체)과 그 뒤의 받기 도중. */
+    /** During an HTTP putlfile (4 MB object) and the receive after it. */
     @Test
     void httpPushWithLargefilesKilled() throws Exception {
         sweepHttpPush(ownCache(scene("push-lf", LARGEFILES, HUGE_LARGE, false, false)));
@@ -239,7 +239,7 @@ class ReceiveKillShapesTest {
         }
     }
 
-    /** bundle2 를 광고하지 않는 원본의 stream(v1, {@code stream_out}). */
+    /** Stream (v1, {@code stream_out}) from a source that does not advertise bundle2. */
     @Test
     void httpStreamV1PullIntoEmptyKilled() throws Exception {
         serveExtra = List.of("--config", "experimental.bundle2-advertise=false");
@@ -250,13 +250,13 @@ class ReceiveKillShapesTest {
         }
     }
 
-    /** 565번 13103(9802): 4 MB 개정을 싣는 HTTP 원격 pull. */
+    /** 13103 (9802): HTTP remote pull carrying a 4 MB revision. */
     @Test
     void httpPullOfALargeRevisionKilled() throws Exception {
         sweepHttpPull(scene("httppull-huge", "", HUGE, false, false), false);
     }
 
-    /** 565번 13103(9802): 4 MB 개정을 싣는 SSH 원격 pull. */
+    /** 13103 (9802): SSH remote pull carrying a 4 MB revision. */
     @Test
     void sshRemotePullOfALargeRevisionKilled() throws Exception {
         sweepSshPull(scene("sshpull-huge", "", HUGE, false, false));
@@ -272,7 +272,7 @@ class ReceiveKillShapesTest {
         sweepSshPush(scene("sshpush2", "", "", false, false));
     }
 
-    /** 491번(10002): SSH push 한 요청이 바꾼 changeset, bookmark, phase 를 rollback 한 번이 모두 되돌린다. */
+    /** 10002: a single rollback undoes all the changesets, bookmarks and phases changed by one SSH push request. */
     @Test
     void oneRollbackUndoesAnSshPush() throws Exception {
         Scene s = scene("sshrollback", "", "", false, false);
@@ -306,7 +306,7 @@ class ReceiveKillShapesTest {
         sweepHttpPush(scene("httpmarker", MARKERS, AMEND, false, false));
     }
 
-    /** 8 MiB 를 넘는 개정(흘림 길)을 SSH, HTTP pull 로 받다가 죽음. */
+    /** Death while receiving a revision larger than 8 MiB (the streaming path) by SSH and HTTP pull. */
     @Test
     void sshRemotePullOfAHugeRevisionKilled() throws Exception {
         Scene s = scene("sshpull-huge-streamed", "", HUGE_STREAMED, false, false);
@@ -433,11 +433,11 @@ class ReceiveKillShapesTest {
         });
     }
 
-    // ---- 쓸기와 판정 ----
+    // ---- sweeping and verdicts ----
 
     @FunctionalInterface
     private interface Op {
-        /** {@code work} 저장소에 받기를 하되 받는 프로세스를 {@code strace} 로 돌리고 {@code k} 번째 호출에서 죽인다(0 이면 죽이지 않음). */
+        /** Receives into the {@code work} repository with the receiving process run under {@code strace} and killed at the {@code k}-th call (0 means no kill). */
         void run(Path work, Path log, int k) throws Exception;
     }
 
@@ -445,7 +445,7 @@ class ReceiveKillShapesTest {
     private static boolean useCloneBundles;
     private static List<String> serveExtra = List.of();
 
-    /** 객체 폴더의 임시 파일과 표지(S09 L-4a). */
+    /** Temporary files and markers in the object folder (S09 L-4a). */
     private static List<String> objectTempNames(Path scene) throws IOException {
         try (Stream<Path> w = Files.walk(scene)) {
             return w.filter(p -> String.valueOf(p.getFileName()).startsWith("tmp-") && Files.isRegularFile(p))
@@ -481,7 +481,7 @@ class ReceiveKillShapesTest {
         return name + (store ? "/store/00changelog.i" : "/00changelog.i");
     }
 
-    /** strace 의 {@code when} 은 스레드마다 세므로 죽일 수 있는 지점은 가장 많이 부른 스레드의 수까지다. */
+    /** strace counts {@code when} per thread, so the possible kill points go only up to the count of the busiest thread. */
     private static int maxPerThread(Path log) throws IOException {
         Map<String, Integer> n = new HashMap<>();
         try (Stream<String> s = Files.lines(log, StandardCharsets.ISO_8859_1)) {
@@ -502,7 +502,7 @@ class ReceiveKillShapesTest {
         return p;
     }
 
-    /** {@code repo}(와 {@code base})의 {@code .hg}. LFS, largefiles 객체는 따로 검사하므로 뺀다. */
+    /** The {@code .hg} of {@code repo} (and of {@code base}). LFS and largefiles objects are excluded because they are checked separately. */
     private static Map<String, byte[]> snapshot(Path scene) throws IOException {
         Map<String, byte[]> m = new TreeMap<>();
         for (String name : List.of("base", "repo")) {
@@ -513,7 +513,7 @@ class ReceiveKillShapesTest {
         return m;
     }
 
-    /** 비교에서 빼는 것: 내용이 이름인 객체(따로 검사), nodemap(A-46, A-79), hg 가 모르는 이 라이브러리의 받기 임시 파일(byHg 만). */
+    /** Excluded from the comparison: objects whose name is their content (checked separately), the nodemap (A-46, A-79), and this library's receive temporary files that hg does not know (byHg only). */
     private static String diff(Map<String, byte[]> before, Map<String, byte[]> after, boolean byHg) {
         Map<String, byte[]> a = new TreeMap<>();
         Map<String, byte[]> b = new TreeMap<>();
@@ -521,7 +521,7 @@ class ReceiveKillShapesTest {
             e.getKey().forEach((k, v) -> {
                 String rel = k.substring(k.indexOf('/') + 1);
                 boolean object = rel.startsWith("store/lfs/") || rel.startsWith("largefiles/") || rel.startsWith("store/largefiles/");
-                // recover 가 지우는 bookmarks 의 보존 사본(S02 A-92)은 hg 가 모르는 이 라이브러리의 것이다
+                // the preserved copy of bookmarks that recover deletes (S02 A-92) belongs to this library and hg does not know it
                 boolean preserved = rel.startsWith("bookmarks.rollback");
                 boolean ourTemp = preserved || byHg && (rel.startsWith("pull-recv-") || rel.startsWith("push-recv-") || rel.startsWith("scratch-")
                         || rel.startsWith("recv-") || rel.startsWith("stream-fncache-"));
@@ -547,7 +547,7 @@ class ReceiveKillShapesTest {
         }
     }
 
-    /** 이름이 내용의 해시인 객체 파일은 어느 시점에 죽어도 내용이 맞아야 한다. */
+    /** An object file whose name is the hash of its content must have the right content whichever point the kill hits. */
     private static void checkObjects(String label, Path scene, List<String> failures) throws Exception {
         try (Stream<Path> s = Files.walk(scene)) {
             for (Path p : (Iterable<Path>) s::iterator) {
@@ -620,7 +620,7 @@ class ReceiveKillShapesTest {
                 leftovers(who, x, failures);
             }
         }
-        // 다시 받기: hg 가 되돌린 곳은 라이브러리가, 라이브러리가 되돌린 곳은 hg 가 받는다
+        // receiving again: the library receives where hg rolled back, and hg receives where the library rolled back
         try (Hg hg = Hg.open(byHg, ProcSupport.localPullOptions())) {
             hg.pull().setSource(s.src().toString()).call();
         } catch (Exception e) {
@@ -636,7 +636,7 @@ class ReceiveKillShapesTest {
         return true;
     }
 
-    /** 라이브러리의 recover 뒤에는 받기의 임시 파일이 없어야 한다(S08 R-111b). */
+    /** After library recover no temporary receive files may remain (S08 R-111b). */
     private static void leftovers(String label, Path repo, List<String> failures) throws IOException {
         List<String> objects = objectTempNames(repo.getParent());
         if (!objects.isEmpty()) {
@@ -651,7 +651,7 @@ class ReceiveKillShapesTest {
         }
     }
 
-    // ---- 프로세스 ----
+    // ---- processes ----
 
     private static ProcessBuilder env(ProcessBuilder pb, Path cwd) {
         ProcSupport.env(pb, cwd);
@@ -669,7 +669,7 @@ class ReceiveKillShapesTest {
         assertThat(o.rc()).as(o.out()).isZero();
     }
 
-    /** 다른 JVM: {@code pull}, {@code pullssh}, {@code pullurl}, {@code httpserve}(표준 입력이 닫히면 끝), {@code sshserve}. */
+    /** The other JVM: {@code pull}, {@code pullssh}, {@code pullurl}, {@code httpserve} (ends when standard input is closed), {@code sshserve}. */
     public static final class Child {
         private Child() {}
 

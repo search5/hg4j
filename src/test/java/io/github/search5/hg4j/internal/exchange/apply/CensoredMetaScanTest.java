@@ -24,7 +24,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
-/** S04 E-37: 큰 파일 흘림 길의 검열 바탕 판정은 바탕 글의 앞부분이 아니라 전체(머리 끝 표지까지)로 한다. */
+/** S04 E-37: on the streaming path for large files, a base text is judged censored by scanning its whole metadata header up to the closing marker, not only its leading part. */
 class CensoredMetaScanTest {
     private static byte[] ascii(String s) {
         return s.getBytes(StandardCharsets.ISO_8859_1);
@@ -42,10 +42,10 @@ class CensoredMetaScanTest {
 
     @Test
     void 머리_끝_표지와_censored_키가_앞_64KiB_밖에_있어도_검열로_판정한다() throws IOException {
-        byte[] t = head("", 2000, "censored: tombstone\n"); // 128 KiB 를 넘는 뒤에 censored 키
+        byte[] t = head("", 2000, "censored: tombstone\n"); // the censored key lies beyond 128 KiB
         assertThat(t.length).isGreaterThan(1 << 17);
         assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(t))).isTrue();
-        // 예전 동작(앞 64KiB 만)은 거짓이었다
+        // scanning only the first 64 KiB would miss it and return false
         assertThat(ReceivedChecks.hasCensoredMeta(t, 1 << 16)).isFalse();
         assertThat(ReceivedChecks.hasCensoredMeta(t, t.length)).isTrue();
     }
@@ -61,14 +61,14 @@ class CensoredMetaScanTest {
         assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(head("", 3000, "copy: a\n")))).isFalse();
         assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(head("", 3000, "censored: a\nbroken\n")))).isFalse();
         assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(ascii("plain text")))).isFalse();
-        assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(ascii("\1\ncensored: a\n")))).isFalse(); // 끝 표지 없음
+        assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(ascii("\1\ncensored: a\n")))).isFalse(); // no closing marker
         assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(ascii("\1\ncensoredx: a\n\1\n")))).isFalse();
         assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(ascii("\1\n\1\nx")))).isFalse();
         assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(ascii("\1\ncensored: a\n\1\n")))).isTrue();
-        assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(ascii("\1\ncensored: a\1\n")))).isTrue(); // 마지막 줄에 줄바꿈 없음
+        assertThat(ReceivedChecks.hasCensoredMeta(new ByteArrayInputStream(ascii("\1\ncensored: a\1\n")))).isTrue(); // the last line has no newline before the closing marker
     }
 
-    /** 머리 끝 표지가 없는 아주 큰 글도 쌓지 않고 끝까지 읽는다(-Xmx256m 의 heavy 시험이 아니어도 읽기 덩어리 말고 쌓는 것이 없음을 길이로 확인). */
+    /** A very large text with no closing marker is read through without being buffered; the size shows that nothing but the read chunk is accumulated, without needing a {@code -Xmx256m} heavy test. */
     @Test
     void 끝_표지_없는_긴_글도_끝까지_흘려_읽고_거짓이다() throws IOException {
         long total = 300L << 20;

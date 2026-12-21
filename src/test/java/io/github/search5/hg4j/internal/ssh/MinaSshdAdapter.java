@@ -31,32 +31,39 @@ import org.apache.sshd.server.command.Command;
 import org.apache.sshd.server.command.CommandFactory;
 
 /**
- * 시험 소스에 둔 연결 예시(yona 가 MINA SSHD 위에 {@link HgSshServer} 를 올리는 방식): {@code CommandFactory} 가 실행 요청(exec)의
- * 명령 글 {@code hg -R <경로> serve --stdio} 를 풀어 저장소를 찾고, 찾으면 {@link HgSshServer#handle} 에 채널의 입력, 출력, 오류
- * 흐름을 넘기고, 못 찾으면 {@link HgSshServer#reject} 로 이유를 보인다. 인증(공개키)은 {@code SshServer} 의 몫이고 이 어댑터는
- * 인증된 사용자 이름을 {@link Lookup} 에 넘긴다. 다른 명령(셸, 다른 프로그램)은 실행하지 않고 오류 채널에 글을 쓰고 255 로 끝낸다.
- * 접속이 끝나면 종료 코드는 정상 0, 거절과 흐름의 입출력 오류 255 이다(서버가 판단한 실패는 {@code handle} 이 오류 채널에 글을 쓰고 정상으로
- * 돌아오므로 0 이다).
+ * Example wiring kept in the test sources, showing how yona hosts {@link HgSshServer} on MINA SSHD. A {@code
+ * CommandFactory} parses the exec command text {@code hg -R <path> serve --stdio} (written with {@code <path>} as a
+ * placeholder), locates the repository, and hands the channel's input, output and error streams to {@link
+ * HgSshServer#handle}; if no repository is found it reports the reason with {@link HgSshServer#reject}.
+ * Authentication (public key) belongs to {@code SshServer}; this adapter passes the authenticated user name to {@link
+ * Lookup}. Any other command (a shell or another program) is not run: a message is written to the error channel and the
+ * exit code is 255.
+ * When a connection ends the exit code is 0 for normal completion and 255 for a rejection or an I/O error on the
+ * streams (a failure judged by the server makes {@code handle} write to the error channel and return normally, so that
+ * is 0).
  */
 public final class MinaSshdAdapter implements CommandFactory {
-    /** 사용자와 저장소 경로(명령의 {@code -R} 값)로 서버 객체를 찾는다. {@code null} 이면 접속 거절. */
+    /**
+     * Finds the server object from the user and the repository path (the {@code -R} value of the command). {@code null}
+     * rejects the connection.
+     */
     public interface Lookup {
         Target find(String user, String repoPath);
     }
 
-    /** 찾은 저장소의 서버 객체와 이 사용자의 읽기 전용 여부. */
+    /** The server object of the repository that was found, and whether this user is read-only. */
     public record Target(HgSshServer server, boolean readOnly) {}
 
     private final Lookup lookup;
-    /** 끝난 접속의 종료 코드(시험이 확인한다). */
+    /** Exit codes of finished connections (checked by the tests). */
     public final List<Integer> exitCodes = Collections.synchronizedList(new ArrayList<>());
-    /** 받은 명령 글. */
+    /** The command texts received. */
     public final List<String> commands = Collections.synchronizedList(new ArrayList<>());
-    /** 접속이 끝날 때마다 허가가 하나 늘어난다. */
+    /** One permit is released each time a connection finishes. */
     public final Semaphore finished = new Semaphore(0);
-    /** 흐름의 입출력 오류로 끝난 접속의 예외. */
+    /** Exceptions of connections that ended with an I/O error on the streams. */
     public final List<Throwable> ioFailures = Collections.synchronizedList(new ArrayList<>());
-    /** 처리 중 던져진 예외. */
+    /** Exceptions thrown while handling a connection. */
     public final List<Throwable> failures = Collections.synchronizedList(new ArrayList<>());
 
     public MinaSshdAdapter(Lookup lookup) {
@@ -69,7 +76,10 @@ public final class MinaSshdAdapter implements CommandFactory {
         return new HgCommand(command, channel.getSession().getUsername());
     }
 
-    /** {@code hg -R <경로> serve --stdio} 에서 경로를 뽑는다(작은따옴표로 싼 것도 허용). 모양이 다르면 {@code null}. */
+    /**
+     * Extracts the path from {@code hg -R <path> serve --stdio} (a path wrapped in single quotes is also accepted);
+     * returns {@code null} when the command has a different shape.
+     */
     static String repoPath(String command) {
         String[] w = command.trim().split(" +");
         if (w.length != 5 || !w[0].equals("hg") || !w[1].equals("-R") || !w[3].equals("serve") || !w[4].equals("--stdio")) {

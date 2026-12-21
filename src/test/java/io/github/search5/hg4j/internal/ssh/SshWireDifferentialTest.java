@@ -41,9 +41,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 같은 SSH 입력을 실제 hg 의 {@code serve --stdio}(표준판과 Rust 판)와 이 라이브러리의 서버에 보내 표준 출력을 견준다(읽기 규칙 빈틈
- * R3b1-10, 11, 19, 20; V09). hg 가 파이썬 예외로 죽는 입력은 표준 출력이 같고 우리가 {@code abort:} 로 끝내는지만 본다(예외 글은
- * 따라 하지 않는다). 실제 hg 보다 엄격한 곳은 {@link #STRICTER} 에 이유와 함께 둔다.
+ * Sends the same SSH input to {@code serve --stdio} of real hg (the standard build and the Rust build) and to the
+ * server of this library, and compares standard output (read-rule gaps R3b1-10, 11, 19, 20; V09). For input that makes
+ * hg die with a Python exception, only the equality of standard output and that this library ends with {@code abort:}
+ * are checked (the exception text is not imitated). Cases where this library is stricter than real hg are listed with
+ * their reasons in {@link #STRICTER}.
  */
 @Tag("serial")
 class SshWireDifferentialTest {
@@ -52,7 +54,7 @@ class SshWireDifferentialTest {
     private static String pub;
     private static String sec;
 
-    /** 허용 목록: 입력 이름 -> 이유. 우리가 더 엄격해 답이 다른 것. */
+    /** Allow list: input name to reason. Cases where this library is stricter and therefore answers differently. */
     private static final Map<String, String> STRICTER = new LinkedHashMap<>();
 
     @BeforeAll
@@ -220,7 +222,10 @@ class SshWireDifferentialTest {
         compare(in);
     }
 
-    /** lheads 와 largefiles 명령(S09; 확장이 꺼진 저장소는 lheads 에 빈 글, 나머지는 모르는 명령, 켜면 heads 와 같은 글). */
+    /**
+     * The {@code lheads} and largefiles commands (S09): with the extension off, {@code lheads} answers empty text and
+     * the rest are unknown commands; with it on, {@code lheads} answers the same text as {@code heads}.
+     */
     @Test
     void lheadsAndLargefileCommandsWithTheExtensionOffAndOn() throws Exception {
         Path hgrc = work.resolve("r/.hg/hgrc");
@@ -245,7 +250,10 @@ class SshWireDifferentialTest {
         }
     }
 
-    /** clonebundles manifest 읽기의 모양(R3b1-18): 줄 끝 정리, 빈 줄, 앞 공백, peer-bundle-cache 줄의 거름, NUL, 큰 파일, 폴더와 링크. */
+    /**
+     * Shapes of reading the clonebundles manifest (R3b1-18): trimming of line ends, empty lines, leading whitespace,
+     * filtering of peer-bundle-cache lines, NUL, a large file, and a directory or link in place of the file.
+     */
     @Test
     void clonebundlesManifestShapes() throws Exception {
         Path manifest = work.resolve("r/.hg/clonebundles.manifest");

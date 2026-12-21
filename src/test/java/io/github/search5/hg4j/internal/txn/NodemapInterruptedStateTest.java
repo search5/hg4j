@@ -36,10 +36,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * persistent nodemap 이 쓰다 중단된 상태(S02 14절 8번, V05): 도킷({@code 00changelog.n})과 데이터({@code 00changelog-<uid>.nd})가
- * 어긋난 모양을 Rust 판 hg 7.2.4 와 라이브러리에 같은 사본으로 읽히고 이어서 쓰게 한다. 어긋나서는 안 되는 것: (1) 라이브러리는 읽기에서 틀린
- * 답을 내지 않는다(changeset 목록이 hg 와 같거나 오류), (2) 라이브러리가 다음 쓰기를 받으면 그 뒤 hg 의 {@code verify} 와 {@code debugnodemap --check}
- * 가 깨끗하다(낡은 nodemap 을 알아채고 다시 만들거나 안 쓴다). 표는 {@code V05 nodemap} 으로 출력한다.
+ * State of a persistent nodemap whose write was interrupted (S02 section 14 item 8, V05): copies with a mismatched docket ({@code 00changelog.n}) and data file
+ * ({@code 00changelog-<uid>.nd}) are read, and then written to, by both Rust hg 7.2.4 and the library. Invariants: (1) the library never gives a wrong answer on read
+ * (its changeset list equals hg's or it fails); (2) if the library accepts the next write, hg {@code verify} and {@code debugnodemap --check} afterwards
+ * are clean (the stale nodemap is noticed and rebuilt or not used). The table is printed as {@code V05 nodemap}.
  */
 @Tag("serial")
 class NodemapInterruptedStateTest {
@@ -108,7 +108,7 @@ class NodemapInterruptedStateTest {
         damages.put("docket deleted (requirement stays)", r -> Files.delete(r.resolve(".hg/store/00changelog.n")));
         damages.put("docket data-length 3 short (not a block multiple)", r -> {
             byte[] d = Files.readAllBytes(r.resolve(".hg/store/00changelog.n"));
-            d[17] = (byte) (d[17] - 3); // data-length 칸(10~17 바이트)의 낮은 바이트를 3 낮춤
+            d[17] = (byte) (d[17] - 3); // lower the low byte of the data-length column (bytes 10 to 17) by 3
             Files.write(r.resolve(".hg/store/00changelog.n"), d);
         });
         damages.put("stray new data file (dead txn leftover)", r -> Files.write(r.resolve(".hg/store/00changelog-deadbeef.nd"), new byte[100]));

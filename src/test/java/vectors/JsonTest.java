@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
+/** Tests of the minimal {@link Json} parser: value kinds, escapes and surrogate pairs, large integers, JSON Lines and rejection of malformed input. */
 class JsonTest {
     @Test
     void 값의_종류를_읽는다() {

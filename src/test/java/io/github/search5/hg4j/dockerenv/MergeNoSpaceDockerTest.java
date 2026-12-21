@@ -28,8 +28,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 병합, graft, squash, 커밋, pull, unbundle 중의 실제 ENOSPC. 작은 tmpfs 의 남은 공간을 한 쪽씩 늘려 가며
- * 어느 쓰기에서 모자라도 저장소가 그대로(또는 recover 로 그대로)이고 잠금이 남지 않아 다시 하면 되는지 본다({@link EnospcProbe}).
+ * Real ENOSPC during merge, graft, squash, commit, pull and unbundle. Growing the free space of a small tmpfs one page at a time,
+ * checks that wherever the write runs out the repository stays as it was (or as it was after recover), no lock remains, and the
+ * operation can be retried ({@link EnospcProbe}).
  */
 @Tag("serial")
 class MergeNoSpaceDockerTest {
@@ -87,7 +88,7 @@ class MergeNoSpaceDockerTest {
         for (int i = 0; i < 5; i++) {
             write(seed, "d/f" + i, part(text("", -1), 0, 750) + part(text(200 + i, "", -1), 750, 1000));
         }
-        // 이쪽과 저쪽을 합친 개정에서 inline 한계를 넘어 분리 전환이 일어나게 한다
+        // make the merged revision of both sides cross the inline limit so that conversion to split storage happens
         write(seed, "near", text(1, "", -1) + text(2, "", -1) + text(3, "", -1) + text(4, "", -1) + text(6, "", -1) + text(7, "", -1));
         write(seed, "other/new", text("added", 3));
         p2 = commit(seed, "theirs");
@@ -127,41 +128,41 @@ class MergeNoSpaceDockerTest {
 
     @Test
     void commit() throws Exception {
-        // 분리 전환한 색인도 자료를 쓰지 않고 되돌린다(A-85a)
+        // an index converted to split storage is also rolled back without writing its data (A-85a)
         assertThat(sweep("commit")).contains("recovered=0 ");
     }
 
     @Test
     void merge() throws Exception {
-        // 분리 전환한 색인도 자료를 쓰지 않고 되돌린다(A-85a)
+        // an index converted to split storage is also rolled back without writing its data (A-85a)
         assertThat(sweep("merge")).contains("recovered=0 ");
     }
 
     @Test
     void graft() throws Exception {
-        // 분리 전환한 색인도 자료를 쓰지 않고 되돌린다(A-85a)
+        // an index converted to split storage is also rolled back without writing its data (A-85a)
         assertThat(sweep("graft")).contains("recovered=0 ");
     }
 
     @Test
     void squash() throws Exception {
-        // 분리 전환한 색인도 자료를 쓰지 않고 되돌린다(A-85a)
+        // an index converted to split storage is also rolled back without writing its data (A-85a)
         assertThat(sweep("squash")).contains("recovered=0 ");
     }
 
     @Test
     void pull() throws Exception {
-        // 덧붙인 자료를 먼저 자르면 가득 찬 채로도 되돌려져 journal 이 남지 않는다(A-37a)
+        // truncating the appended data first lets rollback succeed even on a full disk, so no journal remains (A-37a)
         assertThat(sweep("pull")).contains("recovered=0 ");
     }
 
     @Test
     void unbundle() throws Exception {
-        // 덧붙인 자료를 먼저 자르면 가득 찬 채로도 되돌려져 journal 이 남지 않는다(A-37a)
+        // truncating the appended data first lets rollback succeed even on a full disk, so no journal remains (A-37a)
         assertThat(sweep("unbundle")).contains("recovered=0 ");
     }
 
-    /** 자료가 아니라 inode 가 모자라는 ENOSPC. */
+    /** ENOSPC from running out of inodes rather than data space. */
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"commit", "merge", "graft", "squash", "pull", "unbundle"})
     void outOfInodes(String op) throws Exception {

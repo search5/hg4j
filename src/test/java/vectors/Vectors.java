@@ -26,18 +26,19 @@ import java.util.Map;
 import org.tukaani.xz.XZInputStream;
 
 /**
- * 정답 파일의 위치와 읽기. 정답은 저장소 루트의 {@code vectors/S01 ... S18} 에 있다
- * (시스템 속성 {@code hg4j.vectors.dir} 로 바꿀 수 있다).
+ * Locates and reads the reference files. They live in the repository root under {@code vectors/}, one folder per unit
+ * ({@code S01} and so on); the location can be changed with the system property {@code hg4j.vectors.dir}.
  */
 public final class Vectors {
     private Vectors() {}
 
+    /** Returns the absolute directory that holds the reference units. */
     public static Path dir() {
         String p = System.getProperty("hg4j.vectors.dir");
         return (p != null ? Path.of(p) : Path.of("vectors")).toAbsolutePath().normalize();
     }
 
-    /** 예: {@code file("S01", "expected.jsonl.xz")}. 없으면 오류. */
+    /** Returns a reference file, for example {@code file("S01", "expected.jsonl.xz")}; throws {@link IllegalStateException} if it does not exist. */
     public static Path file(String unit, String name) {
         Path f = dir().resolve(unit).resolve(name);
         if (!Files.isRegularFile(f)) {
@@ -46,7 +47,7 @@ public final class Vectors {
         return f;
     }
 
-    /** {@code .xz} 이면 풀어서, 아니면 그대로 UTF-8 글로 읽는다. */
+    /** Reads a file as UTF-8 text, decompressing it first if its name ends with {@code .xz}. */
     public static String readText(Path file) throws IOException {
         try (InputStream in = Files.newInputStream(file)) {
             InputStream src = file.getFileName().toString().endsWith(".xz") ? new XZInputStream(in) : in;
@@ -54,12 +55,12 @@ public final class Vectors {
         }
     }
 
-    /** JSON 파일 하나(예: expected.json.xz)를 읽는다. */
+    /** Reads and parses one JSON file, for example {@code expected.json.xz}. */
     public static Object json(String unit, String name) throws IOException {
         return Json.parse(readText(file(unit, name)));
     }
 
-    /** 한 줄에 JSON 하나인 파일(예: expected.jsonl.xz)을 줄마다 객체로 읽는다. */
+    /** Reads a JSON Lines file, for example {@code expected.jsonl.xz}, as one object per line. */
     public static List<Map<String, Object>> jsonl(String unit, String name) throws IOException {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Object o : Json.parseLines(readText(file(unit, name)))) {
@@ -68,7 +69,7 @@ public final class Vectors {
         return out;
     }
 
-    /** 저장소 묶음 파일(예: repos.tar.xz)을 풀어 둔 원본(JVM 마다 한 번). */
+    /** Returns the extracted master of a repository bundle file such as {@code repos.tar.xz}; each bundle is extracted once per JVM. */
     public static RepoBundle bundle(String unit, String name) throws IOException {
         return RepoBundle.of(file(unit, name));
     }

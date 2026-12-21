@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * S10 B-67f, B-67k: 한 marker 의 조합끼리 원소 집합이 같고 순서만 다를 때 hg 가 남기는 순서. 중간 node 는 저장소에 없는
- * 16진 글(P, Q)을 써서 successor 의 목록 차례를 정한다. 실제 hg 의 글과 견준다.
+ * S10 B-67f, B-67k: the order hg keeps when marker combinations have the same set of elements and differ only in order. Intermediate nodes
+ * use hex texts (P, Q) that do not exist in the repository to fix the order of the successor list. The texts are compared with real hg.
  */
 @Tag("serial")
 class HiddenTextOrderHgTest {
@@ -108,7 +108,7 @@ class HiddenTextOrderHgTest {
         int i = 0;
         for (Scene s : scenes) {
             Path dir = work.resolve("s" + i++);
-            copy(base, dir); // 복제하면 public 이 되어 감춰지지 않는다
+            copy(base, dir); // a clone would make the revisions public, so they would not be hidden
             for (String[] marker : s.markers()) {
                 List<String> args = new ArrayList<>(List.of("debugobsolete"));
                 for (String word : marker) {
@@ -118,7 +118,7 @@ class HiddenTextOrderHgTest {
             }
             List<String> bins = new ArrayList<>(List.of("/usr/bin/hg"));
             if (TestHg.rustAvailable()) {
-                bins.add(TestHg.RUST); // 읽기만 견준다
+                bins.add(TestHg.RUST); // compare reads only
             }
             List<String> wants = new ArrayList<>();
             for (String bin : bins) {

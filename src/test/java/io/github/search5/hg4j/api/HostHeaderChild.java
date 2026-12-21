@@ -26,9 +26,9 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 별도 JVM 에서 도는 시험 본체({@link HostHeaderPropertyTest}): 가짜 HTTP 서버가 받은 {@code Host} 머리를 적고, 이름 있는 평문 http 원본에
- * pull 한 뒤 표준 출력에 {@code HOST=<값>} 과 {@code PORT=<포트>} 를 쓴다. JDK {@code HttpClient} 가 속성을 클래스 초기화 때 읽으므로 속성은
- * JVM 시작 옵션으로만 정할 수 있다.
+ * The body of {@link HostHeaderPropertyTest}, run in a separate JVM: it records the {@code Host} header received by a fake HTTP server, pulls from a named
+ * plain-http source, and writes {@code HOST=<value>} and {@code PORT=<port>} to standard output. The JDK {@code HttpClient} reads the property when its class is
+ * initialized, so the property can only be set through JVM start-up options.
  */
 public final class HostHeaderChild {
     private HostHeaderChild() {}
@@ -51,15 +51,15 @@ public final class HostHeaderChild {
                 try {
                     dst.pull().setSource("http://" + args[1] + ":" + port + "/").call();
                 } catch (Exception expected) {
-                    // 가짜 서버는 모든 요청에 404 로 답한다: 받은 머리만 본다
+                    // the fake server answers every request with 404; only the received headers matter
                 }
                 if (args.length > 2) {
-                    // 늦은 설정: 첫 요청으로 JDK 가 속성을 읽은 뒤에 켠다
+                    // late setting: turned on after the first request has made the JDK read the property
                     System.setProperty("jdk.httpclient.allowRestrictedHeaders", "host");
                     try {
                         dst.pull().setSource("http://" + args[1] + ":" + port + "/").call();
                     } catch (Exception expected) {
-                        // 위와 같다
+                        // same as above
                     }
                 }
             }

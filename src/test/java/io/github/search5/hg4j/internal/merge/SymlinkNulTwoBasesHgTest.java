@@ -34,8 +34,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * symlink 와 NUL 이 든 보통 파일이 함께인 두 기준(criss-cross)의 병합. 충돌 여부와, 충돌이 아니면 결과 항목을 실제
- * {@code hg merge --tool :fail} 의 작업 사본과 견준다.
+ * Merges with two bases (criss-cross) where a symlink and a regular file containing NUL are both present. Whether it conflicts, and for a non-conflict the result entries, are compared with the
+ * working copy left by real {@code hg merge --tool :fail}.
  */
 class SymlinkNulTwoBasesHgTest {
     private static String sh(Path dir, String script) throws Exception {
@@ -53,7 +53,7 @@ class SymlinkNulTwoBasesHgTest {
     @Test
     void symlink_와_NUL_글의_두_기준_결과가_hg_와_같다() throws Exception {
         assumeTrue(TestHg.available());
-        // 뿌리, 기준 A, 기준 B, X(A 먼저 병합), Y(B 먼저 병합)
+        // root, base A, base B, X (A merged first), Y (B merged first)
         String[][] shapes = {
             {"F base", "L a", "F bin", "L a", "F bin"}, {"F base", "L a", "F bin", "F bin", "L a"}, {"F base", "L a", "F bin", "L a", "L a"},
             {"F base", "L a", "F bin", "F bin", "F bin"}, {"F base", "L a", "F bin", "L a", "L z"}, {"F base", "L a", "F bin", "F bin", "F z"},

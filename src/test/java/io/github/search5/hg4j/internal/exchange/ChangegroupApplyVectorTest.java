@@ -32,7 +32,7 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import vectors.Json;
 
-/** 정답 apply 묶음(보류분 제외): delta 를 풀어 node 를 확인한 글. 없는 바탕은 저장소에서 읽는다(S04 E-33, E-36). 라이브러리의 거절은 {@code GaptS04RulesTest}. */
+/** Replays the reference apply vectors (deferred cases excluded): deltas are resolved and the resulting nodes compared; missing delta bases are read from the repository (S04 E-33, E-36). Library rejections are covered by {@code GaptS04RulesTest}. */
 class ChangegroupApplyVectorTest {
     static BundleDumper.Resolver resolverFor(Path repo) throws IOException {
         RepoLayout layout = RepoLayout.open(repo);
@@ -86,7 +86,7 @@ class ChangegroupApplyVectorTest {
             }
         }
         System.out.println("S04 apply: " + (total - failures.size()) + " / " + total);
-        // 명세는 31 이라 적었으나 재생기의 보류 규칙(tree, cg04 포함)으로 세면 34 - 4 = 30
+        // The spec lists 31 vectors, but after the replayer's deferral rules (tree, cg04 included) 34 - 4 = 30 remain
         assertThat(total).isEqualTo(30);
         assertThat(failures).isEmpty();
     }

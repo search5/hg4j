@@ -40,7 +40,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** R3b2-08 의 끝없이 기다리게 되는 SSH 응답(S08 R-16b): 작업 마감 없이도 읽기 제한과 handshake 마감으로 끝난다. */
+/** SSH answers from R3b2-08 that would make the client wait forever (S08 R-16b): even without an operation deadline they end through the read limit and the handshake deadline. */
 class SshStalledRemoteTest {
     private static final String CAPS = "capabilities: lookup known\n";
     private static final String CAPS_PROTO = "capabilities: lookup known protocaps\n";
@@ -130,7 +130,7 @@ class SshStalledRemoteTest {
         });
     }
 
-    /** 읽기마다의 제한보다 자주 한 바이트씩 보내는 원격: handshake 전체의 마감이 끝낸다. */
+    /** A remote that sends one byte at a time, more often than the per-read limit: the deadline for the whole handshake ends it. */
     @Test
     void aTrickledHandshake() throws Exception {
         endsWithTimeout((cmd, in, out, err) -> {
@@ -145,20 +145,20 @@ class SshStalledRemoteTest {
         });
     }
 
-    /** 채널 창을 거의 열지 않고 요청을 읽지 않는 원격: handshake 의 쓰기가 막힌다. */
+    /** A remote that barely opens the channel window and never reads the request: the write of the handshake blocks. */
     @Test
     void aRemoteThatDoesNotReadTheHandshakeRequest() throws Exception {
         endsWithTimeout(16, (cmd, in, out, err) -> hang());
     }
 
-    /** 요청을 다 읽기 전에 표준 오류를 쓰고 끝나는 원격(없는 원격 명령): 쓰기가 실패해도 원격의 글을 알린다. */
+    /** A remote that writes to standard error and exits before reading the whole request (a missing remote command): even though the write fails, the remote's text is reported. */
     @Test
     void aRemoteThatExitsBeforeReadingTheRequestKeepsItsDiagnostics() throws Exception {
         AddressPolicy policy = AddressPolicy.builder().allow("127.0.0.1").build();
         RemoteFixtures.Backend backend = (cmd, in, out, err) -> {
             emit(err, "sh: nohg-here: not found\n");
             try {
-                Thread.sleep(500); // 클라이언트의 쓰기가 창이 닫혀 막힌 뒤에 끝낸다
+                Thread.sleep(500); // exit only after the client's write has blocked on the closed window
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -174,7 +174,7 @@ class SshStalledRemoteTest {
         }
     }
 
-    /** handshake 는 답하지만 그 뒤의 요청을 읽지 않는 원격: 명령 요청의 쓰기가 막힌다. */
+    /** A remote that answers the handshake but then reads no further requests: the write of the command request blocks. */
     @Test
     void aRemoteThatStopsReadingAfterTheHandshake() throws Exception {
         endsWithTimeout(108, (cmd, in, out, err) -> {
@@ -183,7 +183,7 @@ class SshStalledRemoteTest {
         });
     }
 
-    /** handshake 뒤에 읽기 제한보다 자주 한 바이트씩 답하는 원격: 명령에 마감이 없어도 원격 작업의 기본 마감이 끝낸다(S08 R-115a). */
+    /** A remote that answers one byte at a time after the handshake, more often than the read limit: even without a deadline on the command, the default remote-operation deadline ends it (S08 R-115a). */
     @Test
     void aTrickledAnswerAfterTheHandshakeEndsByTheDefaultRemoteTimeout() throws Exception {
         HgLimits limits = HgLimits.builder().readTimeout(Duration.ofSeconds(3)).remoteTimeout(Duration.ofSeconds(5)).build();
@@ -209,14 +209,14 @@ class SshStalledRemoteTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    /** 막힌 쓰기는 읽기 제한이 길어도 작업 마감이 깨우고, 연결을 닫는 데서 다시 기다리지 않는다(S08 R-16c, R-115a). */
+    /** A blocked write is woken by the operation deadline even when the read limit is long, and closing the connection does not wait again (S08 R-16c, R-115a). */
     @Test
     void aBlockedWriteEndsByTheOperationTimeout() throws Exception {
         HgLimits limits = HgLimits.builder().readTimeout(Duration.ofSeconds(120)).remoteTimeout(Duration.ofSeconds(4)).build();
         endsWithTimeout(16, limits, (cmd, in, out, err) -> hang());
     }
 
-    /** 막힌 쓰기 중의 취소는 읽기 제한을 기다리지 않고 끝낸다(12805). */
+    /** Cancellation during a blocked write ends the call without waiting for the read limit. */
     @Test
     void aBlockedWriteEndsByCancellation() throws Exception {
         HgLimits limits = HgLimits.builder().readTimeout(Duration.ofSeconds(120)).build();
@@ -236,7 +236,7 @@ class SshStalledRemoteTest {
         }
     }
 
-    /** 32 KiB 를 넘는 요청을 느리지만 꾸준히 읽는 원격에는 읽기 제한이 쓰기 전체의 마감이 되지 않는다(12805). */
+    /** For a remote that reads a request larger than 32 KiB slowly but steadily, the read limit does not act as a deadline for the whole write. */
     @Test
     void aLargeRequestToASlowReaderIsNotTimedOut() throws Exception {
         java.util.concurrent.atomic.AtomicLong read = new java.util.concurrent.atomic.AtomicLong();

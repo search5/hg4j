@@ -1,4 +1,4 @@
-# marker 하나가 가질 수 있는 successor 수: 255 개는 되고 300 개는 hg 가 거절한다(obsstore 형식의 한 바이트 칸).
+# How many successors one marker can hold: 255 works and 300 is rejected by hg (the obsstore format keeps the count in a single byte).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 [ -d $B/e2 ] || OUT=/dev/null bash "$D/p21-fate-final.sh" >/dev/null 2>&1
 rm -rf $B/e4; cp -r $B/e2 $B/e4; cd $B/e4

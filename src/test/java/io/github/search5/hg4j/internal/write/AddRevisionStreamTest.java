@@ -29,8 +29,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /**
- * S13 M-6, M-10: 다시 열 수 있는 글({@link TextSource})에서 새 개정을 쓰는 길은 파일에서 쓰는 길({@code addRevisionFromFile})과 저장 바이트가 같다.
- * 32 MiB 이하는 메모리 길, 넘으면 흘려 쓰는 길(전체 글 또는 앞 개정에 대한 delta)이다. 글은 임시 파일 없이 만든 스트림에서 읽는다.
+ * S13 M-6, M-10: adding a new revision from a re-openable text ({@link TextSource}) stores the same bytes as the path that writes from a file
+ * ({@code addRevisionFromFile}). Up to 32 MiB takes the in-memory path; above that it streams (a full text, or a delta against the previous
+ * revision). The text is read from a stream built without a temporary file.
  */
 class AddRevisionStreamTest {
     private static byte[] text(int len, int seed, int editAt) {

@@ -37,8 +37,8 @@ import org.bouncycastle.openpgp.operator.bc.BcPGPContentSignerBuilder;
 import org.bouncycastle.openpgp.operator.bc.BcPGPDigestCalculatorProvider;
 import org.bouncycastle.openpgp.operator.bc.BcPGPKeyPair;
 
-/** 시험용 공개키 위조 도구(BouncyCastle): 일부러 결함을 넣은 키 고리와 임의 종류의 서명을 만든다. 정답은 실제 gpg 와 hg 가 낸다. */
-@SuppressWarnings("deprecation") // 시험 도구: 옛 생성자는 판 3, 4 서명을 만드는 데 충분하다
+/** A public-key forging tool for tests (BouncyCastle): builds key rings with deliberate defects and signatures of arbitrary kinds. The correct answers come from real gpg and hg. */
+@SuppressWarnings("deprecation") // test tool: the old constructor is enough to build version 3 and 4 signatures
 final class KeyForge {
     private KeyForge() {}
 
@@ -60,7 +60,7 @@ final class KeyForge {
         NONE, WITH_BACKSIG, NO_BACKSIG, BAD_BACKSIG, NO_SIGN_FLAG
     }
 
-    /** 만든 것: 공개키 바이트와 서명에 쓸 개인 키(하위 키가 있으면 하위 키), 주 키. */
+    /** What was built: the public key bytes, the private key used for signing (the subkey if there is one), and the primary key. */
     record Forged(byte[] pub, PGPPrivateKey signing, PGPKeyPair master, PGPKeyPair sub, PGPKeyRingGenerator gen) {
         String masterFingerprint() {
             return java.util.HexFormat.of().withUpperCase().formatHex(master.getPublicKey().getFingerprint());
@@ -90,7 +90,7 @@ final class KeyForge {
         return new Forged(ring.getEncoded(), sub != null ? sub.getPrivateKey() : master.getPrivateKey(), master, sub, g);
     }
 
-    /** 임의 종류의 서명 packet 바이트(분리 서명 모양). */
+    /** Signature packet bytes of an arbitrary kind (detached signature shape). */
     static byte[] sign(PGPPrivateKey key, int type, byte[] text) throws Exception {
         PGPSignatureGenerator g = new PGPSignatureGenerator(signer());
         g.init(type, key);
@@ -100,7 +100,7 @@ final class KeyForge {
         return o.toByteArray();
     }
 
-    /** RFC 9580 의 새 알고리즘(27 번 Ed25519)을 쓰는 키: version 4 또는 6. 자체 서명(user id 인증과 직접 키)을 달아 고리로 만든다. */
+    /** A key using the new algorithm of RFC 9580 (algorithm 27, Ed25519), version 4 or 6. A self-signature (user id certification and direct key) is attached to make it a ring. */
     static Forged nativeEd25519(int keyVersion, String uid) throws Exception {
         PGPKeyPair kp = new org.bouncycastle.openpgp.operator.bc.BcPGPKeyPairGeneratorProvider().get(keyVersion, CREATED)
                 .generateEd25519KeyPair();
@@ -119,7 +119,7 @@ final class KeyForge {
         return new Forged(new PGPPublicKeyRing(java.util.List.of(pub)).getEncoded(), kp.getPrivateKey(), kp, null, null);
     }
 
-    /** {@link #nativeEd25519} 키로 서명(키 판에 맞는 서명 판). */
+    /** Signs with a {@link #nativeEd25519} key (the signature version matches the key version). */
     static byte[] signNative(Forged f, byte[] text) throws Exception {
         PGPSignatureGenerator g = new PGPSignatureGenerator(
                 new BcPGPContentSignerBuilder(PublicKeyAlgorithmTags.Ed25519, HashAlgorithmTags.SHA512), f.master().getPublicKey());
@@ -130,7 +130,7 @@ final class KeyForge {
         return o.toByteArray();
     }
 
-    /** 공개키 packet 과 user id 만(자체 서명 없음). */
+    /** Only the public-key packet and the user id (no self-signature). */
     static byte[] bareKeyWithUid(PGPKeyPair master, String uid) throws Exception {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         BCPGOutputStream b = new BCPGOutputStream(o);

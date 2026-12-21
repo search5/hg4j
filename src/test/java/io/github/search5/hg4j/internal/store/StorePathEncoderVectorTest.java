@@ -27,9 +27,9 @@ import vectors.Json;
 import vectors.Vectors;
 
 /**
- * S01 2절: 이름 부호화 정답 981건(vectors/S01/expected.jsonl.xz 의 k=path 줄).
- * name 은 저장소 경로의 16진수, idx 는 hg 가 만든 filelog 색인 파일의 store 상대 경로의 16진수이다.
- * 저장소의 요구에 dotencode 가 있는지는 같은 파일의 k=repo 줄에 있다.
+ * S01 section 2: 981 reference name encodings (the k=path lines of vectors/S01/expected.jsonl.xz).
+ * name is the hex of the repository path and idx is the hex of the store-relative path of the filelog index file hg created.
+ * Whether the repository requires dotencode is found on the k=repo line of the same file.
  */
 class StorePathEncoderVectorTest {
     @Test

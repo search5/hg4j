@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import vectors.RepoBundle;
 import vectors.Vectors;
 
-/** 공개 API(treeMerge, merge, squash, graft, setDryRun)를 정답 장면에 연결한 시험과 실제 hg(블랙박스) 교차 확인. */
+/** Tests that wire the public API (treeMerge, merge, squash, graft, setDryRun) to the golden scenes, cross-checked against real hg as a black box. */
 class MergePublicApiTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime EPOCH = OffsetDateTime.of(1970, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
@@ -71,7 +71,7 @@ class MergePublicApiTest {
         return s.bundle().freshCopy(s.id()).resolve(s.id());
     }
 
-    /** 저장소의 {@code .hg} 폴더 아래 모든 파일의 이름, 크기와 내용 해시(불변 확인; 작업 폴더의 파일은 보지 않는다). */
+    /** Name, size and content hash of every file under the repository's {@code .hg} directory (to check immutability; working-directory files are not examined). */
     static String snapshot(Path repo) throws IOException {
         TreeMap<String, String> m = new TreeMap<>();
         try (Stream<Path> w = Files.walk(repo.resolve(".hg"))) {
@@ -84,7 +84,7 @@ class MergePublicApiTest {
         return m.toString();
     }
 
-    /** 실제 hg 를 블랙박스로 실행한다(임시 폴더의 복사본, 메모리 상한). */
+    /** Runs real hg as a black box (on a copy in a temporary directory, with a memory limit). */
     static String hg(Path repo, String... args) throws Exception {
         List<String> cmd = new ArrayList<>(List.of("sh", "-c", "ulimit -v 4000000; HGRCPATH= exec /usr/bin/hg -R \"$0\" \"$@\"", repo.toString()));
         cmd.addAll(List.of(args));

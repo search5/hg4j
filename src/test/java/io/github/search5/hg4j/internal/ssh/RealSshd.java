@@ -31,10 +31,12 @@ import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyPairResourceWriter;
 
 /**
- * 실제 OpenSSH {@code sshd} 를 컨테이너로 띄우는 시험 도구(V27). 환경 변수 {@code HG4J_REAL_SSHD=1} 이고 {@code docker} 가 있을 때만
- * 쓴다(아니면 JUnit 가정으로 건너뜀). 이미지는 {@code src/test/resources/realsshd/Dockerfile}(alpine 에 openssh 와 mercurial)로
- * 한 번 만들고(이름 {@link #IMAGE}), 컨테이너는 이 객체가 만든 것(이름 {@code hg4j-v27-}로 시작)만 닫을 때 지운다. 포트는
- * 127.0.0.1 의 임의 높은 포트에만 연다. 컨테이너 안의 사용자는 {@code hg}(비밀번호 {@code pw1234}), 저장소는 {@code /srv} 아래.
+ * Test helper that starts a real OpenSSH {@code sshd} in a container (V27). It is used only when the environment
+ * variable {@code HG4J_REAL_SSHD=1} is set and {@code docker} is present; otherwise the test is skipped through a JUnit
+ * assumption. The image is built once from {@code src/test/resources/realsshd/Dockerfile} (alpine with openssh and
+ * mercurial) under the name {@link #IMAGE}, and on close only containers created by this object (names starting with
+ * {@code hg4j-v27-}) are removed. The port is opened only on 127.0.0.1, at a random high port. Inside the container the
+ * user is {@code hg} (password {@code pw1234}) and repositories live under {@code /srv}.
  */
 final class RealSshd implements AutoCloseable {
     static final String IMAGE = "hg4j-v27-sshd:1";
@@ -48,7 +50,7 @@ final class RealSshd implements AutoCloseable {
 
     record Run(int code, String out, String err) {}
 
-    /** 환경이 안 맞으면 시험을 건너뛴다. */
+    /** Skips the test when the environment does not match. */
     static void assumeAvailable() {
         assumeThat("1".equals(System.getenv("HG4J_REAL_SSHD"))).as("HG4J_REAL_SSHD=1 이 아님").isTrue();
         assumeThat(Files.isExecutable(Path.of("/usr/bin/docker"))).as("docker 없음").isTrue();
@@ -109,7 +111,7 @@ final class RealSshd implements AutoCloseable {
         newKey(wrongKeyFile);
         sh("printf '%s\\n' '" + PublicKeyEntry.toString(good.getPublic()) + "' > /home/hg/.ssh/authorized_keys"
                 + " && chown hg:hg /home/hg/.ssh/authorized_keys && chmod 600 /home/hg/.ssh/authorized_keys", true);
-        // sshd 가 받을 때까지(최대 30초) 기다린다
+        // Wait up to 30 seconds until sshd accepts connections.
         long end = System.nanoTime() + 30_000_000_000L;
         while (true) {
             try (java.net.Socket s = new java.net.Socket()) {
@@ -120,7 +122,7 @@ final class RealSshd implements AutoCloseable {
                     break;
                 }
             } catch (IOException e) {
-                // 아직
+                // Not up yet.
             }
             if (System.nanoTime() > end) {
                 throw new IllegalStateException("sshd 가 안 뜸: " + run(List.of("docker", "logs", name), null, 30).err());
@@ -139,7 +141,10 @@ final class RealSshd implements AutoCloseable {
         return k;
     }
 
-    /** 컨테이너 안에서 sh -c 를 실행(기본 사용자 hg, root 면 true). 실패하면 예외. */
+    /**
+     * Runs {@code sh -c} in the container (as user hg by default, or as root when {@code root} is true). Throws on
+     * failure.
+     */
     String sh(String script, boolean root) throws Exception {
         List<String> c = new ArrayList<>(List.of("docker", "exec"));
         if (!root) {
@@ -153,7 +158,7 @@ final class RealSshd implements AutoCloseable {
         return r.out();
     }
 
-    /** 컨테이너 안의 사용자 hg 로 실행하고 결과를 그대로 돌려준다(실패해도 예외 없음). */
+    /** Runs as user hg in the container and returns the result as is; it does not throw on failure. */
     Run exec(String script) throws Exception {
         return run(List.of("docker", "exec", "-u", "hg", name, "sh", "-c", script), null, 1800);
     }
@@ -163,7 +168,7 @@ final class RealSshd implements AutoCloseable {
         return r.out() + r.err();
     }
 
-    /** 호스트 hg 실행(블랙박스, ulimit 4GB). */
+    /** Runs the host hg (black box, with a 4 GB ulimit). */
     static Run hg(Path cwd, String... args) throws Exception {
         List<String> cmd = new ArrayList<>(List.of("env", "-i", "PATH=" + System.getenv("PATH"), "HGRCPATH=", "HGPLAIN=1", "HGUSER=t", "LC_ALL=C",
                 "HOME=" + cwd, "bash", "-c", "ulimit -v 4000000; exec \"$@\"", "x", HG));
@@ -171,7 +176,10 @@ final class RealSshd implements AutoCloseable {
         return run(cmd, null, 900);
     }
 
-    /** 컨테이너 안 호스트 키(종류별 공개 키 줄: 종류와 base64)와 SHA256 지문. */
+    /**
+     * A host key inside the container: for each key type, the public key line (type and base64) and the SHA256
+     * fingerprint.
+     */
     record HostKey(String type, String b64, String sha256) {}
 
     List<HostKey> hostKeys() throws Exception {
@@ -185,7 +193,10 @@ final class RealSshd implements AutoCloseable {
         return out;
     }
 
-    /** 잘못된 쪽 호스트 키(다른 종류의 새 키가 아니라 같은 종류의 다른 키)가 든 known_hosts 줄을 만들 때 쓰는 새 ed25519 공개 키. */
+    /**
+     * A new ed25519 public key, used to build a known_hosts line holding the wrong host key (a different key of the
+     * same type rather than a fresh key of another type).
+     */
     String freshEd25519() throws Exception {
         sh("rm -f /tmp/other && ssh-keygen -q -t ed25519 -N '' -f /tmp/other", true);
         return sh("cat /tmp/other.pub", true).strip().split(" ")[1];
@@ -196,7 +207,7 @@ final class RealSshd implements AutoCloseable {
         try {
             run(List.of("docker", "rm", "-f", name), null, 60);
         } catch (IOException | InterruptedException e) {
-            // 정리 실패는 보고서에서 docker ps 로 확인한다
+            // A cleanup failure is checked afterwards with docker ps in the report.
         }
     }
 }

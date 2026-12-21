@@ -51,7 +51,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** S12 S-9a, S-9b, R-14, M-2 (2026-12-07 보강). */
+/** S12 S-9a, S-9b, R-14, M-2. */
 class IQuerySigRulesTest {
     private static final HgUser USER = new HgUser("s <s@example.test>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -107,7 +107,7 @@ class IQuerySigRulesTest {
         try (SigLab lab = new SigLab()) {
             var key = KeyForge.ring("k <k@example.test>", KeyForge.Sub.NONE);
             byte[] sig = KeyForge.sign(key.signing(), 0, (lab.node0 + "\n").getBytes(StandardCharsets.US_ASCII));
-            // LFS 객체 없음
+            // the LFS object is missing
             Path r = lab.newRepo("lfs");
             Files.writeString(r.resolve(".hgsigs"), "a 0 x\n");
             lab.hgOut(r, null, "--config", "extensions.lfs=", "--config", "lfs.threshold=1", "commit", "-A", "-m", "s", "-u", "u");
@@ -118,7 +118,7 @@ class IQuerySigRulesTest {
                 }
             }
             assertSignRefusedLikeCat(r, parent, sig, lab.node0);
-            // 검열된 개정
+            // a censored revision
             Path c = lab.newRepo("censor");
             Files.writeString(c.resolve(".hgsigs"), "a 0 x\n");
             lab.hgOut(c, null, "commit", "-A", "-m", "s", "-u", "u");
@@ -154,7 +154,7 @@ class IQuerySigRulesTest {
             }
             assertThat(lab.lib(r, Instant.now(), List.of(key.pub()))).singleElement()
                     .satisfies(e -> assertThat(e.status().name()).isEqualTo("GOOD"));
-            // 폴더 .hgsigs/ 아래에 파일이 있는 트리에는 파일 .hgsigs 가 없다
+            // a tree with files under a directory {@code .hgsigs/} has no file {@code .hgsigs}
             Path d = lab.newRepo("dir");
             try (Hg hg = open(d)) {
                 NodeId n = hg.commit().setParent(new ParentSpec.Node(tip(lab, d))).setUser(USER).setMessage("d").setDate(WHEN)

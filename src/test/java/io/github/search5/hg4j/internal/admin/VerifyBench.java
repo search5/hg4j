@@ -22,8 +22,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 /**
- * 큰 저장소의 verify 를 재는 실행 파일(시험이 아님). 사용: {@code VerifyBench 저장소 [lockless]}. 요약 한 줄을 출력하고
- * (환경 변수 {@code VERIFY_OUT} 이 있으면 그 파일에도 덧붙임) 오류가 있으면 종료 코드 1. 저장소를 바꾸지 않으려면 {@code lockless} 를 준다.
+ * Command-line program (not a test) that times {@code verify} on a large repository. Usage: {@code VerifyBench <repository> [lockless]}.
+ * Prints a one-line summary, also appends it to the file named by the {@code VERIFY_OUT} environment variable when set, and exits
+ * with code 1 if verification found errors. Pass {@code lockless} to verify without taking the repository lock, so the repository is
+ * not modified.
  */
 public final class VerifyBench {
     private VerifyBench() {}

@@ -32,10 +32,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * LFS batch 응답의 {@code href} 는 요청의 {@code Host} 헤더로 만들고 {@code X-Forwarded-Host},
- * {@code X-Forwarded-Proto} 는 무시한다(S09 14절 2번 항목: "요청의 scheme, {@code Host} 만 본다"). 실제 hg 7.2 의 {@code hg serve} 와
- * 이 라이브러리 서버에 같은 요청(Host 를 {@code evil.example:99} 로 덮고 X-Forwarded 두 헤더를 붙임)을 보내 {@code href} 를 견준다.
- * 두 서버의 포트가 다르므로 {@code Host} 는 같은 값을 직접 지정해 보낸다.
+ * The {@code href} in an LFS batch response is built from the request's {@code Host} header, while
+ * {@code X-Forwarded-Host} and {@code X-Forwarded-Proto} are ignored (S09 section 14, item 2: only the request scheme
+ * and {@code Host} are consulted). The same request, with {@code Host} overridden to {@code evil.example:99} and both
+ * X-Forwarded headers attached, is sent to a real hg 7.2 {@code hg serve} and to this library's server, and the
+ * resulting {@code href} values are compared. The two servers listen on different ports, so the identical
+ * {@code Host} value is set explicitly on each request.
  */
 @Tag("serial")
 class S09LfsBatchHostHeaderHgTest {
@@ -43,7 +45,7 @@ class S09LfsBatchHostHeaderHgTest {
     private static final byte[] A = "hello lfs text file\n".getBytes(StandardCharsets.UTF_8);
     private static final Pattern HREF = Pattern.compile("\"href\"\\s*:\\s*\"([^\"]+)\"");
 
-    /** Host 를 지정해 batch 를 보내고 응답 본문의 첫 href 를 돌려준다(없으면 응답 전체). */
+    /** Sends a batch request with the given Host and returns the first {@code href} in the response body, or the whole response when there is none. */
     private static String href(int port, String host, boolean forwarded) throws IOException {
         String body = "{\"operation\":\"download\",\"objects\":[{\"oid\":\"" + S09Support.oid(A) + "\",\"size\":" + A.length + "}]}";
         StringBuilder sb = new StringBuilder("POST ").append(BATCH).append(" HTTP/1.1\r\nHost: ").append(host).append("\r\n");
@@ -73,7 +75,7 @@ class S09LfsBatchHostHeaderHgTest {
         try (S09Fx fx = S09Fx.start("lfs", S09Support.LFS_RC)) {
             try (RemoteFixtures.HgServe s = new RemoteFixtures.HgServe(fx.work, fx.repo, List.of())) {
                 hgHref = href(s.port, "evil.example:99", true);
-                // X-Forwarded 가 없어도 같다(Host 만 본다)
+                // The result is the same without the X-Forwarded headers, since only Host is consulted
                 assertThat(href(s.port, "evil.example:99", false)).isEqualTo(hgHref);
             }
             assertThat(hgHref).as("hg 7.2 관찰값").isEqualTo(expected);

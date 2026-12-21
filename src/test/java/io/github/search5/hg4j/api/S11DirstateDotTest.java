@@ -30,9 +30,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S11 3.1 R-1(읽기 보강 R3b3-18): 서버 저장소에 dirstate 가 있고 모양이 이상할 때 {@code .} 의 해석을 실제 hg 7.2 의 {@code hg log -r .} 와 견준다.
- * 없거나 비었으면 영 node, 모르는 p1 은 영 node(hg 는 경고만), p2 만 있어도 p1 이 기준, 40바이트 미만은 hg 가 {@code working directory state
- * appears damaged} 로 중단한다.
+ * S11 3.1 R-1 (read hardening R3b3-18): when the server repository has a dirstate with an odd shape, the interpretation of {@code .} is
+ * compared with real hg 7.2's {@code hg log -r .}. A missing or empty dirstate gives the null node; an unknown p1 gives the null node
+ * (hg only warns); with only p2 present, p1 is still the basis; and fewer than 40 bytes make hg stop with
+ * {@code working directory state appears damaged}.
  */
 class S11DirstateDotTest {
     private static OpenOptions options() {
@@ -53,7 +54,7 @@ class S11DirstateDotTest {
         }
         String out = o.out().trim();
         String[] lines = out.split("\n");
-        String last = lines[lines.length - 1]; // 앞의 경고 줄(모르는 부모)은 같은 출력에 섞여 나온다
+        String last = lines[lines.length - 1]; // the warning line before it (unknown parent) is mixed into the same output
         return last.isEmpty() ? "0".repeat(40) : last;
     }
 

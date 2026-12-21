@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** S16 M-14: 정규식 한도(패턴 65536 글자, 겹침 깊이 256, 역추적 1e8)의 경계. 넘으면 깨끗한 오류로 거절한다. */
+/** S16 M-14: boundaries of the regex limits (pattern 65536 characters, nesting depth 256, backtracking 1e8). Exceeding one is rejected with a clean error. */
 class S16RegexLimitTest {
     @Test
     void S16_M_14_패턴_길이_65536_은_받고_65537_은_자원_오류() {
@@ -35,7 +35,7 @@ class S16RegexLimitTest {
 
     @Test
     void S16_M_14_겹침_깊이_200_은_받고_넘는_깊이는_예외_없이_HgInputException() {
-        assertThat(PyRegex.compile(nested(200))).isNotNull(); // hg 관찰: 200 겹은 받는다
+        assertThat(PyRegex.compile(nested(200))).isNotNull(); // observed in hg: 200 levels are accepted
         assertThatThrownBy(() -> PyRegex.compile(nested(300))).isInstanceOf(HgInputException.class);
         assertThatThrownBy(() -> PyRegex.compile(nested(500))).isInstanceOf(HgInputException.class);
     }
@@ -51,7 +51,7 @@ class S16RegexLimitTest {
                 break;
             }
         }
-        // 명세: 깊이 256 을 넘으면 거절. 바깥 선택 한 겹을 함께 세는지에 따라 255 또는 256 까지 받는다
+        // spec: nesting deeper than 256 is rejected; 255 or 256 levels are accepted depending on whether the outer alternation level is counted
         assertThat(lastOk).isBetween(255, 256);
     }
 

@@ -35,11 +35,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 원격이 틀린 모양으로 답할 때 pull 의 반응(읽기 규칙 보강 R3-23): 실제 hg 7.2 에 같은 변조를 주어 본 반응과 견준다.
- * 실제 서버({@code hg serve}) 앞의 프록시가 discovery 의 {@code batch} 답(heads 와 known)을 바꾼다. 실제 hg 의 반응: heads 가
- * 40자 16진이 아니면 {@code abort: unexpected response}, 결과 수가 모자라면 {@code abort: unfulfilled batch command response},
- * 빈 heads 는 변경 없음, 대문자 16진과 중복 heads 도 받는다. known 의 길이가 틀리거나 0, 1 이 아닌 글자가 있으면 이 라이브러리의 pull 은
- * 거절한다(실제 hg 는 모르는 것으로 보고 더 받는다). 중단하는 경우 저장소는 그대로이고 오류는 라이브러리의 오류 계층이다(NPE 따위가 새지 않는다).
+ * How pull reacts when the remote answers with a malformed shape (read-rule hardening R3-23), compared with real hg 7.2 given the
+ * same tampering. A proxy in front of a real server ({@code hg serve}) rewrites the discovery {@code batch} answer (heads and
+ * known). Real hg: heads that are not 40 hex digits give {@code abort: unexpected response}, too few results give
+ * {@code abort: unfulfilled batch command response}, empty heads mean no change, and upper-case hex and duplicate heads are
+ * accepted. When the length of known is wrong or it contains characters other than 0 and 1, this library's pull rejects the answer
+ * (real hg treats them as unknown and fetches more). When pull aborts, the repository is unchanged and the error belongs to the
+ * library's error hierarchy (no NPE or similar leaks).
  */
 class S08ResponseShapesTest {
     private static Path work;
@@ -70,7 +72,7 @@ class S08ResponseShapesTest {
 
     private record Result(Throwable error, int newNodes, String revs, int verifyRc) {}
 
-    /** {@code partial} 이면 앞 두 개정이 이미 있는 저장소에, 아니면 빈 저장소에 pull 한다. */
+    /** Pulls into a repository that already has the first two revisions when {@code partial} is true, otherwise into an empty repository. */
     private Result pull(String name, boolean partial, Map<String, byte[]> replace) throws Exception {
         Path dst = work.resolve("dst-" + name);
         if (partial) {
@@ -99,7 +101,7 @@ class S08ResponseShapesTest {
         return Map.of("batch", body.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    /** 실제 hg 가 abort 하는 모양: 라이브러리의 오류로 끝나고 저장소는 그대로다. */
+    /** The shapes on which real hg aborts: the call ends with a library error and the repository is unchanged. */
     private void assertRefused(String name, boolean partial, String body) throws Exception {
         Result r = pull(name, partial, batch(body));
         assertThat(r.error()).as(name).isInstanceOf(HgException.class);
@@ -159,8 +161,9 @@ class S08ResponseShapesTest {
     }
 
     /**
-     * 원격 bookmark 답의 모양(R3b2-12): 실제 hg 7.2 는 이름과 값이 어떻게 생겼든(대문자 16진, 39자, 41자, 모르는 node, 이름이 tip, null, 점,
-     * 숫자, 콜론 포함, 같은 이름 둘, 빈 이름, 값 없음) pull 을 끝까지 하고 로컬 bookmark 를 만들지 않으며 저장소는 온전하다.
+     * Shapes of the remote bookmark answer (R3b2-12): whatever the names and values look like (upper-case hex, 39 or 41 digits, an
+     * unknown node, the name tip, null, a dot, digits, a colon, two entries with the same name, an empty name, a missing value),
+     * real hg 7.2 completes the pull, creates no local bookmark, and leaves the repository intact.
      */
     @Test
     void oddRemoteBookmarkAnswersDoNotFailThePull() throws Exception {
@@ -184,8 +187,9 @@ class S08ResponseShapesTest {
     }
 
     /**
-     * S08 R-58a: 값이 40자 16진수 node 가 아닌 원격 bookmark(39자, 41자, 16진이 아닌 40자)는 그 bookmark 만 건너뛰고 결과의
-     * {@code skippedBookmarks} 에 {@code INVALID_NODE} 로 알린다(pull 은 끝까지 하고 로컬 bookmark 는 없다). 이름이 틀린 것은 {@code INVALID_NAME}.
+     * S08 R-58a: a remote bookmark whose value is not a 40-digit hex node (39 digits, 41 digits, 40 characters that are not hex) is
+     * skipped on its own and reported in the result's {@code skippedBookmarks} as {@code INVALID_NODE} (the pull completes and no
+     * local bookmark is created). A bad name is reported as {@code INVALID_NAME}.
      */
     @Test
     void invalidRemoteBookmarkValuesAreReportedAsInvalidNode() throws Exception {
@@ -199,7 +203,7 @@ class S08ResponseShapesTest {
             HgEnvironment env = HgEnvironment.builder().addressPolicy(AddressPolicy.builder().allow("127.0.0.1").build()).build();
             io.github.search5.hg4j.model.PullResult r;
             try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(work, src, java.util.List.of());
-                    TamperProxy proxy = new TamperProxy(serve.port, Set.of("bundle2"), Map.of("listkeys:bookmarks", c[1].getBytes(StandardCharsets.ISO_8859_1)), "", 0); // bundle2 를 빼야 원격 bookmark 를 listkeys 명령으로 읽는다
+                    TamperProxy proxy = new TamperProxy(serve.port, Set.of("bundle2"), Map.of("listkeys:bookmarks", c[1].getBytes(StandardCharsets.ISO_8859_1)), "", 0); // bundle2 must be removed so that the remote bookmarks are read with the listkeys command
                     Hg h = Hg.open(dst, OpenOptions.defaults().environment(env))) {
                 r = h.pull().setSource("http://127.0.0.1:" + proxy.port + "/").call();
             }
@@ -210,7 +214,7 @@ class S08ResponseShapesTest {
         }
     }
 
-    /** S08 R-58b: UTF-8 이 아닌 원격 bookmark 이름은 바이트마다 풀어 UTF-8 로 저장한다(latin-1 두 이름과 서로게이트). hg 와 같은 파일이 된다. */
+    /** S08 R-58b: a remote bookmark name that is not UTF-8 is expanded byte by byte and stored as UTF-8 (two latin-1 names and a surrogate), giving the same file as hg. */
     @Test
     void nonUtf8RemoteBookmarkNamesAreStoredLikeHg() throws Exception {
         Path remote = work.resolve("src-names");

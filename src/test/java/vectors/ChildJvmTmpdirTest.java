@@ -26,10 +26,13 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * 시험이 띄우는 자식 JVM 은 부모의 {@code java.io.tmpdir}({@code build/} 아래)를 물려받아야 한다. zstd-jni 는 네이티브
- * 라이브러리를 임시 폴더에 푸는데, 변경 호출마다 죽이는 시험이 푸는 도중에 자식을 죽이면 그 파일이 남아 {@code /tmp} 에 쌓였다.
+ * A child JVM started by a test must inherit the parent's {@code java.io.tmpdir} (under {@code build/}). zstd-jni unpacks its
+ * native library into a temporary folder, and a test that kills the child on every mutating call can do so mid-extraction, which
+ * leaves the unpacked files behind in the system temporary directory. The test scans {@code src/test/java} and fails for every
+ * source that locates a JVM through {@code java.home} but never passes {@code -Djava.io.tmpdir=}.
  */
 class ChildJvmTmpdirTest {
+    /** Every test source that starts a JVM passes {@code -Djava.io.tmpdir=} on its command line. */
     @Test
     void everyTestSourceThatStartsAJvmPassesTheTemporaryFolder() throws IOException {
         List<String> missing;

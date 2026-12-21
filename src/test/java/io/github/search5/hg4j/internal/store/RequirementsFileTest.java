@@ -28,7 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 L-1, G-3, S01 F-65a: 요구를 더할 때 기존 줄을 모두 보존하고 한 줄만 더한다. */
+/** S09 L-1, G-3, S01 F-65a: adding a requirement keeps every existing line and adds exactly one line. */
 class RequirementsFileTest {
     private Path tmp;
 
@@ -86,7 +86,7 @@ class RequirementsFileTest {
         assertThat(read(r.resolve(".hg/requires"))).isEqualTo("lfs\nrevlogv1\n");
     }
 
-    /** F-65a, F-97a(U-S01-9): store 없는 옛 배치의 largefiles 는 {@code.hg/largefiles} 이고 요구 줄은 모두 남는다. */
+    /** F-65a, F-97a (U-S01-9): in the old layout without a store, largefiles lives in {@code .hg/largefiles} and every requirement line is kept. */
     @Test
     void storeLessLayoutPlacesLargefilesInHgAndKeepsEveryLine() throws Exception {
         Path r = tmp.resolve("oldlf");
@@ -145,7 +145,7 @@ class RequirementsFileTest {
         Path share = repo("share", "revlogv1\nshared\nstore\n", null);
         Files.writeString(share.resolve(".hg/sharedpath"), src.resolve(".hg").toString(), StandardCharsets.ISO_8859_1);
         RequirementsFile.add(RepoLayout.open(share), "lfs");
-        // 실제 hg 7.2 관찰: share-safe 가 아닌 share 에서 첫 LFS 개정을 커밋하면 share 의 requires 에만 lfs 가 생기고 원본은 그대로다
+        // Observed with real hg 7.2: committing the first LFS revision in a share that is not share-safe adds lfs only to the share's requires; the source is untouched
         assertThat(read(src.resolve(".hg/requires"))).isEqualTo("revlogv1\nstore\n");
         assertThat(read(share.resolve(".hg/requires"))).isEqualTo("lfs\nrevlogv1\nshared\nstore\n");
     }
@@ -160,26 +160,26 @@ class RequirementsFileTest {
         assertThat(read(share.resolve(".hg/requires"))).isEqualTo("share-safe\nshared\n");
     }
 
-    /** R3b3-07: 더하기 전 requires 의 모양별 결과(명세 문장 기준: 기존 줄 보존, 한 줄만 더함, 중복 없음). */
+    /** R3b3-07: result per shape of requires before the addition (spec: keep existing lines, add exactly one line, no duplicates). */
     @Test
     void existingShapesAreKeptAndOneLineIsAdded() throws Exception {
-        // 마지막 줄바꿈 없음: 줄이 이어붙지 않고 새 줄이 끝에서 정렬 위치로 들어간다
+        // no final line feed: lines are not glued together and the new line goes to its sorted position
         Path a = repo("nonl", "revlogv1\nstore", null);
         RequirementsFile.add(RepoLayout.open(a), "lfs");
         assertThat(read(a.resolve(".hg/requires"))).isEqualTo("lfs\nrevlogv1\nstore\n");
-        // 정렬이 아닌 파일: 기존 순서를 바꾸지 않고 끝에 붙인다
+        // unsorted file: the existing order is kept and the new line is appended at the end
         Path b = repo("unsorted", "store\nrevlogv1\n", null);
         RequirementsFile.add(RepoLayout.open(b), "lfs");
         assertThat(read(b.resolve(".hg/requires"))).isEqualTo("store\nrevlogv1\nlfs\n");
-        // CRLF: 기존 줄(CR 포함)은 바이트 그대로, 새 줄은 LF 로 끝나고 정렬 위치에 든다
+        // CRLF: existing lines (with CR) stay byte for byte, the new line ends with LF and takes its sorted position
         Path c = repo("crlf", "revlogv1\r\nstore\r\n", null);
         RequirementsFile.add(RepoLayout.open(c), "lfs");
         assertThat(read(c.resolve(".hg/requires"))).isEqualTo("lfs\nrevlogv1\r\nstore\r\n");
-        // 이미 있는 줄(두 번이어도)은 더하지 않는다
+        // a line that already exists (even twice) is not added again
         Path d = repo("dup", "lfs\nlfs\nrevlogv1\nstore\n", null);
         assertThat(RequirementsFile.add(RepoLayout.open(d), "lfs")).isFalse();
         assertThat(read(d.resolve(".hg/requires"))).isEqualTo("lfs\nlfs\nrevlogv1\nstore\n");
-        // 빈 줄이 든 requires 는 저장소를 여는 단계에서 이미 손상으로 거절되어 더하기까지 오지 않는다
+        // a requires containing an empty line is already rejected as corrupt when the repository is opened, so it never reaches the addition
         Path e = repo("blank", "revlogv1\n\nstore\n", null);
         assertThatThrownBy(() -> RepoLayout.open(e)).hasMessageContaining("corrupt");
     }

@@ -20,9 +20,9 @@ import io.github.search5.hg4j.spi.Signer
 import io.github.search5.hg4j.HgEnvironment
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** 흐름 15: 자기 형 제네릭, SAM, sealed 분기, 레코드 접근, 취소 토큰, 이벤트 수신. */
+/** Flow 15: self-typed generics, SAM conversion, sealed branching, record access, cancellation token, event listeners. */
 object Flow06Idioms {
-    // 자기 형 제네릭 위에 응용 공통 설정을 얹는 도우미
+    // helpers that layer shared settings on top of self-typed generics
     fun <C : MergingCommand<C, *>> C.safely(): C = setDryRun(true).setUnionHgsigs(false)
     fun <C : ParentsMergeCommand<C>> C.withMsg(m: String): C = setMessage(m).setAllowAncestorMerge(true)
     fun <C : ParentedWriteCommand<C>> C.noHooks(): C = setHooks(null)
@@ -30,10 +30,10 @@ object Flow06Idioms {
     fun chained(hg: Hg, l: NodeId, r: NodeId): MergeOutcome =
         hg.merge().safely().withMsg("m").setP1(l).setP2(r).call()
 
-    // 레코드 요소는 접근자 메서드(c.node()) 와 속성(c.node) 둘 다 된다
+    // record components are reachable both as accessor methods (c.node()) and as properties (c.node)
     fun record(c: Changeset): String = "${c.node} ${c.node()} ${c.user().text()} ${c.description}"
 
-    // sealed 분기(else 없이 빠짐없이)
+    // sealed branching (exhaustive, no else)
     fun describe(s: RevisionSelector): String = when (s) {
         is RevisionSelector.Any -> s.text()
         is RevisionSelector.Rev -> s.value().toString()
@@ -45,7 +45,7 @@ object Flow06Idioms {
         is RevisionSelector.WorkingParent -> "."
     }
 
-    // 취소 토큰: 메서드 하나만 구현하면 SAM 변환이 된다
+    // cancellation token: implementing a single method is enough for SAM conversion
     val cancelled = AtomicBoolean(false)
     fun pullCancellable(hg: Hg, url: String): String = try {
         hg.pull().setSource(url).setProgressMonitor(HgProgressMonitor { cancelled.get() }).call(); "ok"
@@ -53,22 +53,22 @@ object Flow06Idioms {
         if (e.kind() == HgErrorKind.TIMEOUT) "timeout" else "cancelled"
     }
 
-    // SAM 변환(spi)
+    // SAM conversion (spi)
     val signer = Signer { text -> text.reversedArray() }
     val filter = ContentFilter { path, i, o -> o.write(i.readAllBytes()); println(path) }
     val listener = HgEventListener { e -> println(e) }
     val creds = CredentialsProvider { addr -> null }
     fun env(): HgEnvironment = HgEnvironment.builder().eventListener { println(it) }.build()
 
-    // 커서: 한도 있는 toBoundedList(int), 무제한 확장 toList()(이름이 달라 상한 없이 읽으려면 일부러 불러야 한다), 시퀀스
+    // cursors: the member toBoundedList(int) enforces a limit; the Kotlin extension toList() is unbounded (its different name means it must be called deliberately to read without a cap); sequences also work
     fun cursor(c: HgCursor<Changeset>): Int = c.use { cur ->
-        val a: List<Changeset> = cur.toBoundedList(10) // 멤버(상한)
-        val b = cur.map { it.node() }                 // Iterable 확장
+        val a: List<Changeset> = cur.toBoundedList(10) // member: bounded
+        val b = cur.map { it.node() }                 // Iterable extension
         a.size + b.size
     }
-    fun unbounded(c: HgCursor<Changeset>): List<Changeset> = c.use { it.toList() }   // Kotlin 확장: 상한 없음
+    fun unbounded(c: HgCursor<Changeset>): List<Changeset> = c.use { it.toList() }   // Kotlin extension: no upper bound
 
-    // 상수 이름이 Kotlin 예약어와 부딪히는가
+    // checks that constant names do not clash with Kotlin reserved words
     val bn = BranchName("default")
     val kinds = HgErrorKind.entries.size
 }

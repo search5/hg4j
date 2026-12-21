@@ -42,7 +42,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
-/** S07 의 구현 시험 항목(정답이 없는 규칙): 응용의 검사와 통지, 읽기 전용, 제외 bookmark, 훅 종류, 임시 파일, 잠금. */
+/**
+ * Implementation tests for S07 rules that have no reference vectors: application checks and notifications, read-only mode,
+ * excluded bookmarks, kinds of hooks, spool files and locking. Cases that run hooks through a real hg are skipped when the hg
+ * executable ({@code S07Replay.HG}) is missing.
+ */
 class S07RulesTest {
     private static final HexFormat HEX = HexFormat.of();
 
@@ -206,7 +210,7 @@ class S07RulesTest {
         }
     }
 
-    /** 느리게 올리는 클라이언트가 몸통을 받는 동안 잠금을 쥐지 않는다(R-101). */
+    /** A slowly uploading client does not hold the repository lock while its body is being received (R-101). */
     @Test
     void slowUploadDoesNotHoldTheRepositoryLock() throws Exception {
         try (SceneFixture fx = SceneFixture.of("rc-ff", "")) {
@@ -226,7 +230,7 @@ class S07RulesTest {
             });
             t.start();
             assertThat(started.await(30, TimeUnit.SECONDS)).isTrue();
-            // 받는 동안에도 다른 요청(empty bundle2 의 push)이 잠금을 얻어 끝난다
+            // Even while that body is still arriving, another request (an empty-bundle2 push) can take the lock and finish
             long t0 = System.nanoTime();
             PushResponse other = rc.pushkey(new PushkeyRequest("bookmarks", "other".getBytes(StandardCharsets.UTF_8), "",
                     "be056b1d951b32af912840e81ff09e22ef4bca08"));
@@ -283,7 +287,7 @@ class S07RulesTest {
         }
     }
 
-    /** R-1a: 거절한 push 뒤에 닫기 전 모습의 캐시가 남지 않는다(훅이 실제 hg 로 읽어도). */
+    /** R-1a: after a rejected push no cache of the not-yet-closed state is left behind, even if a hook reads the repository with a real hg. */
     @Test
     void rejectedPushLeavesNoCacheOfTheUnclosedState() throws Exception {
         assumeTrue(Files.isExecutable(Path.of(S07Replay.HG)), "hg 가 없다");
@@ -322,7 +326,7 @@ class S07RulesTest {
         return out;
     }
 
-    /** S03 J-12: 응용의 preChangegroup 훅은 phase 만 바꾸는 요청에도 적용 전에 한 번 불려 읽기 전용 접속을 막을 수 있다. */
+    /** S03 J-12: the application's preChangegroup hook is called once before applying even for a request that only changes phases, so it can deny read-only access. */
     @Test
     void javaPreChangegroupGatesPhaseOnlyRequestsToo() throws Exception {
         AtomicInteger calls = new AtomicInteger();
@@ -357,7 +361,7 @@ class S07RulesTest {
         }
     }
 
-    /** S03 H-16: 취소된 요청에도 이미 지난 pushkey 의 사후 셸 훅은 hg 처럼 돈다(Java 훅은 아니다, J-9). */
+    /** S03 H-16: for a cancelled request, the post-pushkey shell hook of a pushkey that already went through still runs, as in hg (a Java hook does not, J-9). */
     @Test
     void shellPushkeyHookRunsEvenWhenTheRequestIsCancelled() throws Exception {
         String hooks = "[hooks]\npushkey.rec = echo ran >> .hg/pushkey-ran\npretxnclose.no = exit 1\n";
@@ -379,7 +383,7 @@ class S07RulesTest {
         }
     }
 
-    /** R-27, J-11: compat 를 끄면 bundle2 bookmark 파트에서 셸 prepushkey 는 돌지 않지만 응용(Java)의 검사는 계속 돈다. */
+    /** R-27, J-11: with compat turned off, the shell prepushkey hook does not run for a bundle2 bookmark part, but the application (Java) check still does. */
     @Test
     void pushkeyCompatOffSkipsShellHooksButNotTheApplicationCheck() throws Exception {
         String cfg = "[server]\nbookmarks-pushkey-compat = false\n[hooks]\nprepushkey.no = exit 1\n";
@@ -413,7 +417,7 @@ class S07RulesTest {
         }
     }
 
-    /** 처음 10바이트 뒤에서 {@code release} 가 열릴 때까지 멈추는 느린 몸통. */
+    /** A slow body that blocks after its first 10 bytes until {@code release} is opened. */
     private static InputStream slowStream(byte[] body, CountDownLatch started, CountDownLatch release) {
         return new InputStream() {
             private int pos;
@@ -448,8 +452,8 @@ class S07RulesTest {
     }
 
     /**
-     * R-40: 몸통을 올리는 사이 다른 push 가 닫혀도, 시작 때 맞았던 {@code heads} 인자를 다시 검사하지 않으므로 늦은 bundle1 push 도
-     * 반영된다(head 가 둘이 된다).
+     * R-40: if another push closes while a body is still uploading, the {@code heads} argument that matched at the start is not
+     * checked again, so the late bundle1 push is still applied (leaving two heads).
      */
     @Test
     void headsArgumentIsNotRecheckedAfterTheSlowBodyArrives() throws Exception {

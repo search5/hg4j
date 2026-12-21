@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 A-31 / A-32 / S01 F-19: 새 revlog 파일(.i, 분리되면 .d)을 만드는 트랜잭션은 닫기 전에 fncache 에 그 줄을 두고, fncache 는
- * {@code journal.backupfiles} 로 보호한다. fncache 가 없는 배치에는 줄을 쓰지 않는다.
+ * S02 A-31 / A-32 / S01 F-19: a transaction that creates a new revlog file (.i, and .d once split) puts its line in the fncache before closing, and the fncache is
+ * protected by {@code journal.backupfiles}. No line is written to a layout that has no fncache.
  */
 class S02FncacheGapTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -58,7 +58,7 @@ class S02FncacheGapTest {
         try {
             Path repo = w.resolve("r");
             Hg.init().setDirectory(repo).setOptions(options()).call().close();
-            byte[] big = new byte[400_000]; // 인라인 한도(약 128 KiB)를 넘겨 .d 로 분리
+            byte[] big = new byte[400_000]; // exceeds the inline limit (about 128 KiB), so the revlog is split into .d
             new Random(7).nextBytes(big);
             try (Hg hg = Hg.open(repo, options())) {
                 hg.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("m").setDate(WHEN)
@@ -66,11 +66,11 @@ class S02FncacheGapTest {
             }
             List<String> after = Files.readAllLines(repo.resolve(".hg/store/fncache"));
             assertThat(after).contains("data/dir/small.txt.i", "data/dir/big.bin.i", "data/dir/big.bin.d");
-            // A-32: fncache 는 journal.backupfiles 로 보호된다(커밋이 끝나면 undo.backupfiles 로 옮겨져 있다). 처음 만들어지므로 "없던 파일" 줄
+            // A-32: the fncache is protected by journal.backupfiles (after the commit it has moved to undo.backupfiles). It is created for the first time, so the "file did not exist" line
             assertThat(Files.readString(repo.resolve(".hg/store/undo.backupfiles"), StandardCharsets.ISO_8859_1)).contains("\0fncache\0");
-            // A-32: fncache 게시는 changelog 게시보다 앞선 순서다
+            // A-32: the fncache is published before the changelog
             assertThat(io.github.search5.hg4j.internal.txn.Transaction.ORDER_FNCACHE).isLessThan(io.github.search5.hg4j.internal.txn.Transaction.ORDER_CHANGELOG);
-            // 임시 파일이 남지 않는다
+            // no temporary file is left behind
             try (var s = Files.list(repo.resolve(".hg/store"))) {
                 assertThat(s.map(p -> p.getFileName().toString()).filter(n -> n.startsWith("fncache")).toList()).containsExactly("fncache");
             }

@@ -20,8 +20,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 
 /**
- * M-6, M-3 의 두 길이 같은 결과를 내는지 본다: {@link MergeReplayVectorTest} 를 그대로 돌리되 모든 파일을 흘려 읽는 길(내용을 배열로 올리지
- * 않고 지문으로 같은 내용과 NUL 을 판정)로 보내고, 새 파일 개정의 내용 기억을 끄고 매번 다시 계산하게 하며, 새 파일 개정은 모두 흘려 해시하고 흘려 쓰는 길로 보낸다. 전역 값을 바꾸므로 다른 시험과 겹치지 않게 serial 이다.
+ * Checks that the two paths of M-6 and M-3 give the same result: runs {@link MergeReplayVectorTest} unchanged but routes every file through the streaming read path (equality and NUL are decided by
+ * fingerprint without loading content into an array), turns off the cache of new file-revision content so it is recomputed every time, and sends every new file revision through streaming hash and streaming write. It changes global values, so it runs serially to avoid overlapping other tests.
  */
 @Tag("serial")
 class MergeReplayStreamPathTest extends MergeReplayVectorTest {
@@ -35,7 +35,7 @@ class MergeReplayStreamPathTest extends MergeReplayVectorTest {
         savedBudget = Files.cacheBudget;
         Files.streamMin = 0;
         Files.cacheBudget = 0;
-        // 새 파일 개정도 모두(빈 글 포함) 힙에 올리지 않고 흘려 해시하고 흘려 쓴다(M-6): 정답 node 와 같아야 한다
+        // every new file revision, including empty content, is hashed and written as a stream without loading it onto the heap (M-6): the node must equal the golden node
         savedNew = Files.streamNewMin;
         Files.streamNewMin = -1;
     }

@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** 읽기 층의 구현 시험 항목: 틀의 규칙(S04 3절)을 손으로 쌓은 입력으로 확인한다. */
+/** Implementation checks for the reader layer: the framing rules (S04 section 3), exercised with hand-assembled input. */
 class ReaderRulesTest {
     private static final String[][] NONE = {};
 
@@ -52,7 +52,7 @@ class ReaderRulesTest {
         try {
             BundleReader r = open(b);
             while (r.nextPart() != null) {
-                // 끝까지
+                // drain all parts
             }
             return null;
         } catch (BundleException e) {
@@ -71,7 +71,7 @@ class ReaderRulesTest {
 
     @Test
     void streamParameterGrammar() throws IOException {
-        // 인용, 값 없는 이름, 권고(소문자) 모르는 이름은 무시
+        // percent-quoting, names without a value, and unknown advisory (lowercase) names are accepted and ignored
         BundleReader r = open(bundle2("foo bar=a%20b Compression=UN"));
         assertThat(r.streamParams()).hasSize(3);
         assertThat(new String(r.streamParams().get(1).value(), StandardCharsets.ISO_8859_1)).isEqualTo("a b");
@@ -110,7 +110,7 @@ class ReaderRulesTest {
             assertThat(e.reason()).isEqualTo(Reason.UNSUPPORTED_PARAM);
             assertThat(e.detail()).isEqualTo("changegroup alpha,zeta");
         });
-        // 모르는 권고 파라미터는 무시하고, version 이 권고 칸에 와도 읽는다
+        // unknown advisory parameters are ignored, and {@code version} is read even when it appears in the advisory section
         byte[] ok = bundle2("", part("CHANGEGROUP", 0, 0, new String[][] {{"version", "03"}, {"zzz", "1"}}));
         Part p = open(ok).nextPart();
         assertThat(new String(p.param("version"), StandardCharsets.ISO_8859_1)).isEqualTo("03");
@@ -143,7 +143,7 @@ class ReaderRulesTest {
     void unreadPayloadIsSkippedToNextPart() throws IOException {
         BundleReader r = open(bundle2("", part("output", 0, 0, NONE, chunk("aaaa"), chunk("bbbb")),
                 part("check:heads", 1, 0, NONE, chunk("cc"))));
-        r.nextPart(); // payload 를 읽지 않고
+        r.nextPart(); // without reading the payload
         Part second = r.nextPart();
         assertThat(second.kind()).isEqualTo("check:heads");
         assertThat(second.payload().readAllBytes()).hasSize(2);
@@ -155,7 +155,7 @@ class ReaderRulesTest {
         o.writeBytes(RawBundles.partHeader("output", 0, 0));
         o.writeBytes(chunk("A"));
         o.writeBytes(new RawBundles.B().u32(0xffffffffL).bytes(part("output", 1, 0, NONE, chunk("hello"))).done());
-        o.writeBytes(new RawBundles.B().u32(0xffffffffL).u32(0).done()); // 길이 0 머리: 아무것도 없음
+        o.writeBytes(new RawBundles.B().u32(0xffffffffL).u32(0).done()); // interrupt header of length 0: carries nothing
         o.writeBytes(chunk("B"));
         o.writeBytes(new byte[4]);
         byte[] b = new RawBundles.B().str("HG20").u32(0).bytes(o.toByteArray()).u32(0).done();
@@ -202,7 +202,7 @@ class ReaderRulesTest {
 
     @Test
     void declaredHugeLengthsAreRejectedImmediatelyOrTruncatedWithoutAllocation() {
-        // 선언 길이만 큰 입력: 파트 머리 길이, stream 파라미터 길이, 조각 크기
+        // inputs that only declare a huge length: part header length, stream parameter length, chunk size
         assertThat(reasonOf(new RawBundles.B().str("HG20").u32(0).u32(600 * 1024).done())).isEqualTo(Reason.FORMAT);
         assertThat(reasonOf(new RawBundles.B().str("HG20").u32(100_000).done())).isEqualTo(Reason.FORMAT);
         assertThat(reasonOf(new RawBundles.B().str("HG20").u32(0x80000000L).done())).isEqualTo(Reason.FORMAT);
@@ -220,7 +220,7 @@ class ReaderRulesTest {
         assertThat(r.nextPart().payloadBytes(1000)).hasSize(60);
         assertThatThrownBy(() -> r.nextPart().payloadBytes(1000)).isInstanceOfSatisfying(BundleException.class,
                 e -> assertThat(e.reason()).isEqualTo(Reason.LIMIT));
-        // 파트마다 상한
+        // the per-part limit applies separately
         BundleReader r2 = BundleReader.open(new ByteArrayInputStream(b), ExchangeLimits.defaults());
         assertThatThrownBy(() -> r2.nextPart().payloadBytes(10)).isInstanceOf(BundleException.class);
     }
@@ -249,7 +249,7 @@ class ReaderRulesTest {
 
     @Test
     void zstdWindowAboveLimitIsRejectedBeforeDecoding() throws Exception {
-        // 창 설명자: 지수 31(1<<(10+21)) 이면 한도 128 MiB 를 넘는다
+        // window descriptor: exponent 31 (1<<(10+21)) exceeds the 128 MiB limit
         byte[] frameHead = {0x28, (byte) 0xb5, 0x2f, (byte) 0xfd, 0x00, (byte) (21 << 3), 0x01, 0x00, 0x00};
         byte[] b = new RawBundles.B().str("HG20").u32(14).str("Compression=ZS").bytes(frameHead).done();
         assertThat(reasonOf(b)).isEqualTo(Reason.LIMIT);

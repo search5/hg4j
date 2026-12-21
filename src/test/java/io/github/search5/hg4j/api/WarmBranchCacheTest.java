@@ -41,7 +41,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 BC-13: 응용이 명시적으로 부르는 branch 캐시 가열. 쓰기 명령이고 읽기는 파일을 만들지 않는다. */
+/** S01 BC-13: branch cache warming that an application calls explicitly. It is a write command; reads do not create the file. */
 class WarmBranchCacheTest {
     private Path root;
     private Path repo;
@@ -57,7 +57,7 @@ class WarmBranchCacheTest {
         return repo.resolve(".hg/cache/" + BranchCache.FILE_NAME);
     }
 
-    /** 큰 설명으로 commit 해 changelog 색인이 inline 을 벗어나게 한다(그렇지 않은 작은 저장소는 캐시를 쓰지 않는다: BC-3). */
+    /** Commits with a large description so that the changelog index leaves inline form (a small repository otherwise does not write a cache: BC-3). */
     private void grow(int size) throws Exception {
         seq++;
         try (Hg hg = Hg.open(repo, options())) {
@@ -82,9 +82,9 @@ class WarmBranchCacheTest {
     @Test
     void createsTheFileOnceAndThenChangesNothing() throws Exception {
         grow(300_000);
-        Files.delete(cache()); // 쓰기 명령이 만든 것을 지워 "한 번도 쓰지 않은" 저장소와 같게
+        Files.delete(cache()); // delete what the write command created, so the repository is like one that has never been written
         try (Hg hg = Hg.open(repo, options())) {
-            hg.branches().call(); // 읽기는 파일을 만들지 않는다(S11 D-5)
+            hg.branches().call(); // reads do not create the file (S11 D-5)
             assertThat(cache()).doesNotExist();
             assertThat(hg.warmBranchCache().call().state()).isEqualTo(State.CREATED);
             assertThat(cache()).exists();
@@ -104,7 +104,7 @@ class WarmBranchCacheTest {
         grow(300_000);
         byte[] old = Files.readAllBytes(cache());
         grow(1000);
-        Files.write(cache(), old); // 낡은 파일(앞 상태)
+        Files.write(cache(), old); // stale file (previous state)
         try (Hg hg = Hg.open(repo, options())) {
             assertThat(hg.warmBranchCache().call().state()).isEqualTo(State.UPDATED);
             assertThat(hg.warmBranchCache().call().state()).isEqualTo(State.UNCHANGED);
@@ -115,7 +115,7 @@ class WarmBranchCacheTest {
     void whenTheCacheCannotBeUsedNothingIsWritten() throws Exception {
         grow(300_000);
         Files.delete(cache());
-        Files.writeString(repo.resolve(".hg/store/phaseroots.pending"), ""); // BC-3: 진행 중인 쓰기의 표지가 있으면 캐시를 쓰지 않는다
+        Files.writeString(repo.resolve(".hg/store/phaseroots.pending"), ""); // BC-3: a marker of a write in progress means the cache is not written
         try (Hg hg = Hg.open(repo, options())) {
             assertThat(hg.warmBranchCache().call().state()).isEqualTo(State.UNAVAILABLE);
         }

@@ -42,7 +42,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** V22: LFS 로 저장된 {@code .hgtags} 의 읽기(S11 태그 조회와 S14 태그 만들기)와 쓰기(S14 C-48, T-7). */
+/** V22: reading ({@code tags} lookup of S11 and tag creation of S14) and writing (S14 C-48, T-7) of a {@code .hgtags} that is stored through LFS. Skipped without hg. */
 class V22HgtagsLfsTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -57,7 +57,7 @@ class V22HgtagsLfsTest {
         return FileContent.of(s.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    /** a.txt 한 개정과 LFS 로 저장된 {@code .hgtags}(v1 -> 첫 개정)를 가진 저장소. */
+    /** A repository with a first revision holding {@code a.txt} and a second revision whose {@code .hgtags} (tag {@code v1} pointing at the first revision) is stored through LFS. */
     private record Fixture(Path dir, String first, String second) {}
 
     private static Fixture fixture(Path work) throws Exception {
@@ -105,7 +105,7 @@ class V22HgtagsLfsTest {
             assertThat(cat.out()).isEqualTo(f.first() + " v1\n" + f.second() + " v2\n");
             assertThat(TestHg.run(f.dir(), "verify", "-q").rc()).isZero();
             assertThat(TestHg.run(f.dir(), "tags", "-q").out()).contains("v1").contains("v2");
-            // 새 .hgtags 내용도 LFS 객체로 놓였다(포인터 개정)
+            // The new {@code .hgtags} content was also placed as an LFS object (the revision holds a pointer)
             String content = f.first() + " v1\n" + f.second() + " v2\n";
             String oid = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                     .digest(content.getBytes(StandardCharsets.ISO_8859_1)));

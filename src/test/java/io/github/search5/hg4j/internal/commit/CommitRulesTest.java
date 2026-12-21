@@ -49,7 +49,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 정답이 없는 S14 규칙(구현 시험 항목): 무시 문자 경로, 동시 요청, 취소, 큰 파일(heavy). */
+/** S14 rules that have no reference vectors: paths containing ignorable Unicode characters, concurrent requests, cancellation, the {@code hgtagsLineMaxBytes} limit, and large files (tagged {@code heavy}). */
 class CommitRulesTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -143,7 +143,7 @@ class CommitRulesTest {
         }
     }
 
-    /** 384 MiB 파일을 -Xmx256m 에서 흘려 커밋하고 끝에 7바이트를 덧붙인 둘째 커밋이 delta 로 저장된다(M-1, M-2, 정답 big-file, big-delta). */
+    /** Commits a 384 MiB file by streaming it under {@code -Xmx256m}; a second commit that appends 7 bytes is stored as a delta (M-1, M-2, reference vectors big-file and big-delta). Needs hg for the final {@code verify}. */
     @Test
     @Tag("heavy")
     void 큰_파일_커밋은_힙에_올리지_않고_delta_로_저장한다() throws Exception {
@@ -171,7 +171,7 @@ class CommitRulesTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build())).call();
     }
 
-    /** 응용이 {@code hgtagsLineMaxBytes} 를 정하면 만들 줄(개행 포함)이 그 한도를 넘는 이름은 거절 {@code TAGNAME}(S14 D-10); 정확히 한도는 허용. */
+    /** When the application sets {@code hgtagsLineMaxBytes}, a tag name whose new {@code .hgtags} line (newline included) would exceed the limit is rejected with {@code TAGNAME} (S14 D-10); a line of exactly the limit is accepted. */
     @Test
     void hgtagsLineMaxBytes_는_만들_줄의_길이_상한이다() throws Exception {
         Path work = SafeFiles.newTempDir("crl");
@@ -180,7 +180,7 @@ class CommitRulesTest {
                 try (Hg hg = newRepo(work.resolve("r" + limit), limit)) {
                     var base = hg.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("base").setDate(WHEN)
                             .addChange(new FileChange.Put("a", text("a"), null)).call();
-                    // 줄은 `<node 40자> <이름>\n` 이라 이름 18자면 정확히 60
+                    // A line is `<40-character node> <name>\n`, so an 18-character name gives exactly 60 bytes
                     var ok = hg.tag().setParent(new ParentSpec.Node(base.node())).setNames(List.of("n".repeat(18))).setUser(USER)
                             .setDate(WHEN).call();
                     assertThat(ok.node()).isNotEqualTo(NodeId.zero());
@@ -199,12 +199,12 @@ class CommitRulesTest {
         }
     }
 
-    /** {@code .hgtags} 에서 한도를 넘는 줄은 읽지 않고 버린다: 길이가 정확히 한도인 줄은 읽고 한 바이트 넘으면 버린다(S14 M-7, D-10). */
+    /** Existing {@code .hgtags} lines longer than the limit are discarded unread: a line of exactly the limit is read, one byte more is dropped (S14 M-7, D-10). */
     @Test
     void hgtagsLineMaxBytes_를_넘는_기존_줄은_버린다() throws Exception {
         Path work = SafeFiles.newTempDir("crl");
         try {
-            for (int pad : new int[] {54, 55}) { // 지우는 줄 `<0 40자> alpha` + 공백: 46 + 54 = 100(정확히 한도), 101(넘음)
+            for (int pad : new int[] {54, 55}) { // The deleting line is `<40 zeros> alpha` plus padding spaces: 46 + 54 = 100 (exactly the limit) or 101 (over it)
                 try (Hg hg = newRepo(work.resolve("p" + pad), 100)) {
                     var base = hg.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("base").setDate(WHEN)
                             .addChange(new FileChange.Put("a", text("a"), null)).call();
@@ -215,10 +215,10 @@ class CommitRulesTest {
                     var cmd = hg.tag().setParent(new ParentSpec.Node(withTags.node())).setNames(List.of("alpha"))
                             .setTarget(base.node()).setUser(USER).setDate(WHEN);
                     if (pad == 54) {
-                        // 지우는 줄을 읽어 alpha 는 없는 이름이다
+                        // The deleting line is read, so alpha no longer exists as a name
                         assertThat(cmd.call().node()).isNotEqualTo(NodeId.zero());
                     } else {
-                        // 지우는 줄을 버려 alpha 가 남아 있다
+                        // The deleting line is dropped, so alpha still exists
                         assertThatThrownBy(cmd::call).isInstanceOfSatisfying(HgRejectedException.class,
                                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.TAGEXISTS));
                     }
@@ -238,7 +238,7 @@ class CommitRulesTest {
         }
     }
 
-    /** 256 MiB {@code .hgtags}(같은 이름의 되풀이 줄과 8 MiB 한 줄 포함)에서 -Xmx256m 로 태그를 만든다(M-7). */
+    /** Creates a tag under {@code -Xmx256m} on top of a 256 MiB {@code .hgtags} that contains repeated lines for the same names and one 8 MiB line (M-7). */
     @Test
     @Tag("heavy")
     void 큰_hgtags_에서도_태그를_만든다() throws Exception {
@@ -298,7 +298,7 @@ class CommitRulesTest {
         }
     }
 
-    /** 같은 인자면 같은 바이트이고 {@code tail} 이면 끝에 7바이트를 더한다. */
+    /** Deterministic pseudo-random content: the same arguments give the same bytes, and {@code tail} appends 7 extra bytes at the end. */
     private static FileContent generated(long size, boolean tail) {
         return () -> new InputStream() {
             long left = size + (tail ? 7 : 0);

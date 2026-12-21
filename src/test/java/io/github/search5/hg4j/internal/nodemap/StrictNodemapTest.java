@@ -44,9 +44,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 손상된 persistent nodemap 의 두 모드(S01 F-74, 00 3.4)와 verify 의 보고(S15 V-8b). 정답이 없는 구현 시험이다. 기본은 손상을 무시하고
- * 색인으로 답하고, 엄격 모드는 trie 가 어긋난 손상(뿌리 블록의 앞 12바이트를 0xff, 전체를 0)에서 {@code CORRUPT} 로 끝나며 도킷 쓰레기와 데이터 파일
- * 삭제에서는 정상이다.
+ * The two modes for a damaged persistent nodemap (S01 F-74, 00 3.4) and verify's report (S15 V-8b). An implementation test with no golden values. The default mode ignores the damage and answers
+ * from the index; strict mode ends with {@code CORRUPT} for damage that breaks the trie (the first 12 bytes of the root block set to 0xff, or the whole file zeroed), but behaves normally for
+ * docket garbage and for a deleted data file.
  */
 class StrictNodemapTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -56,7 +56,7 @@ class StrictNodemapTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** 개정 15개의 nodemap 저장소를 만들고 node 목록을 돌려준다. */
+    /** Builds a nodemap repository with 15 revisions and returns the list of nodes. */
     private static List<NodeId> build(Path dir) throws Exception {
         List<NodeId> nodes = new ArrayList<>();
         try (Hg hg = Hg.init().setDirectory(dir)
@@ -74,7 +74,7 @@ class StrictNodemapTest {
         return nodes;
     }
 
-    /** 도킷이 가리키는 데이터 파일(옛 uid 의 파일이 남아 있을 수 있다). */
+    /** The data file the docket points to (a file with an old uid may remain). */
     private static Path dataFile(Path dir) throws IOException {
         byte[] docket = Files.readAllBytes(dir.resolve(".hg/store/00changelog.n"));
         String uid = new String(docket, 34, docket[1] & 0xff, StandardCharsets.ISO_8859_1);
@@ -88,7 +88,7 @@ class StrictNodemapTest {
         switch (d) {
             case ROOT_FF -> {
                 byte[] b = Files.readAllBytes(nd);
-                Arrays.fill(b, b.length - 64, b.length - 52, (byte) 0xff); // 뿌리 블록(마지막)의 앞 12바이트
+                Arrays.fill(b, b.length - 64, b.length - 52, (byte) 0xff); // the first 12 bytes of the root (last) block
                 Files.write(nd, b);
             }
             case ZEROS -> Files.write(nd, new byte[(int) Files.size(nd)]);
@@ -98,7 +98,7 @@ class StrictNodemapTest {
         }
     }
 
-    /** 모든 node 를 풀어 본다. 반환: 오류 종류 목록(성공은 null 이 아닌 빈 칸 없이 생략), 틀린 답은 AssertionError. */
+    /** Resolves every node. Returns the list of error kinds (successful lookups add nothing); a wrong answer raises an AssertionError. */
     private static List<HgErrorKind> lookups(Path dir, List<NodeId> nodes, boolean strict) throws Exception {
         List<HgErrorKind> errors = new ArrayList<>();
         try (Hg hg = Hg.open(dir, options(strict))) {
@@ -162,9 +162,9 @@ class StrictNodemapTest {
                 damage(dir, d);
                 List<HgErrorKind> errors = lookups(dir, nodes, true);
                 assertThat(errors).as(d.name()).isNotEmpty().containsOnly(HgErrorKind.CORRUPT);
-                // 저장소는 그대로: 기본 모드는 여전히 읽는다
+                // the repository is unchanged: the default mode still reads it
                 assertThat(lookups(dir, nodes, false)).as(d.name() + " 기본 모드").isEmpty();
-                // verify 는 읽기가 중단되는 손상을 오류로 보고한다(S15 V-8b: 엄격 모드에서 읽기가 중단되는 손상은 오류로 센다)
+                // verify reports damage that aborts reading as an error (S15 V-8b: in strict mode, damage that aborts reading counts as an error)
                 try (Hg hg = Hg.open(dir, options(true))) {
                     assertThat(hg.verify().call().errorCount()).as(d.name() + " verify 오류").isGreaterThan(0);
                 }
@@ -175,10 +175,10 @@ class StrictNodemapTest {
     }
 
     /**
-     * 엄격 모드에서 읽기가 중단되는 손상(trie 어긋남)을 verify 가 어떻게 세는가의 관찰을 고정한다.
-     * 오류로 센다(경고 줄은 따로 붙지 않는다). 실제 hg 7.2 Python 판은 이 손상을 verify 에서 아무것도 보고하지 않고, Rust 7.2.4 판은
-     * {@code abort: 00changelog@<node>: no node} 로 verify 를 중단한다(2026-12-05 관찰) — 엄격 모드는 Rust 판 방향의 오류다.
-     * 기본 모드에서는 같은 손상이 경고로만 센다.
+     * Pins down how verify counts damage that aborts reading in strict mode (a trie mismatch).
+     * It counts as an error (no separate warning line is added). Real hg 7.2 (Python build) reports nothing for this damage in verify, while the Rust 7.2.4 build aborts verify with
+     * {@code abort: 00changelog@<node>: no node}; strict mode is an error in the direction of the Rust build.
+     * In the default mode the same damage counts only as a warning.
      */
     @Test
     void 엄격_모드의_verify_는_trie_어긋남을_오류로만_세고_기본_모드는_경고로만_센다() throws Exception {
@@ -225,7 +225,7 @@ class StrictNodemapTest {
         }
     }
 
-    /** 트랜잭션 안의 쓰기 경로(StoreWriter 가 여는 revlog)에도 엄격 모드가 걸린다. */
+    /** Strict mode also applies to the write path inside a transaction (the revlog that StoreWriter opens). */
     @Test
     void 엄격_모드는_쓰기_트랜잭션_안의_node_찾기에도_걸린다() throws Exception {
         for (Damage d : new Damage[] {Damage.ROOT_FF, Damage.ZEROS}) {
@@ -261,7 +261,7 @@ class StrictNodemapTest {
         }
     }
 
-    /** 공개 API 의 커밋은 엄격 모드에서 손상된 trie 를 만나면 CORRUPT 로 끝나고 저장소를 바꾸지 않는다. */
+    /** In strict mode a commit through the public API that meets a damaged trie ends with CORRUPT and leaves the repository unchanged. */
     @Test
     void 엄격_모드의_커밋은_손상된_trie_에서_CORRUPT_로_끝나고_저장소는_그대로이다() throws Exception {
         for (Damage d : new Damage[] {Damage.ROOT_FF, Damage.ZEROS}) {
@@ -286,7 +286,7 @@ class StrictNodemapTest {
         }
     }
 
-    /** 서버가 serving 하는 번들 만들기 길(BundleMaker)에도 엄격 모드가 걸린다(남은 것). */
+    /** Strict mode also applies to the bundle-making path that the server serves (BundleMaker). */
     @Test
     void 엄격_모드는_번들_만들기의_node_찾기에도_걸린다() throws Exception {
         for (Damage d : new Damage[] {Damage.ROOT_FF, Damage.ZEROS}) {
@@ -312,7 +312,7 @@ class StrictNodemapTest {
         }
     }
 
-    /** 엄격 모드의 verify 는 자기 revlog 의 node 찾기에서도 손상을 오류로 세고 도중에 끝나지 않는다. */
+    /** In strict mode verify also counts damage found in its own revlog's node lookups as an error and does not stop midway. */
     @Test
     void 엄격_모드의_verify_는_끝까지_돌아_손상을_오류로_보고한다() throws Exception {
         for (Damage d : new Damage[] {Damage.ROOT_FF, Damage.ZEROS}) {

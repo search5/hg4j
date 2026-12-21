@@ -26,9 +26,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-24a: {@code delta-info-revlog} 저장소(delta-info.tar.xz 의 di-S, di-R)를 거절하지 않고 읽는다. 정보 비트는 읽을 때 무시하고
- * 내용, node 검증, 복사 정보에 영향이 없다. 정답 출력이 없어 구현 시험으로 다음을 본다: 모든 개정이 읽히고 node 검사를 통과하며,
- * 저장 글이 {@code \1\n} 머리로 시작하는 filelog 개정은 메타데이터가 읽히고 {@code 0x0800} 이 켜져 있다.
+ * S01 F-24a: repositories with {@code delta-info-revlog} (di-S and di-R in delta-info.tar.xz) are read rather than rejected. The info bits are ignored on read and
+ * do not affect content, node verification or copy information. There is no expected output, so this implementation test checks that every revision is readable and passes the node check,
+ * and that a filelog revision whose stored text starts with the {@code \1\n} header has its metadata read and has {@code 0x0800} set.
  */
 class DeltaInfoRepoTest {
     @Test

@@ -40,7 +40,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** SSH 원본의 구현 시험 항목: R-15, R-116(끝없는 배너), R-115(답 없는 원격의 마감), R-25(키 인증만), R-30(host 검사). */
+/** Implementation tests for the SSH source: R-15, R-116 (unbounded banner), R-115 (deadline for an unresponsive remote), R-25 (key authentication only) and R-30 (host check). */
 class S08SshRulesTest {
     private Path work;
 
@@ -75,25 +75,25 @@ class S08SshRulesTest {
     @Test
     void anEndlessBannerStopsAtTheLimit() throws Exception {
         try (RemoteFixtures.SshHg ssh = new RemoteFixtures.SshHg(work, (cmd, in, out, err) -> {
-            // 줄마다 따로 보내면 SSH 패킷이 줄 수(2만 7천 개)만큼 생겨 부하에서 마감을 넘겼다: 64 KiB 씩 보낸다
+            // sending line by line would create one SSH packet per line (about 27,000) and exceeded the deadline under load, so send 64 KiB at a time
             byte[] block = "Welcome to the server, enjoy your stay\n".repeat(1680).getBytes(StandardCharsets.UTF_8);
             while (true) {
                 out.write(block);
                 out.flush();
             }
         }); Hg h = open(true, HgLimits.builder().readTimeout(Duration.ofSeconds(110)).build())) {
-            // 답 앞 배너의 한도는 설정과 무관한 1 MiB 이다. 접속 확인 마감(readTimeout)에 먼저 걸리지 않게 넉넉히 둔다
+            // the limit on the banner before the answer is 1 MiB regardless of configuration; leave generous room so the connection-check deadline (readTimeout) is not hit first
             long t0 = System.nanoTime();
             assertThatThrownBy(() -> h.pull().setSource("ssh://u@127.0.0.1:" + ssh.port + "/repo").setCredentials(key(ssh))
                     .setTimeout(Duration.ofSeconds(100)).call())
                     .isInstanceOf(HgLimitException.class).hasMessageContaining("too much before its answer");
-            // 시간 기준은 부하에 덜 민감하게 넉넉히 둔다(부하 평균 4 에서 45초가 걸린 적이 있다). 끝없이 기다리는 구현은
-            // 위의 100초 마감(handshake 마감 R-16b 는 110초로 늘려 둠)이 HgCancelledException(TIMEOUT)으로 끊어 HgLimitException 단언에서 실패한다
+            // the time bounds are generous so they are less sensitive to load (45 seconds was once needed at a load average of 4). An implementation that waits forever
+            // is cut off by the 100-second deadline above (the handshake deadline R-16b is raised to 110 seconds) with HgCancelledException(TIMEOUT), failing the HgLimitException assertion
             assertThat(Duration.ofNanos(System.nanoTime() - t0)).isLessThan(Duration.ofSeconds(120));
         }
     }
 
-    /** 64바이트 줄(끝 줄바꿈 포함) {@code lines} 개의 배너 뒤에 hello 답을 낸다. */
+    /** Answers hello after a banner of {@code lines} lines of 64 bytes each (including the trailing newline). */
     private Throwable pullAfterBanner(int lines) throws Exception {
         byte[] line = ("x".repeat(63) + "\n").getBytes(StandardCharsets.UTF_8);
         try (RemoteFixtures.SshHg ssh = new RemoteFixtures.SshHg(work, (cmd, in, out, err) -> {
@@ -110,14 +110,14 @@ class S08SshRulesTest {
         }
     }
 
-    /** 답 앞 배너 잡음의 합은 1 MiB 까지 받고(경계 포함) 그것을 넘으면 {@code HgLimitException}. */
+    /** Banner noise before the answer is accepted up to 1 MiB in total (boundary included); beyond that it throws {@code HgLimitException}. */
     @Test
     void bannerNoiseUpToOneMiBIsSkippedAndMoreIsALimitError() throws Exception {
         assertThatThrownBy(() -> {
             throw pullAfterBanner((1 << 20) / 64 + 1);
         }).isInstanceOf(HgLimitException.class).hasMessageContaining("too much before its answer");
         Throwable within = pullAfterBanner((1 << 20) / 64);
-        // 잡음을 지나 hello 를 읽었으므로 한도 오류가 아니다(가짜 원격이 그 뒤를 답하지 않아 다른 전송 오류로 끝난다)
+        // hello was read past the noise, so this is not a limit error (the fake remote does not answer anything after it, so the call ends with a different transport error)
         assertThat(within).isInstanceOf(HgTransportException.class);
         assertThat(within.getMessage()).doesNotContain("too much before its answer").doesNotContain("no suitable response");
     }
@@ -144,10 +144,10 @@ class S08SshRulesTest {
         try (RemoteFixtures.SshHg ssh = new RemoteFixtures.SshHg(work, (cmd, in, out, err) -> {
             throw new java.io.IOException("must not run");
         }); Hg h = open(true)) {
-            // 키 없이(비밀번호는 SSH 에 넘기지 않는다)
+            // without a key (the password is not handed to SSH)
             assertThatThrownBy(() -> h.pull().setSource("ssh://u@127.0.0.1:" + ssh.port + "/repo")
                     .setCredentials(Credentials.password("u", "pw".toCharArray())).call()).isInstanceOf(HgTransportException.class);
-            // 틀린 서버 키 지문
+            // wrong server key fingerprint
             assertThatThrownBy(() -> h.pull().setSource("ssh://u@127.0.0.1:" + ssh.port + "/repo")
                     .setCredentials(Credentials.sshKey("u", ssh.clientKeyFile, null,
                             new SshHostVerification.PinnedFingerprints(Set.of("SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))))

@@ -40,11 +40,11 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 정답 S15 init 63건(S15 2절). 보류 형식은 거절, 나머지는 requires 두 벌과 파일 이름과 모드가 표준판이나 Rust 판과 같다. */
+/** Runs the S15 {@code init} reference vectors (S15 section 2). Held formats must be refused without touching the destination; every other case must produce both {@code requires} files, the same set of file names and the same modes as the reference (standard or Rust build of hg). */
 class InitVectorTest {
     private static final Set<String> HELD = Set.of("compression-none", "compression-bogus", "archived-phase", "treemanifest",
             "revlogv2", "changelog-v2", "sidedata-copies", "bad-bool");
-    /** JVM 이 문자열로 못 나타내는 경로와 명령줄 URL 해석(D-3)은 뺀다. */
+    /** Vectors skipped because a JVM cannot express the path as a string, or because they depend on command-line URL interpretation (D-3). */
     private static final Set<String> SKIP = Set.of("dest-file-url", "dest-scheme-other", "dest-http", "dest-dot",
             "dest-unwritable-parent", "dest-non-utf8", "dest-hash");
 
@@ -121,7 +121,7 @@ class InitVectorTest {
         return r;
     }
 
-    /** 폴더 트리의 스냅샷: 상대 경로 -> 종류와 모드와 내용 또는 링크 대상. */
+    /** Snapshot of a directory tree: relative path to kind, mode and content (or the link target for symlinks). */
     static Map<String, String> tree(Path top) throws IOException {
         Map<String, String> out = new TreeMap<>();
         try (var s = Files.walk(top)) {
@@ -158,7 +158,7 @@ class InitVectorTest {
             List<Object> e = Json.list(o);
             String path = Json.str(e.get(0));
             boolean file = Json.str(e.get(1)).equals("f");
-            // 정답의 모드는 만든 때의 umask(정답 파일의 umask 필드)에서 나온 것: 0666 / 0777 에서 뺀 값
+            // Reference modes derive from the umask recorded in the vector: 0666 (files) or 0777 (directories) minus that umask
             names.put(path, file ? 0666 & ~umask : 0777 & ~umask);
             if (file && (path.equals("requires") || path.equals("store/requires"))) {
                 List<String> l = new ArrayList<>(List.of(new String(HexFormat.of().parseHex(Json.str(e.get(3))), StandardCharsets.UTF_8).split("\\s+")));
@@ -292,7 +292,7 @@ class InitVectorTest {
                     continue;
                 }
                 View got = actual(top, umask);
-                // 정답의 모드는 정답 umask 에서 나온 값이라 이 JVM 의 umask 로 다시 계산해 견준다
+                // Reference modes come from the vector's umask, so recompute them with this JVM's umask before comparing
                 List<View> exp2 = new ArrayList<>();
                 for (View v : exp) {
                     Map<String, Integer> m = new TreeMap<>();
@@ -313,12 +313,12 @@ class InitVectorTest {
         assertThat(failures).as("init 정답 %d건 중 실패", total).isEmpty();
     }
 
-    /** 정답 모드에서 폴더 여부를 알아내는 도우미: 폴더는 정답에서 항상 0777 에서 umask 를 뺀 값이고 x 비트가 있다. */
+    /** Tells whether a reference entry is a directory: directories always have mode 0777 minus the umask, so the owner execute bit is set. */
     private static boolean isDir(View v, String key) {
         return (v.names().get(key) & 0100) != 0;
     }
 
-    /** umask 장면: 따로 띄운 JVM 으로 기본 설정 init 을 하고 모드가 정답과 같은지 본다. */
+    /** Umask vectors: runs a default-configuration {@code init} in a separate JVM started under the vector's umask and compares the resulting modes with the reference. */
     private static List<String> childUmask(String id, Map<String, Object> entry, Path dest, Path work) throws Exception {
         int vectorUmask = (int) Json.num(entry.get("umask"));
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();

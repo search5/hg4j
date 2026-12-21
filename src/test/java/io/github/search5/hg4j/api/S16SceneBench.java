@@ -38,10 +38,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /**
- * S16 9.2 의 큰 저장소 장면을 별도 JVM 에서 재는 실행 파일(시험이 아님; {@code S16BigScenesHeavyTest} 가 띄운다).
- * 사용: {@code mgbuild 폴더 묶음수}(big-merge-graph: 묶음마다 곁가지 50, 49 개정과 병합 하나, 묶음수 500 이면 개정 약 5만), {@code mgops 폴더 tip
- * 다른head}(오래된 개정 인자는 읽지 않는다; 병합, squash, graft 하나씩), {@code bigfile 폴더 MiB}(무작위 큰 파일 둘째 개정은 가운데 조각의 한 바이트만 바꿈),
- * {@code par 원본 대상폴더 개수}(빈 저장소로 pull 을 개수만큼 동시에). 마지막 줄 {@code RESULT ...}.
+ * Launcher that measures the S16 9.2 large-repository scenes in a separate JVM (not a test; {@code S16BigScenesHeavyTest} starts it).
+ * Usage: {@code mgbuild dir groups} builds big-merge-graph (each group has a side branch of 50 and one of 49 revisions plus one merge, so 500
+ * groups give about 50,000 revisions); {@code mgops dir tip otherHead} runs one merge, one squash and one graft (the old-revision argument
+ * printed by {@code mgbuild} is not read); {@code bigfile dir MiB} commits a random large file and a second revision that differs by a single
+ * byte in the middle block; {@code par source baseDir count} pulls into that many empty repositories concurrently. The last output line is
+ * {@code RESULT ...}.
  */
 public final class S16SceneBench {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -116,7 +118,7 @@ public final class S16SceneBench {
                         r.nextBytes(block);
                         o1.write(block);
                         if (i == mib / 2) {
-                            block[7] ^= 0x55; // 7바이트만 다른 둘째 개정
+                            block[7] ^= 0x55; // flip one byte so the second revision differs only there
                         }
                         o2.write(block);
                     }

@@ -36,11 +36,13 @@ import vectors.Json;
 import vectors.SafeFiles;
 
 /**
- * 정답 밖의 식까지 실제 hg(블랙박스)와 비교한다: 같은 {@code lfs.track} 로 파일 다섯 개를 커밋했을 때 hg 가 LFS 로 둔 파일 집합이
- * {@link LfsTrack} 의 판정과 같고, hg 가 거절하는 식은 우리도 거절한다.
+ * Compares expressions beyond the reference vectors with a real hg used as a black box: after committing five files under the
+ * same {@code lfs.track}, the set of files hg stored as LFS equals the decision of {@link LfsTrack}, and an expression hg
+ * rejects is rejected here too.
  *
- * <p>정답 녹화: 평소에는 {@code src/test/resources/hg-recordings/lfs-track.jsonl.xz} 의 식마다 hg 판정을 재생한다. 모드와 키는
- * {@link HgRecording}({@code HG4J_HG_LIVE=1} 재녹화, {@code HG4J_HG_CHECK=1} 실제 hg 와 확인).
+ * <p>Reference recording: normally the hg decision for each expression is replayed from
+ * {@code src/test/resources/hg-recordings/lfs-track.jsonl.xz}. Modes and keys are described in
+ * {@link HgRecording} ({@code HG4J_HG_LIVE=1} re-records, {@code HG4J_HG_CHECK=1} verifies against a real hg).
  */
 class LfsTrackHgDifferentialTest {
     private static final Map<String, byte[]> FILES = new LinkedHashMap<>();
@@ -68,7 +70,8 @@ class LfsTrackHgDifferentialTest {
     }
 
     /**
-     * hg 에 시키는 일의 서술(녹화 키의 해시가 이 글에서 나온다): 식, 파일 이름과 내용, 절차. viaHg 의 절차를 바꾸면 이 글도 같이 바꾼다.
+     * Describes what is asked of hg (the hash of the recording key derives from this text): the expression, the file names and
+     * contents, and the procedure. Change this text together with the procedure in {@code viaHg}.
      */
     private static String recipe(String expr) {
         StringBuilder sb = new StringBuilder("hgrc [extensions] lfs= [lfs] track=").append(expr).append("\n");
@@ -76,7 +79,7 @@ class LfsTrackHgDifferentialTest {
         return sb.append("hg commit -Aqm c; hg debugdata <file> 0 -> lfs 포인터면 LFS").toString();
     }
 
-    /** hg 가 LFS 로 둔 파일 집합(녹화 값): {"lfs": [...]} 이고 식을 거절하면 {"lfs": null}. */
+    /** The set of files hg stored as LFS (the recorded value): {@code {"lfs": [...]}}, or {@code {"lfs": null}} when hg rejects the expression. */
     private Map<String, Object> hgDecision(int n, String expr) throws Exception {
         List<String> r = viaHg(n, expr);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -84,7 +87,7 @@ class LfsTrackHgDifferentialTest {
         return m;
     }
 
-    /** hg 가 LFS 로 둔 파일 집합. 식을 거절하면 null. */
+    /** The set of files hg stored as LFS; {@code null} when hg rejects the expression. */
     private List<String> viaHg(int n, String expr) throws Exception {
         Path repo = tmp.resolve("r" + n);
         assertThat(TestHg.run(tmp, "init", repo.toString()).rc()).isZero();

@@ -52,8 +52,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S13 A-12a 의 정답({@code vectors/S13/symflags.*}): symlink 가 낀 병합의 표시, 글, 미해결과 충돌 종류, 커밋한 파일 개정. 파일 하나가 조합
- * 하나다. tree 시험, 병합과 squash 의 미리 보기, graft 의 미리 보기가 같은 결과여야 하고 병합과 graft 의 실행(커밋)은 같은 파일 개정을 만들어야 한다.
+ * Golden values of S13 A-12a ({@code vectors/S13/symflags.*}): for a merge involving symlinks, the flags, the content, the unresolved files with their conflict kinds, and the committed file revisions. One file is one
+ * combination. Tree merge, the previews of merge and squash, and the preview of graft must give the same result, and executing (committing) merge and graft must create the same file revisions.
  */
 @Tag("slow")
 class SymlinkFlagsVectorTest {
@@ -100,7 +100,7 @@ class SymlinkFlagsVectorTest {
         return expected != null && (Boolean) Json.list(expected).get(2);
     }
 
-    /** 미해결이어야 하는 충돌의 종류: 한쪽이 없으면 delete, 어느 쪽이든 symlink 면 symlink, 아니면 content(A-12a (1), O-14). */
+    /** The conflict kind an unresolved file must have: delete if one side lacks the file, symlink if either side is a symlink, otherwise content (A-12a (1), O-14). */
     private static ConflictedFile.Kind kindOf(String name, Object expected) {
         String[] s = name.split("_");
         String ours = s[s.length - 2];
@@ -111,7 +111,7 @@ class SymlinkFlagsVectorTest {
         return ours.charAt(0) == 'l' || theirs.charAt(0) == 'l' ? ConflictedFile.Kind.SYMLINK : ConflictedFile.Kind.CONTENT;
     }
 
-    /** 미리 보기, 실행의 충돌 목록이 정답의 미해결 파일과 종류에 같은가. */
+    /** Whether the conflict lists of the preview and the execution equal the golden unresolved files and kinds. */
     private static void sameConflicts(List<String> bad, String where, Map<String, Object> files, List<ConflictedFile> got) {
         Map<String, ConflictedFile.Kind> mine = new TreeMap<>();
         for (ConflictedFile c : got) {
@@ -132,7 +132,7 @@ class SymlinkFlagsVectorTest {
         }
     }
 
-    /** 병합 계산(모든 명령이 쓰는 것)의 파일별 표시와 글. 충돌 파일은 남는 항목, content 충돌은 표시가 든 글. */
+    /** Per-file flags and content of the merge computation (the one every command uses). A conflicted file keeps the surviving entry; a content conflict holds content that contains the conflict markers. */
     private static void plannedEntries(List<String> bad, String scene, Path root, Map<String, Object> s, Map<String, Object> texts)
             throws Exception {
         Map<String, Object> nodes = Json.map(s.get("nodes"));
@@ -212,7 +212,7 @@ class SymlinkFlagsVectorTest {
                 sameConflicts(bad, scene + " squash", files, q instanceof MergeOutcome.Conflicted c ? c.files() : List.of());
 
                 plannedEntries(bad, scene, work.resolve(repoName), s, texts);
-                // 공개 결과의 더하기와 지우기(표시와 글). delete 충돌 파일은 두 목록에 없으므로 위의 계산 결과로만 본다
+                // the additions and removals of the public result (flags and content); a delete-conflict file is in neither list, so it is checked only through the computation result above
                 Map<String, String> oursEntries = manifest(work.resolve(repoName), ours.toHex());
                 Map<String, MergedFile> added = new HashMap<>();
                 r.additions().forEach(f -> added.put(f.path(), f));
@@ -241,7 +241,7 @@ class SymlinkFlagsVectorTest {
                         want = Json.str(Json.list(e.getValue()).get(0)) + " " + Json.str(Json.list(e.getValue()).get(1));
                     }
                     if (actual.equals("ours")) {
-                        // 목록에 없으면 ours 의 항목 그대로여야 한다
+                        // an entry absent from the list must be ours unchanged
                         String[] side = name.split("_");
                         String o = side[side.length - 2];
                         String t = o.substring(1);
@@ -261,8 +261,8 @@ class SymlinkFlagsVectorTest {
     }
 
     /**
-     * 커밋한 파일 개정(재사용, 새 개정)과 표시. 충돌 파일은 커밋할 수 없으므로 두 head 위에 그 파일들만 지운 changeset 을 하나씩 얹은
-     * 뒤 실제로 병합(graft 는 지정 기준)해 커밋한다(나머지 파일의 개정과 최저 공통 조상은 그대로다).
+     * Committed file revisions (reused or new) and flags. A conflicted file cannot be committed, so on top of each of the two heads a changeset that deletes only those files is added,
+     * and then the real merge (graft with the specified base) is committed (the revisions of the other files and the lowest common ancestor are unchanged).
      */
     @Test
     void committedFileRevisionsMatchHg() throws Exception {

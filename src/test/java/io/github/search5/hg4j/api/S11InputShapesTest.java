@@ -30,9 +30,10 @@ import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
 /**
- * S11 읽기 보강 R3b2-24, 25, 26: 이력과 info 질의의 입력 모양. 명세가 정하지 않은 가장자리의 지금 동작을 고정한다.
- * 경로는 패턴이 아니라 저장소 경로이므로(D-3) 패턴 문법은 받지 않는다. 다만 log 의 경로는 H-7b 에 따라 {@code .} 조각, 겹친 {@code /},
- * 끝의 {@code /} 를 hg 처럼 정규화한다({@code dir/}, {@code dir//a.txt}, {@code ./README}).
+ * S11 read hardening R3b2-24, 25, 26: input shapes accepted by history and info queries. Pins the current behavior at edges the
+ * specification leaves open. Paths are repository paths, not patterns (D-3), so no pattern syntax is accepted. The exception is the path of
+ * {@code log}: per H-7b it is normalized like hg does, dropping {@code .} segments, collapsing repeated {@code /} and stripping a trailing
+ * {@code /} ({@code dir/}, {@code dir//a.txt}, {@code ./README}).
  */
 class S11InputShapesTest {
     private static Hg open() throws Exception {
@@ -72,10 +73,10 @@ class S11InputShapesTest {
             assertThat(count(h, tip, 0, 3, null)).isEqualTo(3);
             assertThat(count(h, tip, 6, 5, null)).isEqualTo(2);
             assertThat(count(h, tip, 0, Integer.MAX_VALUE, null)).isEqualTo(all);
-            // 음수는 프로그램 오류(IllegalArgumentException; 2절)
+            // negative values are programming errors (IllegalArgumentException; section 2)
             assertThatThrownBy(() -> h.log().setStart(tip).setSkip(-1)).isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> h.log().setStart(tip).setMaxCount(-1)).isInstanceOf(IllegalArgumentException.class);
-            // 실제 hg 7.2 의 log --limit 0 과 -1 은 둘 다 abort "limit must be positive"(2026-12-04): 0 도 거절
+            // real hg 7.2 aborts both log --limit 0 and -1 with "limit must be positive", so zero is rejected too
             assertThatThrownBy(() -> h.log().setStart(tip).setMaxCount(0)).isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -88,17 +89,17 @@ class S11InputShapesTest {
             assertThat(count(h, tip, 0, null, "README")).isEqualTo(2);
             assertThat(count(h, tip, 0, null, "dir")).as("폴더는 그 아래를 바꾼 이력").isEqualTo(4);
             assertThat(count(h, tip, 0, null, "bin")).isEqualTo(1);
-            // 저장소에 없는 경로, 대소문자 다른 경로, 공백이 붙은 경로는 맞는 것이 없다
+            // paths absent from the repository, differing only in case, or padded with whitespace match nothing
             for (String p : new String[] {"nosuch", "REAdme", " README", "README ", "d", "\n"}) {
                 assertThat(count(h, tip, 0, null, p)).as("[%s]", p).isZero();
             }
-            // H-7b(2026-12-08): '.' 조각, 겹친 '/', 끝의 '/' 는 hg 처럼 정규화한다
+            // H-7b: '.' segments, repeated '/' and a trailing '/' are normalized like hg does
             assertThat(count(h, tip, 0, null, "README/")).isEqualTo(2);
             assertThat(count(h, tip, 0, null, "./README")).isEqualTo(2);
             assertThat(count(h, tip, 0, null, "dir/")).isEqualTo(4);
             assertThat(count(h, tip, 0, null, "dir/.")).isEqualTo(4);
             assertThat(count(h, tip, 0, null, "dir//a.txt")).isEqualTo(count(h, tip, 0, null, "dir/a.txt"));
-            // 저장소 경로가 될 수 없는 모양은 오류(S16 P-5)
+            // shapes that can never be repository paths are errors (S16 P-5)
             for (String p : new String[] {"/", "/README", "../README", "dir/../README", "RE\u0000ADME"}) {
                 assertThatThrownBy(() -> count(h, tip, 0, null, p)).as("[%s]", p.replace("\u0000", "\\0"))
                         .isInstanceOfSatisfying(HgLookupException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.UNKNOWN));
@@ -114,15 +115,15 @@ class S11InputShapesTest {
             NodeId n1 = h.resolve().setName("1").call();
             assertThat(h.changesets().setNodes(List.of()).call()).isEmpty();
             assertThat(h.changesets().addNode(tip).addNode(tip).call()).hasSize(1);
-            // 결과는 입력 순서
+            // results keep the input order
             assertThat(new ArrayList<>(h.changesets().setNodes(List.of(tip, n0, n1)).call().keySet())).containsExactly(tip, n0, n1);
             assertThat(new ArrayList<>(h.changesets().setNodes(List.of(n1, n0, tip)).call().keySet())).containsExactly(n1, n0, tip);
-            // 없는 것과 영 node 는 빠진다
+            // unknown nodes and the null node are omitted
             Map<NodeId, Changeset> r = h.changesets().addNode(NodeId.fromHex("1".repeat(40))).addNode(NodeId.fromHex("0".repeat(40))).addNode(tip).call();
             assertThat(r.keySet()).containsExactly(tip);
-            // 대문자 16진도 받는다
+            // uppercase hex is accepted
             assertThat(h.changesets().addNode(NodeId.fromHex(tip.toHex().toUpperCase())).call()).hasSize(1);
-            // 많은 node(수만)도 된다
+            // tens of thousands of nodes are fine
             List<NodeId> many = new ArrayList<>();
             for (int i = 0; i < 50_000; i++) {
                 many.add(i % 2 == 0 ? tip : n0);
@@ -135,12 +136,12 @@ class S11InputShapesTest {
     void pathArgumentsOfOtherQueries() throws Exception {
         try (Hg h = open()) {
             NodeId tip = h.tip().call();
-            // 항목 질의: 폴더는 폴더로, 끝 슬래시와 빈 경로는 없음(C-9)
+            // entry lookup: a directory yields a folder, a trailing slash is tolerated and the empty path yields nothing (C-9)
             assertThat(h.manifest().setRevision(tip).setPath("dir").findOne()).isInstanceOf(io.github.search5.hg4j.model.PathEntry.Folder.class);
             assertThat(h.manifest().setRevision(tip).setPath("dir/").findOne()).isInstanceOf(io.github.search5.hg4j.model.PathEntry.Folder.class);
             assertThat(h.manifest().setRevision(tip).setPath("").findOne()).isNull();
             assertThat(h.manifest().setRevision(tip).setPath("nosuch").findOne()).isNull();
-            // 복사 원본: 파일이 아니거나 없는 경로는 UNKNOWN, 복사가 아닌 파일은 null
+            // copy source: a missing path or a non-file is UNKNOWN, a file that was not copied yields null
             assertThat(h.copySource().setRevision(tip).setPath("README").call()).isNull();
             assertThatThrownBy(() -> h.copySource().setRevision(tip).setPath("dir").call()).isInstanceOf(HgLookupException.class);
             assertThatThrownBy(() -> h.copySource().setRevision(tip).setPath("nosuch").call()).isInstanceOf(HgLookupException.class);

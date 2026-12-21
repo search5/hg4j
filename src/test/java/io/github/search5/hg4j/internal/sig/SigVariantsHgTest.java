@@ -32,8 +32,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * gpg 가 만들 수 있는 드문 키와 해시 조합의 판정이 실제 hg 의 유효 여부와 같은지, 서명 줄의 UTF-8 아닌 바이트가
- * 저장소를 거쳐도 남는지.
+ * Checks that the verdicts for rare key and hash combinations that gpg can produce match the validity reported by real
+ * hg, and that non-UTF-8 bytes in signature lines survive a round trip through the repository.
  */
 class SigVariantsHgTest {
     private record Variant(String name, String algo, List<String> gen, List<String> sign) {}
@@ -84,7 +84,9 @@ class SigVariantsHgTest {
         assertThat(differing).as(report.toString()).isEmpty();
     }
 
-    /** R-14(7911): 저장소의 {@code .hgsigs} 에 든 UTF-8 아닌 바이트와 NUL 은 {@code sigLinesAt} 에도 한 바이트씩 남는다. */
+    /**
+     * R-14 (7911): non-UTF-8 bytes and NUL in a committed {@code .hgsigs} are kept byte for byte by {@code sigLinesAt}.
+     */
     @Test
     void nonUtf8FieldsOfACommittedHgsigsSurviveSigLinesAt() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -103,7 +105,7 @@ class SigVariantsHgTest {
         }
     }
 
-    /** 지역 서명 파일이 symlink 이면 hg 처럼 대상의 내용을 읽는다. */
+    /** When the local signature file is a symlink, its target is read, as hg does. */
     @Test
     void aSymlinkLocalsigsIsFollowedAsHgFollowsIt() throws Exception {
         assumeThat(TestHg.available() && Files.isExecutable(Path.of("/usr/bin/gpg"))).isTrue();

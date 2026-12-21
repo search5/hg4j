@@ -31,8 +31,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 명령 객체의 공통 계약(설계 HgCommand): 필수 인자 누락은 call() 이 IllegalArgumentException, 한 번 실행한 명령의 두 번째 call() 과 실행 뒤
- * setter 는 IllegalStateException.
+ * The common contract of command objects (design HgCommand): a missing required argument makes call() throw IllegalArgumentException, and both a second call() on a command that already ran
+ * and any setter after execution throw IllegalStateException.
  */
 class CommandContractTest {
     private static Hg hg;
@@ -78,7 +78,7 @@ class CommandContractTest {
         LogCommand log = hg.log();
         NodeId tip = hg.tip().call();
         LogCommand set = log.setStart(tip).setMaxCount(1);
-        assertThat(set).isSameAs(log); // 체인은 같은 명령 객체이다
+        assertThat(set).isSameAs(log); // the chain returns the same command object
         try (var cursor = log.call()) {
             assertThat(cursor.iterator().hasNext()).isTrue();
         }
@@ -99,7 +99,7 @@ class CommandContractTest {
     void aFailedRunStillConsumesTheCommand() throws Exception {
         PhaseCommand p = hg.phase();
         assertThatThrownBy(p::call).isInstanceOf(IllegalArgumentException.class);
-        // 필수 인자 누락은 저장소를 건드리기 전의 프로그램 오류라 명령을 쓴 것으로 치지 않는다: 채워서 다시 쓸 수 있다
+        // A missing required argument is a programming error detected before the repository is touched, so it does not consume the command: it can be completed and reused
         NodeId tip = hg.tip().call();
         p.setRevisions(List.of(tip)).setPhase(Phase.DRAFT).setForce(true).call();
         assertThatThrownBy(p::call).isInstanceOf(IllegalStateException.class);
@@ -110,6 +110,6 @@ class CommandContractTest {
         assertThatThrownBy(() -> hg.pull().setTimeout(java.time.Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> hg.archive().setTimeout(java.time.Duration.ofSeconds(-1))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> hg.verify().setTimeout(java.time.Duration.ofMillis(0))).isInstanceOf(IllegalArgumentException.class);
-        hg.verify().setTimeout(java.time.Duration.ofNanos(1)); // 양수면 된다
+        hg.verify().setTimeout(java.time.Duration.ofNanos(1)); // any positive value is accepted
     }
 }

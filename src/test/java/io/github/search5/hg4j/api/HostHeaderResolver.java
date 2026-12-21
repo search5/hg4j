@@ -21,7 +21,7 @@ import java.net.spi.InetAddressResolver;
 import java.net.spi.InetAddressResolverProvider;
 import java.util.stream.Stream;
 
-/** {@link HostHeaderPropertyTest} 의 별도 JVM 만 쓰는 이름 풀이기: {@code vhost.test}, {@code other.test} 를 127.0.0.1 로 풀고 나머지는 기본 풀이기에 맡긴다. */
+/** Name resolver used only by the separate JVM of {@link HostHeaderPropertyTest}: resolves {@code vhost.test} and {@code other.test} to 127.0.0.1 and leaves everything else to the default resolver. */
 public final class HostHeaderResolver extends InetAddressResolverProvider {
     @Override
     public InetAddressResolver get(Configuration configuration) {

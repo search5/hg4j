@@ -35,22 +35,23 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 
 /**
- * S05 서버 정답 재생 장치(시험 전용). 정답 장면의 저장소를 새 복사본으로 펴고(hgrc, files,
- * links) 단계마다 요청(명령, 인자, 몸통)을 전송 없이 {@link WireServer} 에 넣어 응답 종류와 바이트를 명세 18절의 비교 방식으로 견준다.
- * 이후 S06, S09 서빙 단위가 이 클래스를 그대로 쓰거나 {@link #request} 의 요청 객체를 전송 층 시험에 건네 쓴다.
+ * Replay harness for the recorded S05 server expectations (test-only). Unpacks the repository of a recorded scene as a fresh copy (hgrc, files,
+ * links), feeds each step's request (command, arguments, body) to {@link WireServer} without a transport, and compares the response kind and
+ * bytes in the way of specification section 18. The S06 and S09 serving units use this class as is, or hand the request object of
+ * {@link #request} to transport-layer tests.
  */
 public final class WireReplay {
     private static final HexFormat HEX = HexFormat.of();
 
     private WireReplay() {}
 
-    /** 한 장면이 펼쳐진 폴더. */
+    /** The directory where one scene was unpacked. */
     public record Scene(Path work, Path repo, Map<String, Object> scene) {}
 
-    /** 응답: 종류(소문자 이름)와 본문. */
+    /** A response: its kind (lower-case name) and body. */
     public record Got(String kind, byte[] data) {}
 
-    /** 장면의 저장소를 임시 폴더에 편다(hgrc 를 덧붙이고, files 는 base64 글, links 는 심볼릭 링크). */
+    /** Unpacks the scene repository into a temporary directory (appends hgrc; files are base64 text, links are symbolic links). */
     public static Scene unpack(Map<String, Object> sc, RepoBundle repos) throws IOException {
         Path work = SafeFiles.newTempDir("s05-");
         String name = Json.str(sc.get("repo"));
@@ -80,12 +81,12 @@ public final class WireReplay {
         return OpenRepo.open(repo, HgEnvironment.builder().build());
     }
 
-    /** 한도를 응용이 정한 환경으로 연다. */
+    /** Opens the repository with an environment whose limits were set by the application. */
     public static OpenRepo open(Path repo, io.github.search5.hg4j.HgLimits limits) throws IOException {
         return OpenRepo.open(repo, HgEnvironment.builder().limits(limits).build());
     }
 
-    /** 정답 단계를 요청 객체로 바꾼다(인자 값은 16진, 몸통은 base64). */
+    /** Turns a recorded step into a request object (argument values are hex, the body is base64). */
     public static WireRequest request(Map<String, Object> step, String transport) {
         WireRequest.Transport t = transport.equals("ssh") ? WireRequest.Transport.SSH : WireRequest.Transport.HTTP;
         WireRequest r = WireRequest.of(Json.str(step.get("cmd")), t);
@@ -134,7 +135,7 @@ public final class WireReplay {
         return s + (d.length > 160 ? "...(" + d.length + ")" : "");
     }
 
-    /** 응답을 정답과 견준다. 같으면 빈 글, 다르면 이유. */
+    /** Compares a response with the recorded one. Returns an empty string when they match, otherwise the reason. */
     public static String compare(Map<String, Object> step, String transport, Got got) throws IOException {
         String cmd = Json.str(step.get("cmd"));
         String wk = Json.str(step.get("kind"));

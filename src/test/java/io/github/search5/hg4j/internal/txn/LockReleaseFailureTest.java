@@ -26,7 +26,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 잠금을 풀다가 파일을 지우지 못해도 같은 프로세스가 그 저장소에 다시 쓸 수 있다. */
+/** Even if deleting the file fails while releasing a lock, the same process can write to that repository again. */
 @SuppressWarnings("try")
 class LockReleaseFailureTest {
     @Test

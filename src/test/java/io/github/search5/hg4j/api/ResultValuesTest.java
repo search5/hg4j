@@ -41,7 +41,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 결과 record 의 필드가 값 수준에서 맞는지(시험이 한 번도 읽지 않던 필드 일부). */
+/** Checks that fields of the result records are correct at the value level (some fields no test had ever read). */
 class ResultValuesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
@@ -64,7 +64,7 @@ class ResultValuesTest {
             CommitResult c2 = commit(hg, new ParentSpec.Node(c1.node()), "b", "2\n");
             CommitResult c3 = commit(hg, new ParentSpec.Node(c2.node()), "c", "3\n");
 
-            // phase: 올리면 changed 가 바뀐 수(조상 포함), 되돌리기는 force 없이는 notMoved
+            // phase: raising it makes changed the number of changed revisions (ancestors included); lowering is notMoved without force
             PhaseResult up = hg.phase().setRevisions(List.of(c2.node())).setPhase(Phase.PUBLIC).call();
             assertThat(up.changed()).as("c1 과 c2 가 public 이 된다").isEqualTo(2);
             assertThat(up.notMoved()).isZero();
@@ -75,7 +75,7 @@ class ResultValuesTest {
             assertThat(forced.changed()).isPositive();
             assertThat(forced.notMoved()).isZero();
 
-            // bundle: 쓴 바이트 수는 파일 크기, 담은 changeset 수, written
+            // bundle: the byte count written equals the file size, plus the number of changesets contained and written
             Path out = work.resolve("all.hg");
             BundleResult br = hg.bundle().setOutput(out).setAll(true).setSpec(BundleSpec.of(BundleCompression.NONE, 2)).call();
             assertThat(br.written()).isTrue();
@@ -83,7 +83,7 @@ class ResultValuesTest {
             assertThat(br.sizeBytes()).isEqualTo(Files.size(out));
             assertThat(br.spec()).isEqualTo(BundleSpec.of(BundleCompression.NONE, 2));
 
-            // tag: 이름별 변화와 새 태그 커밋
+            // tag: the change per name and the new tag commit
             TagResult tag = hg.tag().setParent(new ParentSpec.Node(c3.node())).setNames(List.of("v1")).setTarget(c1.node())
                     .setUser(USER).setDate(WHEN).call();
             assertThat(tag.alreadyExisted()).isFalse();
@@ -94,11 +94,11 @@ class ResultValuesTest {
             assertThat(tag.changes().get(0).written()).isEqualTo(c1.node());
             assertThat(tag.node()).isNotIn(c1.node(), c2.node(), c3.node());
 
-            // verify: 센 수와 첫 손상 없음
+            // verify: the counts, and no first corruption
             VerifyReport ok = hg.verify().call();
             assertThat(ok.ok()).isTrue();
             assertThat(ok.errorCount()).isZero();
-            assertThat(ok.changesets()).isEqualTo(4); // a, b, c 와 태그 커밋
+            assertThat(ok.changesets()).isEqualTo(4); // a, b, c and the tag commit
             assertThat(ok.files()).isEqualTo(4); // a, b, c, .hgtags
             assertThat(ok.fileRevisions()).isEqualTo(4);
             assertThat(ok.firstDamagedRevision()).isNull();

@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
 
+/** Tests of {@link SafeFiles}: deleting read-only trees, not following symbolic links, tolerating missing paths and refusing dangerous paths. */
 class SafeFilesTest {
     @Test
     void 읽기_전용_파일과_폴더가_든_트리를_지운다() throws Exception {

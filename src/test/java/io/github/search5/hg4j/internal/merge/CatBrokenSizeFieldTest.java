@@ -29,7 +29,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S11 C-1a: 색인의 크기 칸이 틀려도(음수 포함) cat 은 내부 오류가 되지 않고, 같은 내용이거나 거절이다. */
+/** S11 C-1a: even when the size field of the index is wrong (including negative), cat does not fail with an internal error; it returns the same content or rejects. */
 class CatBrokenSizeFieldTest {
     private static final int[] SIZES = {0, -1, -5, Integer.MIN_VALUE, 0x7ffffff0, 5};
 

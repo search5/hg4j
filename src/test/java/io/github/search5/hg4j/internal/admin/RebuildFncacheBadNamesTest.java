@@ -33,10 +33,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S15 A-1 의 입력인 이력의 파일 이름이 비정상일 때(읽기 보강 R3b2-44, 위험도 상)의 fncache 다시 만들기. 실제 hg 7.2 의
- * {@code debugrebuildfncache} 를 같은 저장소 사본에 돌려 나온 fncache 와 견준다(2026-12-04 관찰: 빈 조각과 절대 경로의 줄은 그대로
- * 더하고 {@code .} 와 {@code ..} 조각은 더하지 않으며, 디렉터리가 있는 자리의 줄도 더한다; NUL 이 든 이름은 hg 가 비정상 종료한다).
- * 이력은 changelog 와 manifest 를 직접 써서 만든다(hg 는 이런 이름을 커밋하지 않는다).
+ * Rebuilding the fncache (S15 A-1) when the history contains abnormal file names (R3b2-44, high risk). The same repository copy is
+ * rebuilt by the real hg 7.2 {@code debugrebuildfncache} and by this library, and the resulting fncache contents must match. Observed
+ * hg behavior: lines for empty components and absolute paths are added as they are, {@code .} and {@code ..} components are not added,
+ * lines are added even where a directory occupies the revlog path, and a name containing NUL makes hg exit abnormally. The history is
+ * written by hand as raw changelog and manifest revlogs because hg itself would never commit such names. Skipped without hg.
  */
 class RebuildFncacheBadNamesTest {
     private static byte[] node(byte[] p1, byte[] p2, byte[] text) throws Exception {
@@ -52,11 +53,11 @@ class RebuildFncacheBadNamesTest {
         return md.digest();
     }
 
-    /** 개정 하나짜리 비압축 inline revlog. 반환: {파일 바이트, node}. */
+    /** Builds a one-revision, uncompressed, inline revlog for {@code text}. Returns {file bytes, node}. */
     private static byte[][] oneRevlog(byte[] text) throws Exception {
         byte[] n = node(new byte[20], new byte[20], text);
         ByteBuffer b = ByteBuffer.allocate(64 + 1 + text.length);
-        b.putInt(0x00010001).putInt(0); // 판 1 + inline, 나머지 오프셋 4바이트
+        b.putInt(0x00010001).putInt(0); // version 1 with the inline flag, then the remaining 4 offset bytes
         b.putInt(1 + text.length).putInt(text.length).putInt(0).putInt(0).putInt(-1).putInt(-1);
         b.put(n).put(new byte[12]);
         b.put((byte) 'u').put(text);
@@ -122,7 +123,7 @@ class RebuildFncacheBadNamesTest {
         void run(Path store) throws Exception;
     }
 
-    /** hg 와 이 라이브러리가 같은 저장소 사본의 fncache 를 다시 만든 결과. */
+    /** Rebuilds the fncache of two identical copies of a repository, one with hg and one with this library; returns {hg result, library result}. */
     private static String[] both(String tag, List<String> names, Prep prep) throws Exception {
         Path work = SafeFiles.newTempDir("rbn");
         try {
@@ -138,7 +139,7 @@ class RebuildFncacheBadNamesTest {
             try (Hg hg = Hg.open(b)) {
                 hg.rebuildFncache().call();
             }
-            // hg 가 쓰는 줄의 순서는 집합 순서라 실행마다 다를 수 있다: 줄의 모음만 견준다
+            // hg writes lines in set order, which can vary between runs, so only the sorted set of lines is compared
             return new String[] {sortedLines(hgOut), sortedLines(Files.readString(b.resolve(".hg/store/fncache"), StandardCharsets.ISO_8859_1))};
         } finally {
             SafeFiles.deleteTree(work);
@@ -172,7 +173,7 @@ class RebuildFncacheBadNamesTest {
         try {
             Path r = repo(Files.createDirectory(work.resolve("a")), List.of("ok", "x\0y"));
             try (Hg hg = Hg.open(r)) {
-                hg.rebuildFncache().call(); // hg 는 파이썬 예외로 죽는다(stat: embedded null character): 따라 하지 않는다(S15 V-6)
+                hg.rebuildFncache().call(); // hg dies with a Python exception here ({@code stat: embedded null character}); this library deliberately does not imitate that (S15 V-6)
             }
             assertThat(Files.readString(r.resolve(".hg/store/fncache"))).isEqualTo("data/ok.i\n");
         } finally {

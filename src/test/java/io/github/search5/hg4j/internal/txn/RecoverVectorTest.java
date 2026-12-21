@@ -26,7 +26,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 정답: 중단 상태 449건을 recover 로 되돌린 결과(5.4, 10절 묶음 recover). */
+/** S02 reference: the results of recovering 449 interrupted states with recover (5.4, the section 10 bundled recover). */
 class RecoverVectorTest {
     @Test
     void recoverAllCrashStates() throws Exception {
@@ -52,7 +52,7 @@ class RecoverVectorTest {
                     rolled++;
                 }
                 Map<String, String> got = StateRepos.contents(d);
-                got.remove("bookmarks.rollback.bak"); // S02 A-92: 지우기 전 보존 사본은 의도적으로 hg 보다 하나 더 남는다
+                got.remove("bookmarks.rollback.bak"); // S02 A-92: the preserved copy from before deletion is intentionally left one more than hg does
                 Map<String, String> want = StateRepos.stateContents(StateRepos.map(r.get("recovered")));
                 if (!got.equals(want)) {
                     bad.add(name + " files " + StateRepos.diff(got, want));

@@ -44,7 +44,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** AUD-B2c: S11 의 규칙 문장과 코드를 한 줄씩 대조하며 찾은 어긋남. 기대값은 명세와 실제 hg 7.2 의 관찰이다. */
+/** AUD-B2c: deviations found by comparing each rule sentence of S11 with the code line by line. Expected values come from the specification and from observing a real hg 7.2. */
 class AudB2cS11Test {
     private Path dir;
     private Path repo;
@@ -83,14 +83,14 @@ class AudB2cS11Test {
         return NodeId.fromHex(hg("log", "-r", ".", "-T", "{node}").trim());
     }
 
-    /** 이름이 ISO-8859-1 한 바이트({@code 0xE9})인 파일. */
+    /** Creates a file whose name is the single ISO-8859-1 byte {@code 0xE9}. */
     private void latinFile(String content) throws Exception {
         Process p = new ProcessBuilder("sh", "-c", "printf '%s' \"$1\" > \"$(printf 'g\\351')\"", "sh", content)
                 .directory(repo.toFile()).inheritIO().start();
         assertThat(p.waitFor()).isZero();
     }
 
-    /** R-4, T-1: 빈 문자열은 이름이 빈 tag 가 있어도 없음 오류다. */
+    /** R-4, T-1: an empty string is a not-found error, even if a tag with an empty name exists. */
     @Test
     void theEmptyStringDoesNotResolveToTheEmptyNamedTag() throws Exception {
         file("a", "a\n");
@@ -103,7 +103,7 @@ class AudB2cS11Test {
         }
     }
 
-    /** R-3, R-5(D-25): 기본 범위에서 secret 은 감춰진(obsolete) 것이어도 node 와 접두에서 없는 것이다. */
+    /** R-3, R-5 (D-25): in the default scope a hidden (obsolete) secret changeset is treated as absent by full node and by prefix. */
     @Test
     void aHiddenSecretChangesetIsAbsentByNodeAndPrefix() throws Exception {
         file("a", "a\n");
@@ -121,7 +121,7 @@ class AudB2cS11Test {
         }
     }
 
-    /** TR-5, TR-9: 앞 응답의 경로 글을 이어 받기 열쇠로 다시 주면 UTF-8 이 아닌 이름에서도 뒤의 것만 나온다. */
+    /** TR-5, TR-9: passing the path text of the previous response back as the continuation key returns only the following entries, even after a non-UTF-8 name. */
     @Test
     void treePagingContinuesAfterANonUtf8Name() throws Exception {
         latinFile("x");
@@ -149,7 +149,7 @@ class AudB2cS11Test {
         }
     }
 
-    /** DF-3, DF-12: 항목의 경로 글을 필터로 다시 넘기면 UTF-8 이 아닌 이름도 그 항목이 나온다(status 도 같다). */
+    /** DF-3, DF-12: passing an entry's path text back as a filter selects that entry even when the name is not UTF-8 (the same holds for status). */
     @Test
     void aNonUtf8PathStringWorksAsAFilter() throws Exception {
         file("z", "z\n");
@@ -176,7 +176,7 @@ class AudB2cS11Test {
         return out.toString(StandardCharsets.UTF_8);
     }
 
-    /** DF-14, DF-16: 내용이 같은 이진 파일의 이름 바꾸기는 머리뿐이다. {@code ---}, {@code +++} 의 탭은 그 줄의 경로를 따른다. */
+    /** DF-14, DF-16: renaming a binary file without changing its content yields only the header. The tab in the {@code ---} and {@code +++} lines follows the path on that line. */
     @Test
     void gitHeadersOfRenamesMatchHg() throws Exception {
         file("bin", "a\u0000b");
@@ -192,7 +192,7 @@ class AudB2cS11Test {
         assertThat(gitDiff(b)).isEqualTo(hg("diff", "--git", "-c", "1"));
     }
 
-    /** DF-10, DF-40: 양쪽 oid 가 같으면 같은 내용이므로 항목이 없다. */
+    /** DF-10, DF-40: when both sides have the same oid the content is identical, so there is no entry. */
     @Test
     void anUnchangedLfsContentHasNoItem() throws Exception {
         Files.writeString(repo.resolve(".hg/hgrc"), "[extensions]\nlfs=\n[lfs]\ntrack = path:f\nusercache = " + dir.resolve("cache") + "\n");
@@ -211,7 +211,7 @@ class AudB2cS11Test {
         }
     }
 
-    /** A-1: 기본 접두어는 {@code .tgz} 같은 그 종류의 다른 접미사도 대소문자와 상관없이 뗀다. {@code files} 는 접두어를 받지 않는다. */
+    /** A-1: the default prefix strips every suffix of the archive kind, such as {@code .tgz}, regardless of case. The {@code files} kind takes no prefix. */
     @Test
     void archivePrefixesFollowHg() throws Exception {
         file("a", "a\n");
@@ -236,7 +236,7 @@ class AudB2cS11Test {
         }
     }
 
-    /** D-4: 만드는 중 실패하면 만들다 만 목적지를 지운다. 앞서 있던 파일을 덮어쓰던 중이어도 같다. */
+    /** D-4: if creation fails midway, the half-written destination is removed, even when it was overwriting an existing file. */
     @Test
     void aFailedArchiveDoesNotLeaveAHalfWrittenDestination() throws Exception {
         file("a", "a\n");
@@ -251,7 +251,7 @@ class AudB2cS11Test {
         assertThat(dest).doesNotExist();
     }
 
-    /** H-8a: 이력을 따라가는 log 도 첫 부모가 있는 파일 개정의 글은 읽지 않는다. */
+    /** H-8a: a log that follows file history does not read the text of file revisions whose first parent exists, since they cannot hold a copy record. */
     @Test
     void followingAFileDoesNotReadRevisionsThatCannotHoldACopyRecord() throws Exception {
         file("f", "one\n");
@@ -261,7 +261,7 @@ class AudB2cS11Test {
         Path index = repo.resolve(".hg/store/data/f.i");
         byte[] raw = Files.readAllBytes(index);
         int first = java.nio.ByteBuffer.wrap(raw, 8, 4).getInt();
-        raw[64 + first + 64] = 'Z'; // 둘째 개정의 압축 종류를 모르는 것으로 바꾼다
+        raw[64 + first + 64] = 'Z'; // corrupt the compression type of the second revision so it is unknown
         Files.write(index, raw);
         try (Hg h = Hg.open(repo); HgCursor<Changeset> c = h.log().setStart(b).setPath("f").setFollow(true).call()) {
             List<Changeset> got = new ArrayList<>();
@@ -270,7 +270,7 @@ class AudB2cS11Test {
         }
     }
 
-    /** DF-5, D-16: 헤더의 날짜는 로케일을 따르지 않는다. */
+    /** DF-5, D-16: dates in the header do not depend on the locale. */
     @Test
     void diffDatesDoNotFollowTheLocale() {
         java.util.Locale before = java.util.Locale.getDefault();

@@ -54,15 +54,16 @@ import org.junit.jupiter.api.Timeout;
 import vectors.SafeFiles;
 
 /**
- * 취소는 돌고 있는 셸 훅과 그 자식 프로세스를 끝낸다(S14 M-8, S16 R-6; hg 에는 취소가 없는 서버 계약). 거절할 수 있는 훅이면 저장소는
- * 그대로이고 {@code CANCELLED} 다. 훅은 자식의 pid 를 파일에 적고 60초를 기다린다.
+ * Cancellation terminates a running shell hook together with its child processes (S14 M-8, S16 R-6; hg has no cancellation, so this is a server contract).
+ * For a hook that may reject, the repository stays unchanged and the result is {@code CANCELLED}. The hook records the child pid
+ * in a file and then waits 60 seconds.
  */
-@Tag("serial") // 시간과 프로세스를 본다
+@Tag("serial") // depends on timing and processes
 @Timeout(120)
 class HookCancelTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
-    /** 셸 아래의 자식과 손자까지 오래 남는 훅. */
+    /** A hook that leaves children and grandchildren running below the shell. */
     private static final String HANG = "sh -c 'sleep 60 & echo $! >> ../pids; wait'; echo done";
 
     private Path work;
@@ -102,7 +103,7 @@ class HookCancelTest {
         return Files.exists(p) ? Files.readAllLines(p).stream().mapToLong(Long::parseLong).toArray() : new long[0];
     }
 
-    /** 훅이 자식을 띄우면 참이 된다. */
+    /** Becomes true once the hook has started its child. */
     private BooleanSupplier whenHanging() {
         return () -> {
             try {
@@ -123,7 +124,7 @@ class HookCancelTest {
         }
     }
 
-    /** 끝난 뒤 거두어지지 않은 프로세스(zombie)는 죽은 것으로 본다. */
+    /** A process that has ended but not yet been reaped (zombie) counts as dead. */
     private static boolean alive(long pid) {
         try {
             String stat = Files.readString(Path.of("/proc/" + pid + "/stat"));
@@ -187,7 +188,7 @@ class HookCancelTest {
         commitCancelled("prelock");
     }
 
-    /** 중간 셸이 바로 끝나 부모를 잃은 프로세스(두 번 갈라 띄움)도 취소가 끝낸다(S03 H-8b). */
+    /** Cancellation also kills a process orphaned when the intermediate shell exits immediately (double fork) (S03 H-8b). */
     @Test
     void 두_번_갈라_띄운_프로세스도_끝낸다() throws Exception {
         hooks("pretxncommit = ( sleep 60 >/dev/null 2>&1 & echo $! >> ../pids ); sleep 60\n");
@@ -363,7 +364,7 @@ class HookCancelTest {
         try (WireResponse resp = server.execute(q)) {
             answered.set(resp.kind() == WireResponse.Kind.TEXT);
         } catch (IOException | RuntimeException expected) {
-            // 취소는 실패 답이나 예외다
+            // Cancellation shows up as a failure answer or an exception
         }
         assertThat(answered).isFalse();
         assertChildrenGone();
@@ -396,7 +397,7 @@ class HookCancelTest {
         try (WireResponse resp = server.execute(q)) {
             resp.writeTo(new ByteArrayOutputStream());
         } catch (IOException | RuntimeException expected) {
-            // 거절 답이나 예외다
+            // A rejection answer or an exception
         }
         assertThat(System.nanoTime() - start).isLessThan(10_000_000_000L);
         assertThat(state()).isEqualTo(before);

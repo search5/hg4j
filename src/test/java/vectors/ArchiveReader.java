@@ -36,7 +36,11 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 
-/** archive 결과를 정답과 비교할 모양(이름, 종류, 모드, 크기, SHA-1, 시각, 링크, 메타 글, zip 의 stored)으로 읽는다(재생기의 arch.py 와 같은 모양). */
+/**
+ * Reads an archive produced by the {@code archive} command into the shape used to compare it with the reference results: one
+ * map per entry holding name, kind, mode, size, SHA-1, modification time, link target, the text of the metadata file and, for
+ * zip, whether the entry is stored uncompressed. The shape matches that of the reference replayer ({@code arch.py}).
+ */
 public final class ArchiveReader {
     private ArchiveReader() {}
 

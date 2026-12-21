@@ -69,7 +69,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 효과 시험이 없던 공개 설정자의 효과. */
+/** Effects of public setters that previously had no effect test. */
 class SetterEffectRestTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
@@ -128,7 +128,7 @@ class SetterEffectRestTest {
         return Hg.open(LfsFixture.pointerRepo(work, "r", LfsPointer.of(oid(), DATA.length, new TreeMap<>())), options());
     }
 
-    /** LFS batch 와 객체를 주는 서버. {@code auth} 가 있으면 batch 는 그 Basic 자격만 받고, {@code stall} 이면 batch 에 답하지 않는다. */
+    /** Server that answers LFS batch requests and serves objects. With {@code auth} the batch endpoint accepts only that Basic credential; with {@code stall} it never answers the batch request. */
     private String serve(String auth, boolean stall) throws Exception {
         String oid = oid();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -162,7 +162,7 @@ class SetterEffectRestTest {
                     return;
                 }
             }
-            // 자격은 같은 origin 의 batch 에만 붙고 href 요청에는 붙지 않는다(S08 11절)
+            // credentials are attached only to batch requests of the same origin, never to href requests (S08 section 11)
             if (auth != null && path.endsWith("/objects/batch") && !("Basic " + Base64.getEncoder().encodeToString(auth.getBytes(StandardCharsets.UTF_8)))
                     .equals(h.getRequestHeaders().getFirst("Authorization"))) {
                 h.getResponseHeaders().add("WWW-Authenticate", "Basic realm=\"r\"");
@@ -229,7 +229,7 @@ class SetterEffectRestTest {
         }
     }
 
-    /** Digest 만 요구하는 LFS 서버에도 객체 연결이 Digest 로 답하고 비밀번호를 Basic 으로 보내지 않는다(S08 R-21). */
+    /** Even against an LFS server that demands only Digest, the object connection answers with Digest and never sends the password as Basic (S08 R-21). */
     @Test
     void fetchObjectsAnswersADigestChallenge() throws Exception {
         digestOnly = true;
@@ -297,7 +297,7 @@ class SetterEffectRestTest {
         }
     }
 
-    // ------------------------------------------------------------------ 저장소 명령
+    // ------------------------------------------------------------------ repository commands
 
     private static Hg init(Path dir) throws Exception {
         return Hg.init().setDirectory(dir).setOptions(options()).call();
@@ -347,7 +347,7 @@ class SetterEffectRestTest {
             NodeId root = commit(hg, new ParentSpec.Root(), "f", "1\n");
             NodeId ours = commit(hg, new ParentSpec.Node(root), "f", "ours\n");
             NodeId theirs = commit(hg, new ParentSpec.Node(root), "f", "theirs\n");
-            // 기준을 ours 로 주면 theirs 의 변경만 남고 충돌이 없다
+            // without a base the merge conflicts; with ours as the base only the change from theirs remains and there is no conflict
             assertThat(hg.treeMerge().setOurs(ours).setTheirs(theirs).call().conflicts()).hasSize(1);
             TreeMergeResult based = hg.treeMerge().setOurs(ours).setTheirs(theirs).setBase(ours).call();
             assertThat(based.conflicts()).isEmpty();
@@ -371,7 +371,7 @@ class SetterEffectRestTest {
         }
     }
 
-    // S12 S-16, D-10: 두 쪽이 덧붙인 .hgsigs 는 기본 충돌, 요청이 union 을 고르면 조상, 이쪽, 저쪽 순서이고 병합 커밋이 두 filelog head 를 잇는다
+    // S12 S-16, D-10: .hgsigs appended to by both sides conflicts by default; when the request selects union the order is ancestor, ours, theirs, and the merge commit joins the two filelog heads
     @Test
     void unionHgsigsKeepsBothSidesInEveryMergingCommand() throws Exception {
         try (Hg hg = init(work.resolve("r"))) {
@@ -384,7 +384,7 @@ class SetterEffectRestTest {
                     .setUser(USER).setMessage("m").setDate(WHEN).call();
             assertThat(cat(hg, m.node(), ".hgsigs")).isEqualTo("base\nours\ntheirs\n");
             if (io.github.search5.hg4j.internal.TestHg.available()) {
-                // filelog 의 개정 3(병합)은 부모가 둘이다
+                // revision 3 of the filelog (the merge) has two parents
                 String index = io.github.search5.hg4j.internal.TestHg.run(work.resolve("r"), "debugindex", ".hgsigs").out();
                 assertThat(index.lines().filter(l -> l.strip().startsWith("3 ")).findFirst().orElseThrow())
                         .doesNotContain("000000000000");
@@ -435,7 +435,7 @@ class SetterEffectRestTest {
         }
     }
 
-    // ------------------------------------------------------------------ 요청 훅
+    // ------------------------------------------------------------------ request hooks
 
     private static HgHooks rejectTransaction(List<String> calls) {
         return HgHooks.builder().onPreTransaction(ctx -> {
@@ -489,7 +489,7 @@ class SetterEffectRestTest {
         }
     }
 
-    /** 나머지 쓰기 명령의 요청 훅도 쓰기 전에 거절한다. */
+    /** The request hooks of the remaining write commands also reject before anything is written. */
     @Test
     void requestHooksGuardBookmarkCommitTagAndTheMergingCommands() throws Exception {
         try (Hg hg = init(work.resolve("r"))) {

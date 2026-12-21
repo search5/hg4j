@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/** 흐름 9~11: pull, import, 번들, fork, archive, status, LFS, 오류 분기. */
+/** Flows 9-11: pull, import, bundles, fork, archive, status, LFS, and error branching. */
 public final class JFlow04Remote {
     private JFlow04Remote() {}
 
@@ -113,7 +113,7 @@ public final class JFlow04Remote {
                 .stream().map(f -> f.path() + ":" + f.size()).toList();
     }
 
-    /** 오류 분기: 구체 클래스에서 일반 클래스 순서로 catch 한다. */
+    /** Error branching: catch from the most specific class to the most general one. */
     static String classify(Hg hg, String url) {
         try {
             hg.pull().setSource(url).call();
@@ -133,7 +133,7 @@ public final class JFlow04Remote {
         }
     }
 
-    /** 비체크 예외는 뿌리 밖: 훅 중단은 따로 잡는다. */
+    /** Unchecked exceptions sit outside the exception hierarchy root: a hook abort has to be caught separately. */
     static String hookAbort(Runnable r) {
         try {
             r.run();

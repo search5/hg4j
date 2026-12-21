@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
-/** 정답이 없는 줄 병합 규칙(구현 시험 항목): union 의 줄바꿈 넣기(H-5), 같은 줄 두 번(H-3), 표시 줄 끝과 라벨(T-6, T-7). */
+/** Line merge rules without reference values (implementation test items): newline insertion in union (H-5), the same line twice (H-3), and the line ending and labels of marker lines (T-6, T-7). */
 class LineMergeRulesTest {
     private static String merge(String base, String ours, String theirs, boolean union, String la, String lb) {
         LineMerge.Result r = LineMerge.merge(base.getBytes(StandardCharsets.ISO_8859_1), ours.getBytes(StandardCharsets.ISO_8859_1),

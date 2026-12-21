@@ -21,7 +21,7 @@ import java.util.Map;
 import vectors.Json;
 import vectors.Vectors;
 
-/** S16 expected.json.xz 를 한 번만 읽어 두는 시험 도구. */
+/** Test helper that reads S16 expected.json.xz once and caches it. */
 final class S16Expected {
     private static Map<String, Object> root;
 

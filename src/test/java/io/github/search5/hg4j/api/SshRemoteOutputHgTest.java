@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S08 R-15, R-42: 성공한 SSH pull 에서 원격 표준 오류가 {@code remote: } 줄로 응용에 간다. 실제 hg 클라이언트의 줄과 견준다. */
+/** S08 R-15, R-42: on a successful SSH pull the remote's standard error reaches the application as {@code remote: } lines, matching the lines the real hg client prints. */
 class SshRemoteOutputHgTest {
     @Test
     void remoteStderrOfASuccessfulPullReachesTheMonitorAsHgShowsIt() throws Exception {
@@ -56,7 +56,7 @@ class SshRemoteOutputHgTest {
             assertThat(TestHg.run(root, "init", viaHg.toString()).rc()).isZero();
             TestHg.Out o = TestHg.run(viaHg, "pull", "-e", fakessh.toString(), "--remotecmd", remoteHg.toString(), "ssh://h/" + src);
             assertThat(o.rc()).as(o.out()).isZero();
-            // TestHg 는 LC_ALL=C 의 바이트를 그대로 두므로 비 ASCII 줄은 같은 글자로 온다
+            // TestHg runs with LC_ALL=C and leaves the bytes untouched, so non-ASCII lines arrive as the same characters
             List<String> hg = o.out().split("\n").length == 0 ? List.of()
                     : java.util.Arrays.stream(o.out().split("\n")).filter(l -> l.startsWith("remote: ")).sorted().toList();
             assertThat(hg).contains("remote: hook-err", "remote: after-no-newline");

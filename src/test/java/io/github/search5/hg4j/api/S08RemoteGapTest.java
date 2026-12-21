@@ -43,8 +43,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S08 클라이언트 쪽 공백 메우기(T-2, 재감사 2차 ②): R-14(서버가 {@code httppostargs} 를 광고하면 인자를 POST 몸통으로), R-14b 폐지(인자 합이 16 KiB 를 넘어도 서버 광고를 따름), R-40e(discovery 왕복
- * 2000 회 한도). 가짜 원격은 JDK 서버이고 옛 발견(branches)만 광고한다.
+ * S08 client-side gap-filling (T-2): R-14 (when the server advertises {@code httppostargs}, arguments go in the POST body), R-14b retired (the server's advertisement is followed even when the combined arguments exceed 16 KiB), R-40e (discovery round trips are
+ * capped at 2000). The fake remote is a JDK server that advertises only the legacy discovery (branches).
  */
 class S08RemoteGapTest {
     private static RepoBundle repos;
@@ -85,7 +85,7 @@ class S08RemoteGapTest {
             try {
                 handler.handle(h, cmd, argsOf(h));
             } catch (IOException e) {
-                // 클라이언트가 끊음
+                // the client hung up
             } finally {
                 h.close();
             }
@@ -95,7 +95,7 @@ class S08RemoteGapTest {
         return s;
     }
 
-    /** 요청의 인자: X-HgArg-n 을 이어 붙이거나 X-HgArgs-Post 길이만큼의 본문(형식은 {@code k=v&k=v}, 퍼센트 부호). */
+    /** The arguments of a request: the concatenated X-HgArg-n headers, or a body of X-HgArgs-Post bytes (format {@code k=v&k=v}, percent-encoded). */
     private static Map<String, String> argsOf(HttpExchange h) throws IOException {
         StringBuilder text = new StringBuilder();
         String post = h.getRequestHeaders().getFirst("X-HgArgs-Post");
@@ -144,7 +144,7 @@ class S08RemoteGapTest {
 
     private static final String NULL = "0".repeat(40);
 
-    /** branches 의 답: 요청한 node 마다 한 줄(node 조상 p1 p2). */
+    /** The answer to branches: one line per requested node (node ancestor p1 p2). */
     private static String branchLines(String nodes, boolean endless, String ancestor) {
         List<String> lines = new ArrayList<>();
         for (String n : nodes.trim().split(" ")) {
@@ -153,7 +153,7 @@ class S08RemoteGapTest {
         return String.join("\n", lines) + "\n";
     }
 
-    // ---- S08 R-14(2026-12-08): httppostargs 를 광고하면 인자는 POST 몸통으로 보낸다
+    // ---- S08 R-14: when httppostargs is advertised, the arguments are sent in the POST body
     @Test
     void r14ArgumentsGoInThePostBodyWhenTheServerAdvertisesIt() throws Exception {
         List<String> manyHeads = new ArrayList<>();
@@ -161,7 +161,7 @@ class S08RemoteGapTest {
             manyHeads.add(randomNode());
         }
         String headsLine = String.join(" ", manyHeads) + "\n";
-        // 지역 저장소의 첫 개정 node(changelog 색인 첫 항목의 32~52 바이트): 이것이 공통 조상이다
+        // node of the first revision of the local repository (bytes 32 to 52 of the first changelog index entry): it is the common ancestor
         byte[] idx = java.nio.file.Files.readAllBytes(work.resolve("dst/.hg/store/00changelog.i"));
         String localRoot = HexFormat.of().formatHex(idx, 32, 52);
         List<String> viaPost = new CopyOnWriteArrayList<>();
@@ -189,7 +189,7 @@ class S08RemoteGapTest {
             try {
                 h.pull().setSource(url(s)).setUseCloneBundles(false).call();
             } catch (Exception expected) {
-                // 가짜 서버는 changegroup 몸통을 주지 않으므로 어딘가에서 실패한다
+                // the fake server gives no changegroup body, so the pull fails somewhere
                 all.add("EXC " + expected);
             }
         }
@@ -197,7 +197,7 @@ class S08RemoteGapTest {
         assertThat(viaHeaders).isEmpty();
     }
 
-    // ---- S08 R-14b 폐지(2026-12-08 FIX-P): 인자 합이 16 KiB 를 넘어도 서버 광고를 따른다. httppostargs 가 없고 httpheader 만 광고하면 머리로 나눈다
+    // ---- S08 R-14b retired: the server's advertisement is followed even when the combined arguments exceed 16 KiB. Without httppostargs and with only httpheader advertised, the arguments are split across headers
     @Test
     void r14bAbolishedLargeArgumentsStillFollowTheServerAdvertisement() throws Exception {
         List<String> manyHeads = new ArrayList<>();
@@ -205,7 +205,7 @@ class S08RemoteGapTest {
             manyHeads.add(randomNode());
         }
         String headsLine = String.join(" ", manyHeads) + "\n";
-        // 지역 저장소의 첫 개정 node(changelog 색인 첫 항목의 32~52 바이트): 이것이 공통 조상이다
+        // node of the first revision of the local repository (bytes 32 to 52 of the first changelog index entry): it is the common ancestor
         byte[] idx = java.nio.file.Files.readAllBytes(work.resolve("dst/.hg/store/00changelog.i"));
         String localRoot = HexFormat.of().formatHex(idx, 32, 52);
         List<String> viaPost = new CopyOnWriteArrayList<>();
@@ -233,7 +233,7 @@ class S08RemoteGapTest {
             try {
                 h.pull().setSource(url(s)).setUseCloneBundles(false).call();
             } catch (Exception expected) {
-                // 가짜 서버는 changegroup 몸통을 주지 않으므로 어딘가에서 실패한다
+                // the fake server gives no changegroup body, so the pull fails somewhere
                 all.add("EXC " + expected);
             }
         }
@@ -241,7 +241,7 @@ class S08RemoteGapTest {
         assertThat(viaPost).as("폐지된 16 KiB 규칙으로 POST 로 바꾸지 않는다").isEmpty();
     }
 
-    // ---- S08 R-14: 인자는 X-HgArg-<n> 머리로 광고한 길이 이하로 나뉘고 POST 로 바꾸지 않는다
+    // ---- S08 R-14: the arguments are split across X-HgArg-<n> headers at no more than the advertised length, and the request is not switched to POST
     @Test
     void r14MediumArgumentsAreSplitAcrossHeadersNoWiderThanTheAdvertisedWidth() throws Exception {
         List<String> heads = new ArrayList<>();
@@ -280,7 +280,7 @@ class S08RemoteGapTest {
             try {
                 h.pull().setSource(url(s)).setUseCloneBundles(false).call();
             } catch (Exception expected) {
-                // 가짜 서버는 bundle 몸통을 주지 않는다
+                // the fake server gives no bundle body
             }
         }
         assertThat(widths).as("heads 인자(약 4 KiB)가 머리 여럿으로").isNotEmpty();
@@ -289,7 +289,7 @@ class S08RemoteGapTest {
         assertThat(posted).containsOnly(false);
     }
 
-    // ---- S08 R-40e: discovery 왕복은 2000 회까지이고 넘으면 pull 이 실패한다
+    // ---- S08 R-40e: discovery round trips are allowed up to 2000, and beyond that the pull fails
     @Test
     void r40eEndlessDiscoveryStopsAfter2000RoundTripsAndPullFails() throws Exception {
         AtomicInteger branchCalls = new AtomicInteger();
@@ -311,7 +311,7 @@ class S08RemoteGapTest {
         assertThat(branchCalls.get()).as("한도 2000 회에서 멈춘다").isBetween(2000, 2002);
     }
 
-    // ---- S08 R-85b: cbattempted(서버가 clonebundles 를 광고할 때만 보낸다: 광고 없는 서버에는 인자가 없다) 는 clone bundle 을 쓸 수 있는 상태면 1, 아니면 0(구현의 값 규칙)
+    // ---- S08 R-85b: cbattempted (sent only when the server advertises clonebundles; a server that does not advertise it gets no such argument) is 1 when a clone bundle can be used and 0 otherwise (the implementation's value rule)
     @Test
     void r85bCbattemptedIsOneWhenCloneBundlesCanBeUsedAndZeroWhenSwitchedOff() throws Exception {
         for (boolean useBundles : new boolean[] {true, false}) {
@@ -336,7 +336,7 @@ class S08RemoteGapTest {
                 try {
                     h.pull().setSource(url(s)).setUseCloneBundles(useBundles).call();
                 } catch (Exception expected) {
-                    // 가짜 서버는 bundle 을 주지 않는다
+                    // the fake server gives no bundle
                 }
             }
             assertThat(seen).as("useCloneBundles=" + useBundles + " " + cmds).containsExactly(useBundles ? "1" : "0");

@@ -31,10 +31,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S08 R-16c: 요청 몸통의 쓰기가 막히거나 느릴 때. */
+/** S08 R-16c: behavior when writing the request body stalls or is slow. */
 @Tag("serial")
 class StalledWriteTest {
-    /** 몸통을 읽지 않는 HTTP 원격: 요청 제한이나 마감이 끝낸다. */
+    /** An HTTP remote that never reads the body: the request limit or the deadline ends the call. */
     @Test
     void anHttpRemoteThatNeverReadsTheRequestBodyEndsByTheLimit() throws Exception {
         try (ServerSocket silent = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
@@ -49,7 +49,7 @@ class StalledWriteTest {
         }
     }
 
-    /** 느리지만 계속 받는 원격: 조각 하나가 읽기 제한 안이면 전체가 읽기 제한보다 오래 걸려도 끝까지 쓴다. */
+    /** A slow remote that keeps receiving: as long as each piece fits within the read limit, the whole body is written even if it takes longer than the read limit. */
     @Test
     void aSlowButSteadyRemoteReceivesALargeRequest() throws Exception {
         ByteArrayOutputStream slow = new ByteArrayOutputStream() {
@@ -64,7 +64,7 @@ class StalledWriteTest {
             }
         };
         try (Watchdog watchdog = new Watchdog(60_000, 2_000, () -> false)) {
-            watchdog.write(slow, new byte[10 * 32 * 1024]); // 10 조각, 약 5초
+            watchdog.write(slow, new byte[10 * 32 * 1024]); // 10 pieces, about 5 seconds
         }
         assertThat(slow.size()).isEqualTo(10 * 32 * 1024);
     }

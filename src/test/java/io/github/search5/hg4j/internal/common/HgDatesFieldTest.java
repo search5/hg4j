@@ -22,7 +22,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 
-/** T-3 날짜 칸 읽기(2026-12-08 정정: 공백으로 채운 한 자리와 한 자리씩 잘라 읽는 붙여 쓴 시각은 strptime 의 우연이라 거절). */
+/** T-3 date field parsing: a space-padded single digit and a run-together time read one digit at a time are rejected, because they are strptime accidents (corrected 2026-12-08). */
 class HgDatesFieldTest {
     private static final Instant NOW = Instant.ofEpochSecond(1796290495L);
 

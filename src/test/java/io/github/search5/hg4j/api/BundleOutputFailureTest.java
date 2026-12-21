@@ -37,7 +37,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S04 E-17a, E-73, 8.1: bundle 만들기가 실패할 때의 출력, 기본 bundlespec, bundlespec 의 참거짓 아닌 값. */
+/** S04 E-17a, E-73, 8.1: the output when bundle creation fails, the default bundlespec, and bundlespec values that are not booleans. */
 class BundleOutputFailureTest {
     private static void commitOne(Hg h) throws Exception {
         h.commit().setParent(new ParentSpec.Root()).setUser(new HgUser("a")).setMessage("m")
@@ -85,7 +85,7 @@ class BundleOutputFailureTest {
             }
             try (BundleReader r = BundleReader.open(new ByteArrayInputStream(sink.toByteArray()), ExchangeLimits.defaults())) {
                 Part p = r.nextPart();
-                if (p != null) { // 파트 머리가 이미 나갔으면 payload 는 잘린 채여야 한다
+                if (p != null) { // if the part header was already written, the payload must come out truncated
                     assertThatThrownBy(() -> p.payload().transferTo(ByteArrayOutputStream.nullOutputStream()))
                             .isInstanceOf(BundleException.class);
                 }
@@ -97,7 +97,7 @@ class BundleOutputFailureTest {
         }
     }
 
-    /** hg 7.2 관찰: generaldelta 가 아닌 저장소의 {@code hg bundle -a} 는 {@code HG10BZ}. */
+    /** Observed on hg 7.2: {@code hg bundle -a} on a repository without generaldelta produces {@code HG10BZ}. */
     @Test
     void theDefaultSpecOfARepositoryWithoutGeneraldeltaIsBundle1() throws Exception {
         Path root = SafeFiles.newTempDir("bof");

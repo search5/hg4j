@@ -31,8 +31,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 다른 사용자가 소유한 {@code .hg/hgrc}. 소유자는 컨테이너의 {@code --user 12345} 가 이 작업 폴더의
- * {@code build} 아래에 파일을 만들어 얻는다. 같은 저장소를 호스트의 hg 7.2 와 이 라이브러리가 읽어 견준다.
+ * An {@code .hg/hgrc} owned by another user. The owner is obtained by having a container run with {@code --user 12345} create the file
+ * under {@code build} in this working folder. The same repository is read by the host's hg 7.2 and by this library and the results are
+ * compared.
  */
 @Tag("serial")
 class TrustOtherUserDockerTest {

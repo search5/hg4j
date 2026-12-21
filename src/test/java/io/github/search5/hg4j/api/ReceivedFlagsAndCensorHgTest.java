@@ -38,12 +38,12 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * 받기 경로(unbundle, pull)의 flags 검사(S04 7.3 의 flags 표; 받기 적용은 S08 R-51, S07 R-110)와 검열 개정 받기(S01 F-37b, S04 E-37)를 실제 hg 7.2 의
- * {@code unbundle}, {@code pull} 과 견준다. 입력은 hg 가 만든 작은 bundle(시험 자원 {@code gapa/})이고 flags 칸만 이 시험이 바꾼다. hg 의
- * 관찰은 정답 녹화 {@code gapa-received-flags.jsonl.xz} 에 있다(모드와 키는 {@link HgRecording}).
+ * Compares the flags checks on the receive paths (unbundle, pull) (the flags table of S04 7.3; applying received data is S08 R-51, S07 R-110) and the receiving of censored revisions (S01 F-37b, S04 E-37) with real hg 7.2
+ * {@code unbundle} and {@code pull}. The input is a small bundle made by hg (test resource {@code gapa/}) in which only the flags field is altered by this test. The hg
+ * observations are in the recording {@code gapa-received-flags.jsonl.xz} (modes and keys are described in {@link HgRecording}).
  *
- * <p>의도한 차이: (1) hg 는 모르는 비트 {@code 0x0100}, {@code 0x0800} 을 받지만 우리는 명세 7.3 대로 거절한다(원본보다 엄격 허용).
- * (2) 01 로 받은 부모 있는 검열 개정을 hg 는 표시 없이 저장하지만 우리는 표시를 붙인다(S01 F-37b 확정).
+ * <p>Intended differences: (1) hg accepts the unknown bits {@code 0x0100} and {@code 0x0800}, but this library rejects them as specified in 7.3 (stricter than the original).
+ * (2) For a censored revision with a parent received over 01, hg stores it without a censor mark, but this library adds the mark (S01 F-37b, settled).
  */
 class ReceivedFlagsAndCensorHgTest {
     private static final String HG = "/usr/bin/hg";
@@ -55,7 +55,7 @@ class ReceivedFlagsAndCensorHgTest {
         }
     }
 
-    // ---- bundle2 의 changegroup payload 를 바꾸는 도구(청크 길이를 다시 쓴다)
+    // ---- helpers that alter the changegroup payload of a bundle2 (they rewrite the chunk lengths)
 
     private static int u32(byte[] b, int p) {
         return ByteBuffer.wrap(b, p, 4).getInt();
@@ -65,7 +65,7 @@ class ReceivedFlagsAndCensorHgTest {
         o.writeBytes(ByteBuffer.allocate(4).putInt(v).array());
     }
 
-    /** bundle2 파일에서 첫 CHANGEGROUP 파트의 payload 를 {@code mut} 로 바꿔 파일을 다시 쓴다(파트가 하나씩 한 덩어리 payload). */
+    /** Replaces the payload of the first CHANGEGROUP part in a bundle2 file with the result of {@code mut} and rewrites the file (each part is a single-chunk payload). */
     private static byte[] rewriteChangegroup(byte[] file, UnaryOperator<byte[]> mut) {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         int pos = 4;
@@ -110,13 +110,13 @@ class ReceivedFlagsAndCensorHgTest {
         return o.toByteArray();
     }
 
-    /** 03 changegroup 에서 manifest 첫 항목 또는 첫 파일(f)의 첫 항목의 flags 칸(항목 머리의 100 번째 바이트부터 2바이트)을 바꾼다. */
+    /** In a 03 changegroup, changes the flags field (2 bytes starting at the 100th byte of the entry header) of the first manifest entry or the first entry of the first file (f). */
     private static UnaryOperator<byte[]> setFlags(Integer fileFlags, Integer manifestFlags) {
         return pay -> {
             byte[] b = pay.clone();
             Integer mf = manifestFlags;
             int pos = 0;
-            for (int g = 0; g < 2; g++) { // changelog, manifest 구간
+            for (int g = 0; g < 2; g++) { // the changelog and manifest sections
                 while (true) {
                     int l = u32(b, pos);
                     if (l == 0) {
@@ -131,7 +131,7 @@ class ReceivedFlagsAndCensorHgTest {
                     pos += l;
                 }
             }
-            pos += 4; // 03 의 디렉터리 구간 끝
+            pos += 4; // end of the directory section in 03
             int l = u32(b, pos);
             pos += 4 + (l - 4);
             int l2 = u32(b, pos);
@@ -149,7 +149,7 @@ class ReceivedFlagsAndCensorHgTest {
                 .addressPolicy(AddressPolicy.builder().allowLocalSources(true).build()).build()));
     }
 
-    /** 저장소의 {@code data/f.i} 개정들의 표시 비트(16진 글). inline 도 따라간다. */
+    /** The flag bits (hex text) of the revisions of {@code data/f.i} in the repository; follows inline storage too. */
     private static List<String> fileFlags(Path repo) throws IOException {
         Path idx = repo.resolve(".hg/store/data/f.i");
         List<String> out = new ArrayList<>();
@@ -193,7 +193,7 @@ class ReceivedFlagsAndCensorHgTest {
         return new Step(accepted, fileFlags(repo), msg);
     }
 
-    /** hg 의 관찰: 번들을 차례로 unbundle(또는 pull) 한 결과. 마지막 번들의 받음 여부, 개정 표시, 마지막 오류 줄. */
+    /** What hg did: the result of unbundling (or pulling) the bundles in order. Whether the last bundle was accepted, the revision flags, and the last error line. */
     private static Map<String, Object> hgObserve(Path work, String name, List<byte[]> bundles, boolean pull) throws Exception {
         Path repo = work.resolve("hg-" + name + (pull ? "-pull" : ""));
         assertThat(TestHg.run(work, "init", repo.toString(), "--config", "format.use-persistent-nodemap=false").rc()).isZero();
@@ -237,12 +237,12 @@ class ReceivedFlagsAndCensorHgTest {
         return l;
     }
 
-    /** hg 가 받는데 우리가 거절하는 것(원본보다 엄격 허용): 명세 7.3 은 "그 밖의 비트는 거절". */
+    /** What hg accepts but this library rejects (stricter than the original): spec 7.3 says "reject any other bit". */
     private static final java.util.Set<String> STRICTER = java.util.Set.of("file-0100", "file-0800");
 
     /**
-     * hg 는 lfs 확장이 없으면 {@code 0x2000} 파일 개정을 받지 않지만(missing processor) 이 라이브러리의 받기는 lfs 요구를 스스로 더하고 받는다
-     * (S08 R-52; 이 단위가 바꾼 것이 아닌 기존 결정).
+     * Without the lfs extension hg refuses a {@code 0x2000} file revision (missing processor), but this library's receive adds the lfs requirement itself and accepts it
+     * (S08 R-52; a standing decision, not something this test changes).
      */
     private static final java.util.Set<String> LFS_AUTO_REQUIREMENT = java.util.Set.of("file-2000");
 
@@ -316,15 +316,15 @@ class ReceivedFlagsAndCensorHgTest {
                 Step mine = ours(work, e.getKey(), e.getValue());
                 switch (e.getKey()) {
                     case "censor-full-v1" -> {
-                        // hg 는 표시를 잃은 채 받아 뒤 개정의 글이 깨진 저장소를 만든다(hg 의 버그, 따르지 않음). 이 라이브러리는 같은 묶음의 검열 개정에
-                        // 표시를 붙이고, 뒤 개정이 빈 바탕에 글 전체를 넣는 조각(0, 0, 길이)이며 node 가 맞으면 받는다(S04 E-37, 2026-12-09 286회차)
+                        // hg receives it with the censor mark lost and builds a repository where the text of the later revision is corrupt (an hg bug, not followed). This library marks
+                        // the censored revision of the same bundle, and accepts the later revision when it is a delta (0, 0, length) that puts the whole text on an empty base and the node matches (S04 E-37)
                         assertThat(accepted(hg)).isTrue();
                         assertThat(flagsOf(hg)).containsExactly("0", "0", "0", "0");
                         assertThat(mine.accepted()).isTrue();
                         assertThat(mine.flags()).containsExactly("0", "8000", "0", "0");
                     }
                     case "censor-head1-v1" -> {
-                        // 부모가 있는 검열 개정 자체를 01 로 받는 것: hg 는 표시 없이, 이 라이브러리는 표시를 붙여 저장한다(S01 F-37b 확정)
+                        // receiving a censored revision that has a parent directly over 01: hg stores it without the mark, this library stores it with the mark (S01 F-37b, settled)
                         assertThat(accepted(hg)).isTrue();
                         assertThat(flagsOf(hg)).containsExactly("0", "0");
                         assertThat(mine.accepted()).isTrue();

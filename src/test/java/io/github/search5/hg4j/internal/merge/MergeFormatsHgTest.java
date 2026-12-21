@@ -34,10 +34,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V20(X-9): 저장소 형식이 다른 저장소의 병합 쓰기. 같은 이력을 형식 설정만 바꿔 실제 hg 로 만들고, 한 복사본은 실제 hg 의
- * {@code merge}+{@code commit}, 다른 복사본은 이 라이브러리의 병합으로 쓴 뒤 같은 node, {@code hg verify} 청결, 같은 파일 목록(이름 인코딩이
- * 필요한 대문자, 아주 긴 경로, 예약어 이름 포함)과 요구 사항 보존, persistent-nodemap 의 {@code debugnodemap --check}, share 저장소의 쓰기가 원천
- * 저장소로 가는지를 본다.
+ * V20 (X-9): merge writes to repositories of different storage formats. The same history is built with a real hg that only changes
+ * the format setting; one copy gets real hg's {@code merge} plus {@code commit} and another gets this library's merge. Then it checks
+ * the same node, a clean {@code hg verify}, the same file list (including upper-case names that need encoding, a very long path, and
+ * reserved names), preservation of the requirements, {@code debugnodemap --check} of persistent-nodemap, and that writes to a share repository go to the source repository.
  */
 @Tag("slow")
 class MergeFormatsHgTest {
@@ -47,7 +47,7 @@ class MergeFormatsHgTest {
 
     private static final String PYTHON_HG = "/usr/bin/hg";
     private static final String RUST_HG = System.getProperty("user.home") + "/.cache/hg4j/hg-rust-7.2.4/bin/hg";
-    /** 지금 도는 실제 hg(두 판을 차례로 돌린다). 시험은 한 번에 하나만 돈다(같은 클래스의 직렬 실행). */
+    /** The real hg running now (the two versions run one after the other). Only one test runs at a time (serial execution of the same class). */
     private static String hgBin = PYTHON_HG;
 
     private static String sh(Path dir, String script) throws Exception {
@@ -58,14 +58,14 @@ class MergeFormatsHgTest {
         return out.strip();
     }
 
-    /** 개정 0 base, 1 left(새 파일 여럿과 공통 파일 수정), 2 right(같은 공통 파일의 다른 줄 수정과 새 파일). */
+    /** Revision 0 base, 1 left (several new files and an edit of the common file), 2 right (an edit of another line of the same common file and a new file). */
     private static final String HISTORY = "mkdir -p d; for i in 0 1 2 3 4 5 6 7 8 9; do echo \"line $i\"; done > Common.txt\n"
             + "echo base > a; mkdir -p " + "$(dirname '" + LONG + "')" + "\n"
             + "hg commit -Am base -d '0 0' >/dev/null\n"
             + "sed -i 's/line 1$/LEFT/' Common.txt; echo l > Left.TXT; echo l > con.txt; echo l > '" + LONG + "'; hg commit -Am left -d '0 0' >/dev/null\n"
             + "hg up -q 0; sed -i 's/line 8$/RIGHT/' Common.txt; echo r > Right.TXT; echo r > aux; hg commit -Am right -d '0 0' >/dev/null\n";
 
-    /** {@code rustOnly}: 표준(Python) 판 hg 는 이 형식의 저장소를 열지 못한다(빠른 구현 없음). */
+    /** {@code rustOnly}: the standard (Python) hg cannot open a repository of this format (there is no fast implementation). */
     private record Fmt(String name, String initArgs, boolean rustOnly) {
         Fmt(String name, String initArgs) {
             this(name, initArgs, false);
@@ -120,7 +120,7 @@ class MergeFormatsHgTest {
             assertThat(sh(b, "hg debugnodemap --check 2>&1; echo rc=$?")).as(f.name() + " nodemap").endsWith("rc=0");
         }
         if (reqBefore.contains("fncache")) {
-            // fncache 에 새 파일이 모두 들어 있어야 hg 가 같은 파일 목록을 본다(verify 가 누락을 잡는다)
+            // the fncache must contain all new files for hg to see the same file list (verify catches omissions)
             assertThat(sh(b, "hg debugcheckstate 2>&1; hg status 2>&1 | head -1; echo rc=0")).endsWith("rc=0");
         }
     }

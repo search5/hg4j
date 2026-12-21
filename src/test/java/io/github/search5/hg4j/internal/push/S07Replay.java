@@ -39,8 +39,9 @@ import java.util.stream.Stream;
 import vectors.Json;
 
 /**
- * S07 정답의 재생 어댑터(시험 전용): 정답 단계(wire 명령과 인자와 몸통)를 push 의미 요청으로 바꿔 {@link PushReceiver} 에 주고, 응답과
- * 저장소 상태를 명세 18절의 판정 규칙으로 실제 hg 의 기록과 견준다.
+ * Replay adapter for the S07 reference vectors (test only). It converts a recorded step (wire command, arguments and body)
+ * into a push-semantics request for {@link PushReceiver}, then compares the response and the repository state with what a real
+ * hg recorded, using the judging rules of spec section 18.
  */
 final class S07Replay {
     static final String HG = "/usr/bin/hg";
@@ -91,7 +92,7 @@ final class S07Replay {
         return out;
     }
 
-    /** 서버 저장소의 논리 상태(파일 배치와 저장 선택은 보지 않는다). */
+    /** Logical state of the server repository; physical file layout and storage choices are deliberately ignored. */
     static Map<String, Object> state(Path repo) throws IOException, InterruptedException {
         Path dot = repo.resolve(".hg");
         Path home = repo.getParent();
@@ -154,9 +155,9 @@ final class S07Replay {
         return l;
     }
 
-    // ------------------------------------------------------------------ 응답
+    // ------------------------------------------------------------------ responses
 
-    /** 응답을 비교용 값으로: kind 와 본문. */
+    /** A response reduced to comparable values: its kind, its raw body bytes and whether it was a rejection. */
     record Got(String kind, byte[] data, boolean rejected) {}
 
     static Got call(PushReceiver r, Map<String, Object> step) throws IOException {
@@ -260,7 +261,7 @@ final class S07Replay {
         return GOT.matcher(t).replaceAll("got lock after N seconds");
     }
 
-    /** 비교용으로 정규화한 응답. */
+    /** A response normalized for comparison: parts, relayed output, return value, text and whether it is valid. */
     record Canon(List<List<Object>> parts, String output, String ret, String text, boolean valid) {}
 
     static Canon canon(String kind, byte[] data, Path repo) {
@@ -305,7 +306,7 @@ final class S07Replay {
         return c.parts().stream().anyMatch(p -> ((String) p.get(0)).startsWith("error:"));
     }
 
-    /** 정답 단계의 기대를 Canon 으로. */
+    /** Converts the expectation recorded in a reference step into a {@code Canon}. */
     @SuppressWarnings("unchecked")
     static Canon wanted(Map<String, Object> step, Path repo) {
         String kind = Json.str(step.get("kind"));
@@ -360,7 +361,7 @@ final class S07Replay {
         return OpenRepo.open(repo, HgEnvironment.builder().build());
     }
 
-    /** 한도를 응용이 정한 환경으로 연다. */
+    /** Opens the repository in an environment that uses the limits chosen by the caller. */
     static OpenRepo open(Path repo, io.github.search5.hg4j.HgLimits limits) throws IOException {
         return OpenRepo.open(repo, HgEnvironment.builder().limits(limits).build());
     }

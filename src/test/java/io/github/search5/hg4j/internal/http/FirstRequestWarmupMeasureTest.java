@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 서버를 막 시작한 JVM 의 첫 요청이 느린 것(JVM 첫 요청 비용)을 응용이 서버 시작 때 요청 하나를 스스로 보내 줄일 수 있는지
- * 새 JVM 마다 첫 {@code branchmap} 의 시간을 재서 본다(차단 없이 값만 출력; 시간 단언은 하지 않는다). 새 JVM 을 {@code RUNS} 번씩 띄운다.
+ * Measures whether an application can reduce the slow first request of a freshly started JVM (first-request cost) by sending one request to itself at server start-up:
+ * each new JVM times its first {@code branchmap}. Values are only printed, with no timing assertions, and a new JVM is started {@code RUNS} times per variant.
  */
 @Tag("measure")
 class FirstRequestWarmupMeasureTest {
@@ -97,7 +97,7 @@ class FirstRequestWarmupMeasureTest {
         }
     }
 
-    /** 별도 JVM: 서버를 띄워 포트를 알리고 표준 입력이 닫힐 때까지 산다. */
+    /** Separate JVM: starts the server, reports its port and stays alive until standard input is closed. */
     public static void main(String[] args) throws Exception {
         try (Hg hg = Hg.open(Path.of(args[0]))) {
             HgHttpServer server = HgHttpServer.builder(hg, HgServerPolicy.defaults()).build();

@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 같은 {@code [hostsecurity]} 와 {@code [web] cacerts} 를 실제 hg 7.2 와 이 라이브러리 클라이언트에 주고 성공과 실패가
- * 같은지 견준다(서버는 시험이 만든 CA 가 서명한 인증서의 Tomcat). 다른 것은 확정한 의도적 차이만 허용한다: 지문이 일치해도
- * 호스트 이름과 유효 기간을 계속 검사하고(hg 는 지문이 맞으면 이름을 보지 않음), sha1 만 있는 지문 목록은 설정 오류로 거절한다.
+ * Gives the same {@code [hostsecurity]} and {@code [web] cacerts} settings to a real hg 7.2 and to this library's client and compares whether each succeeds or fails
+ * (the server is a Tomcat with a certificate signed by a CA the test creates). Only the deliberate differences are allowed: even when the fingerprint matches,
+ * the host name and validity period are still checked (hg skips the name check when the fingerprint matches), and a fingerprint list that contains only sha1 is rejected as a configuration error.
  */
 @Tag("serial")
 class S08HostSecurityHgDiffTest {
@@ -115,7 +115,7 @@ class S08HostSecurityHgDiffTest {
             report.add("이름 불일치+CA | hg=" + hg(fx, ca, 100) + " | 우리=" + (ours(fx, ca) ? "ok" : "fail"));
             report.add("이름 불일치+지문 | hg=" + hg(fx, pin, 101) + " | 우리=" + (ours(fx, pin) ? "ok" : "fail"));
             assertThat(ours(fx, ca)).isFalse();
-            assertThat(ours(fx, pin)).isFalse(); // 의도한 차이: 지문이 맞아도 이름을 본다
+            assertThat(ours(fx, pin)).isFalse(); // deliberate difference: the name is checked even when the fingerprint matches
         }
         try (TlsFx fx = TlsFx.open(false, TlsFx.DEFAULT_SANS, null, TlsFx.RC_PUSH_SSL, true)) {
             String ca = "[web]\ncacerts = " + fx.caPem + "\n";
@@ -123,7 +123,7 @@ class S08HostSecurityHgDiffTest {
             report.add("만료+CA | hg=" + hg(fx, ca, 102) + " | 우리=" + (ours(fx, ca) ? "ok" : "fail"));
             report.add("만료+지문 | hg=" + hg(fx, pin, 103) + " | 우리=" + (ours(fx, pin) ? "ok" : "fail"));
             assertThat(ours(fx, ca)).isFalse();
-            assertThat(ours(fx, pin)).isFalse(); // 의도한 차이: 지문이 맞아도 유효 기간을 본다(hg 는 받음)
+            assertThat(ours(fx, pin)).isFalse(); // deliberate difference: the validity period is checked even when the fingerprint matches (hg accepts it)
         }
         report.forEach(l -> System.out.println("HOSTSEC " + l));
     }

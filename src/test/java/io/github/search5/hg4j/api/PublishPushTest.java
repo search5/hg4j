@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S17 U8: 게시 push 의 검사와 {@code PublishPolicy}(RT-34~RT-41, RT-54, RT-64). 서버는 이 라이브러리의 HTTP 서버, 클라이언트는 실제 hg
- * 7.2(확장 없음)이며, 서버 저장소는 {@code topic} extra 를 가진 개정을 hg 로 만들어 둔다. 장면 이름은 {@code observed-publish-heads.txt} 와 같다.
+ * S17 U8: publishing-push checks and {@code PublishPolicy} (RT-34 to RT-41, RT-54, RT-64). The server is this library's HTTP server and the client is a real hg
+ * 7.2 (no extensions) when available; the server repository holds revisions with a {@code topic} extra created by hg. Scene names match {@code observed-publish-heads.txt}.
  */
 @Tag("serial")
 class PublishPushTest {
@@ -58,7 +58,7 @@ class PublishPushTest {
         SafeFiles.deleteTree(work);
     }
 
-    /** 서버 저장소의 현재 모양: {@code 이름:phase} 목록. */
+    /** Current shape of the server repository, as a list of {@code name:phase} entries. */
     private String state() throws Exception {
         return server.hg("log", "-T", "{desc}:{phase} ", "-r", "sort(all(), rev)").strip();
     }
@@ -81,7 +81,7 @@ class PublishPushTest {
         }
     }
 
-    /** hg 는 새 changeset 이 없는 게시 push 를 종료 코드 1("no changes found")로 끝내므로 받아들임은 오류 글이 없음으로 본다. */
+    /** hg ends a publishing push with no new changesets with exit code 1 ("no changes found"), so acceptance is asserted as the absence of error text. */
     private static boolean accepted(TestHg.Out o) {
         return !o.out().contains("abort") && (o.rc() == 0 || o.rc() == 1);
     }
@@ -90,7 +90,7 @@ class PublishPushTest {
         return HgServerPolicy.builder().rejectPublishCreatingHeads(true).build();
     }
 
-    /** 서버 {r public, b1 bare draft, nb topic B draft}. */
+    /** Server {r public, b1 bare draft, nb topic B draft}. */
     private void a1() throws Exception {
         server.commit("b1", "r", null, null);
         server.commit("nb", "r", "B", null);

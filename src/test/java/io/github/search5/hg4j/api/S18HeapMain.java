@@ -34,8 +34,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * S18 RT-49 의 도우미: {@code -Xmx256m} 새 JVM 에서 marker 20만 개 obsstore 의 successors, predecessors 조회와 1만 개 연쇄 조회를 한다.
- * 인자: 새 저장소를 만들 폴더. 성공하면 {@code OK} 로 시작하는 줄을 낸다.
+ * Helper for S18 RT-49: in a fresh JVM with {@code -Xmx256m}, runs successors and predecessors queries against an obsstore of 200,000 markers,
+ * including a chain of 10,000 successors. Argument: the directory in which to create a new repository. On success it prints a line starting with {@code OK}.
  */
 public final class S18HeapMain {
     private S18HeapMain() {}
@@ -71,11 +71,11 @@ public final class S18HeapMain {
         Path store = dir.resolve(".hg/store/obsstore");
         try (OutputStream o = new BufferedOutputStream(Files.newOutputStream(store))) {
             o.write(1);
-            // 연쇄: c0 -> c1 -> ... -> c10000 (모두 저장소에 있는 개정)
+            // chain: c0 -> c1 -> ... -> c10000 (all revisions present in the repository)
             for (int i = 0; i < 10_000; i++) {
                 o.write(enc(nodes.get(i).toBytes(), nodes.get(i + 1).toBytes()));
             }
-            // 나머지 19만 개는 서로 무관한 marker
+            // the remaining 190,000 markers are unrelated to each other
             for (long i = 0; i < 190_000; i++) {
                 o.write(enc(node(1_000_000 + 2 * i), node(1_000_000 + 2 * i + 1)));
             }

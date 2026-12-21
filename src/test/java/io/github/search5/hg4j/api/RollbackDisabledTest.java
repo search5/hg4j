@@ -42,8 +42,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 A-67, S03 5.3: 설정 {@code ui.rollback=false} 면 rollback 은 시험 실행(dry run)도 포함해 잠금과 잠금 훅 앞에서 거절한다. 실제 hg 7.2 의
- * 글은 {@code abort: rollback is disabled because it is unsafe}, 종료 255 이며 저장소와 undo 는 그대로이다(2026-12-06 관찰).
+ * S02 A-67, S03 5.3: with the setting {@code ui.rollback=false}, rollback, including a dry run, is rejected before the lock and the lock hooks. Real hg 7.2 prints
+ * {@code abort: rollback is disabled because it is unsafe} and exits with 255, leaving the repository and the undo data unchanged (observed 2026-12-06).
  */
 class RollbackDisabledTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");

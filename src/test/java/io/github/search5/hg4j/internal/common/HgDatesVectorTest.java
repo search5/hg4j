@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import vectors.Json;
 
-/** S16 7절: 정답 dates.offsets 70건, dates.parse 중 숫자 두 개짜리 105건(T-1). */
+/** S16 section 7: the 70 reference {@code dates.offsets} cases and the 105 {@code dates.parse} cases with two numbers (T-1). */
 class HgDatesVectorTest {
     private static final Pattern TWO_NUMBERS = Pattern.compile("-?\\d+ -?\\d+");
 

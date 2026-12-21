@@ -38,8 +38,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-97b: 설정이 없으면 기본 사용자 캐시({@code $XDG_CACHE_HOME/largefiles}, {@code $HOME/.cache/largefiles}; 실제 hg 7.2 는 커밋 때 여기에
- * 쓴다)를 읽지도 쓰지도 않는다. 저장소에 객체가 없으면 캐시에 같은 이름이 있어도 내용을 내지 않는다.
+ * S01 F-97b: without explicit configuration the server neither reads nor writes the default user cache
+ * ({@code $XDG_CACHE_HOME/largefiles} or {@code $HOME/.cache/largefiles}; the real hg 7.2 writes there on commit).
+ * If the repository lacks an object, its content is not served even when the cache holds an entry of the same name.
  */
 class S09LargefileDefaultCacheTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -62,7 +63,7 @@ class S09LargefileDefaultCacheTest {
             Path xdg = work.resolve("xdg");
             OpenOptions options = OpenOptions.defaults().environment(HgEnvironment.builder().environmentVariables(Map.of(
                     "HGRCPATH", "", "PATH", "/usr/bin:/bin", "HOME", home.toString(), "XDG_CACHE_HOME", xdg.toString())).build());
-            // 이미 largefiles 요구가 있는 저장소(정답 저장소)라야 메모리 커밋이 pattern 으로 large file 을 만든다
+            // The repository must already carry the largefiles requirement (the reference repository does) for the in-memory commit to turn pattern-matched files into largefiles
             Path repo = vectors.Vectors.bundle("S14", "repos.tar.xz").freshCopy("large").resolve("large");
             Files.writeString(repo.resolve(".hg/hgrc"), "[extensions]\nlargefiles =\n[largefiles]\npatterns = *.big\nminsize = 1\n");
             byte[] content = "only in a user cache\n".getBytes(StandardCharsets.UTF_8);
@@ -84,7 +85,7 @@ class S09LargefileDefaultCacheTest {
                         .isInstanceOf(Exception.class);
                 assertThat(out.size()).as("캐시의 내용이 새지 않는다").isZero();
                 assertThat(object).doesNotExist();
-                // 547번 10004: verify 와 bundle 의 길도 기본 캐시를 보지 않는다
+                // Items 547 and 10004: the verify and bundle paths do not consult the default cache either
                 var report = hg.verify().setCheckLargefiles(true).setCheckAllLargefileRevisions(true)
                         .setCheckLargefileContents(true).call();
                 assertThat(report.ok()).as("캐시에 같은 내용이 있어도 저장소에 없는 객체는 없는 것: " + report).isFalse();

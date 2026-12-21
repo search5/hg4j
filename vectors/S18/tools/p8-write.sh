@@ -1,4 +1,4 @@
-# 쓰기 명령이 숨김 changeset 을 대상으로 할 때(참고: 이 라이브러리의 쓰기는 이 명세로 바뀌지 않음).
+# When write commands target a hidden changeset (note: this specification does not change what this library's writes do).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 echo "# 숨김 changeset 에 대한 쓰기 명령 (hg 7.2). 매 장면은 새 사본에서" >> $OUT
 sc() { fresh; T "$@"; }

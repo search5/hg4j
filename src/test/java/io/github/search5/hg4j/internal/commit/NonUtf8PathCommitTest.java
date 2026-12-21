@@ -40,7 +40,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S16 E-8, P-2: UTF-8 이 아닌 파일 이름의 커밋(Put, Rename, Copy, Delete)을 바이트 그대로 저장하고 읽는다(구현 시험 항목). */
+/** S16 E-8, P-2: commits with file names that are not valid UTF-8 ({@code Put}, {@code Rename}, {@code Copy}, {@code Delete}) are stored and read back byte for byte. No reference vectors; the real hg checks the result. */
 class NonUtf8PathCommitTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -67,10 +67,10 @@ class NonUtf8PathCommitTest {
         assumeTrue(TestHg.available());
         Path work = SafeFiles.newTempDir("nu8");
         try (Hg hg = newRepo(work.resolve("r"))) {
-            RepoPath ff = raw(0xff, 'a'); // 0xff 로 시작
-            RepoPath bad = raw('d', 0xc3, 0x28, '/', 'x'); // 유효하지 않은 UTF-8 열
-            RepoPath lat = raw('l', 0xe9, '.', 't'); // latin-1 의 é (UTF-8 의 é 와 다른 파일)
-            RepoPath utf = RepoPath.of("lé.t"); // UTF-8 의 é
+            RepoPath ff = raw(0xff, 'a'); // starts with 0xff
+            RepoPath bad = raw('d', 0xc3, 0x28, '/', 'x'); // an invalid UTF-8 sequence
+            RepoPath lat = raw('l', 0xe9, '.', 't'); // latin-1 \u00e9, a different file from the UTF-8 \u00e9
+            RepoPath utf = RepoPath.of("lé.t"); // UTF-8 \u00e9
             var one = hg.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("one").setDate(WHEN)
                     .addChange(new FileChange.Put(ff, text("ff\n"), null)).addChange(new FileChange.Put(bad, text("bad\n"), null))
                     .addChange(new FileChange.Put(lat, text("latin\n"), null)).addChange(new FileChange.Put(utf, text("utf\n"), null)).call();
@@ -84,12 +84,12 @@ class NonUtf8PathCommitTest {
             assertThat(v.out()).contains("checked 2 changesets with 6 changes to 6 files");
             assertThat(TestHg.run(work.resolve("r"), "log", "-r", "1", "-T", "{join(files, '|')|hex}").out().trim())
                     .isEqualTo("63fe7c6ce92e747c80812f6d7cff61");
-            // 읽기: 바이트 경로, 되돌려 넘기기
+            // Reading back with byte paths
             assertThat(hg.cat().setRevision(two.node()).setPath(moved).call()).isEqualTo("ff\n".getBytes(StandardCharsets.UTF_8));
             assertThat(hg.cat().setRevision(two.node()).setPath(copy).call()).isEqualTo("bad\n".getBytes(StandardCharsets.UTF_8));
             assertThat(hg.cat().setRevision(one.node()).setPath(lat).call()).isEqualTo("latin\n".getBytes(StandardCharsets.UTF_8));
             assertThat(hg.cat().setRevision(one.node()).setPath(utf).call()).isEqualTo("utf\n".getBytes(StandardCharsets.UTF_8));
-            // 복사 기록(rename 의 copy 메타데이터)도 원래 바이트
+            // The copy records (the copy metadata of the rename) also keep the original bytes
             assertThat(TestHg.run(work.resolve("r"), "log", "-r", "1", "-T", "{file_copies % '{source|hex}>{name|hex}|'}").out().trim())
                     .contains(HexFormat.of().formatHex(new byte[] {(byte) 0xff, 'a'}) + ">")
                     .contains(HexFormat.of().formatHex(new byte[] {'d', (byte) 0xc3, '(', '/', 'x'}) + ">");
@@ -122,7 +122,7 @@ class NonUtf8PathCommitTest {
         return TestHg.run(repo, "manifest", "-r", String.valueOf(rev), "--debug").out().replaceAll("[0-9a-f]{40} [0-9]{3} [* ] ", "").replace('\uFFFD', '?').trim();
     }
 
-    /** S16 E-8: 문자열 경로는 부모에 UTF-8 판이 없고 ISO-8859-1 판만 있으면 그 파일을 고친다(바이트를 유지). */
+    /** S16 E-8: when the parent has no UTF-8 form of a string path but has the ISO-8859-1 form, the string path modifies that existing file and keeps its bytes. */
     @Test
     void 문자열_경로는_UTF_8_판이_없으면_있는_ISO_8859_1_파일을_고치고_바이트를_유지한다() throws Exception {
         assumeTrue(TestHg.available());
@@ -131,13 +131,13 @@ class NonUtf8PathCommitTest {
             RepoPath lat = raw('l', 0xe9, '.', 't');
             var one = hg.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("one").setDate(WHEN)
                     .addChange(new FileChange.Put(lat, text("latin\n"), null)).call();
-            // 고치기: 문자열 "lé.t" 는 새 UTF-8 파일이 아니라 있는 latin-1 파일을 가리킨다
+            // Modify: the string "l\u00e9.t" refers to the existing latin-1 file, not to a new UTF-8 file
             var two = hg.commit().setParent(new ParentSpec.Node(one.node())).setUser(USER).setMessage("two").setDate(WHEN)
                     .addChange(new FileChange.Put("l\u00e9.t", text("changed\n"), null)).call();
             assertThat(files(work.resolve("r"), 1)).isEqualTo("6ce92e74");
-            assertThat(manifest(work.resolve("r"), 1)).isEqualTo("l?.t"); // 바이트 e9 는 UTF-8 이 아니다(UTF-8 판 lé.t 였다면 é 가 보인다)
+            assertThat(manifest(work.resolve("r"), 1)).isEqualTo("l?.t"); // the byte e9 is not UTF-8 (had it been the UTF-8 form of l\u00e9.t, the accented letter would show)
             assertThat(hg.cat().setRevision(two.node()).setPath(lat).call()).isEqualTo("changed\n".getBytes(StandardCharsets.UTF_8));
-            // 이름 바꾸기의 원본과 지우기도 같다
+            // The source of a rename and a delete resolve the same way
             var three = hg.commit().setParent(new ParentSpec.Node(two.node())).setUser(USER).setMessage("three").setDate(WHEN)
                     .addChange(new FileChange.Rename("l\u00e9.t", "n.t", null, null)).call();
             assertThat(manifest(work.resolve("r"), 2)).isEqualTo("n.t");
@@ -153,7 +153,7 @@ class NonUtf8PathCommitTest {
         }
     }
 
-    /** E-8: UTF-8 판이 있으면 문자열은 그것을 고치고, 바이트 경로는 늘 그 바이트 그대로(두 판 중 어느 쪽이든)다. 아무것도 없으면 새 경로는 UTF-8. */
+    /** E-8: when a UTF-8 form exists, a string path modifies it; a byte path always addresses exactly those bytes (either form). When neither exists, a new path is created as UTF-8. */
     @Test
     void 문자열_경로는_UTF_8_판이_있으면_그것을_고치고_아무것도_없으면_UTF_8_로_만든다() throws Exception {
         assumeTrue(TestHg.available());
@@ -167,7 +167,7 @@ class NonUtf8PathCommitTest {
                     .addChange(new FileChange.Put("l\u00e9.t", text("utf2\n"), null)).call();
             assertThat(hg.cat().setRevision(two.node()).setPath(RepoPath.of("l\u00e9.t")).call()).isEqualTo("utf2\n".getBytes(StandardCharsets.UTF_8));
             assertThat(hg.cat().setRevision(two.node()).setPath(lat).call()).isEqualTo("latin\n".getBytes(StandardCharsets.UTF_8));
-            // 바이트로 정확히 가리킨 UTF-8 경로는 latin-1 판만 있어도 새 UTF-8 파일이다
+            // A UTF-8 path addressed exactly by bytes creates a new UTF-8 file even when only the latin-1 form exists
             Path work2 = SafeFiles.newTempDir("nu8e8c");
             try (Hg hg2 = newRepo(work2.resolve("r"))) {
                 var a = hg2.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("a").setDate(WHEN)
@@ -178,7 +178,7 @@ class NonUtf8PathCommitTest {
             } finally {
                 SafeFiles.deleteTree(work2);
             }
-            // 아무것도 없으면 새 경로는 UTF-8
+            // When neither form exists, the new path is UTF-8
             Path work3 = SafeFiles.newTempDir("nu8e8d");
             try (Hg hg3 = newRepo(work3.resolve("r"))) {
                 hg3.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("a").setDate(WHEN)
@@ -191,7 +191,7 @@ class NonUtf8PathCommitTest {
             SafeFiles.deleteTree(work);
         }
     }
-    /** 문자열 경로의 풀이는 부모만 보므로 같은 요청이 UTF-8 판을 새로 만들어도 순서와 무관하다. */
+    /** A string path is resolved against the parent only, so even when the same request also creates the UTF-8 form, the result does not depend on the order of the changes. */
     @Test
     void 같은_요청의_UTF_8_판_만들기는_순서와_무관하게_같은_결과다() throws Exception {
         assumeTrue(TestHg.available());
@@ -213,7 +213,7 @@ class NonUtf8PathCommitTest {
         }
     }
 
-    /** latin-1 이름의 large file 은 문자열 경로로 고치면 그 standin 을 고친다. */
+    /** Modifying a largefile whose name is latin-1 through a string path modifies that file's standin. */
     @Test
     void 문자열_경로는_latin_1_이름의_largefile_standin_을_고친다() throws Exception {
         assumeTrue(TestHg.available());
@@ -222,7 +222,7 @@ class NonUtf8PathCommitTest {
             assertThat(TestHg.run(work, "init", "r").rc()).isZero();
             Path dir = work.resolve("r");
             Files.writeString(dir.resolve(".hg/hgrc"), "[extensions]\nlargefiles =\n");
-            // Java 는 latin-1 바이트 이름의 파일을 만들 수 없어 셸로 만들고 hg 가 large file 로 더한다
+            // Java cannot create a file with a latin-1 byte name, so a shell creates it and hg adds it as a largefile
             Process p = new ProcessBuilder("bash", "-c", "ulimit -v 4000000; export HGRCPATH=/dev/null HGUSER=t; n=$(printf 'l\\351.big'); "
                     + "echo one > $n && /usr/bin/hg add -q --large $n && /usr/bin/hg commit -q -m one -d '0 0'").directory(dir.toFile())
                     .redirectErrorStream(true).start();
@@ -242,7 +242,7 @@ class NonUtf8PathCommitTest {
         }
     }
 
-    /** S16 E-4: store 없는 옛 배치(usestore=false)의 파일 이름은 파일 시스템 이름 그대로라 Java 가 만들 수 없는 바이트 이름은 다른 파일을 만들지 않고 거절한다. */
+    /** S16 E-4: in the legacy layout without a store ({@code usestore=false}) file names are the file-system names themselves, so a byte name that Java cannot create is rejected instead of creating a differently named file, and the repository stays unchanged. */
     @Test
     void store_가_없는_옛_배치는_UTF_8_아닌_이름을_거절하고_저장소는_그대로다() throws Exception {
         assumeTrue(TestHg.available());

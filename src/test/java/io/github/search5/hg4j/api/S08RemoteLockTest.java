@@ -32,7 +32,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** R-2 (N33 A): 느린 원격에서 받는 동안 저장소 잠금을 쥐지 않고, 받은 뒤에야 잠금 아래에서 적용한다. */
+/** R-2 (N33 A): while receiving from a slow remote the repository lock is not held; the data is applied under the lock only after it has been received. */
 class S08RemoteLockTest {
     @Test
     void theRepositoryLockIsNotHeldWhileDownloading() throws Exception {
@@ -55,7 +55,7 @@ class S08RemoteLockTest {
                                 throw new IllegalStateException(e);
                             }
                         });
-                // 받는 동안(getbundle 이 4초 지연): 잠금 파일이 없다
+                // while receiving (getbundle delayed by 4 seconds): there is no lock file
                 for (int i = 0; i < 20 && !pull.isDone(); i++) {
                     TimeUnit.MILLISECONDS.sleep(100);
                     assertThat(work.resolve("dst/.hg/store/lock")).doesNotExist();
@@ -70,7 +70,7 @@ class S08RemoteLockTest {
         }
     }
 
-    /** 받는 사이 같은 changeset 이 먼저 들어와도 잠금 안에서 다시 확인해 이미 있는 것은 건너뛰고 저장소가 온전하다(R-2). */
+    /** If the same changeset arrives in the meantime, it is re-checked inside the lock and the one already present is skipped, so the repository stays intact (R-2). */
     @Test
     void changesetsThatArrivedMeanwhileAreSkippedUnderTheLock() throws Exception {
         assumeTrue(Files.isExecutable(Path.of(RemoteFixtures.HG)));
@@ -94,7 +94,7 @@ class S08RemoteLockTest {
                     }
                 });
                 TimeUnit.MILLISECONDS.sleep(800);
-                // 그 사이 같은 changeset 이 먼저 들어온다(로컬 원본에서 pull)
+                // meanwhile the same changeset arrives first (a pull from a local source)
                 assertThat(fast.pull().setSource(work.resolve("src").toString()).call().newNodes()).hasSize(5);
                 assertThat(pull.get(60, TimeUnit.SECONDS)).isZero();
             }

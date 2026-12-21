@@ -42,7 +42,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 정답 S15 verify 85장면(장면마다 변형 실행을 펼친 것)과 fncache 다시 만들기 11장면(S15 3절, 4절). 판정은 정답 재생기의 규칙을 자바로 다시 쓴 것이다. */
+/** Runs the S15 reference vectors for {@code verify} (85 scenes, each expanded into its variant runs) and for fncache rebuilding (11 scenes), S15 sections 3 and 4. The pass/fail judgment re-implements the reference replayer's rules in Java. */
 class VerifyVectorTest {
     private static final Map<String, List<String>> MUST = new LinkedHashMap<>();
     private static final Set<String> SERVER_ERROR = Set.of("changeset-time-nan", "changeset-time-inf", "changeset-time-neginf",
@@ -110,7 +110,7 @@ class VerifyVectorTest {
         return b.build();
     }
 
-    // S15 3.2 항목 7, D-6(lfs-blob-missing, lfs-blob-corrupt), V-8a(layout-v0, layout-nofncache, nodemap, lfs, largefiles)
+    // Related rules: S15 3.2 item 7, D-6 (lfs-blob-missing, lfs-blob-corrupt), V-8a (layout-v0, layout-nofncache, nodemap, lfs, largefiles)
     @Test
     void verify_정답() throws Exception {
         List<Object> all = Json.list(Json.map(Vectors.json("S15", "expected.json.xz")).get("verify"));

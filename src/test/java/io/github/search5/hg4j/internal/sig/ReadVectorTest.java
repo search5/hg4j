@@ -37,7 +37,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S12 정답 {@code read.json.xz}(21건)와 {@code review.json.xz} 의 read 1건. 재생기(replay.py)의 비교 규칙을 따른다. */
+/** The S12 expected answers in {@code read.json.xz} (21 cases) and one read case in {@code review.json.xz}. Follows the comparison rules of the replayer (replay.py). */
 class ReadVectorTest {
     private static final Pattern LISTING = Pattern.compile("^(.*?)\\s+(\\d+):([0-9a-f]{40})$");
 
@@ -118,8 +118,8 @@ class ReadVectorTest {
             byte[] nb = HexFormat.of().parseHex(node);
             int rev0 = st.revlog().find(nb);
             if (errNodes.contains(node) && rev0 >= 0 && st.phases()[rev0] >= 2) {
-                // 정답의 dec_err_nodes 는 secret 대상의 sigcheck 가 오류여야 한다는 표시다. 이 정답의 7dff41e292ac 는 실제로는 draft 라서
-                // (secret 이 아니다) 아래에서 빈 결과를 확인한다(보고: 명세 R-10 의 대상 표기 오류). secret 대상은 secretTargetIsAnErrorUnlessSecretIsIncluded 가 본다.
+                // dec_err_nodes in the expected answer marks targets for which sigcheck must be an error because they are secret. 7dff41e292ac in this answer is in fact draft
+                // (not secret), so an empty result is verified below (noted as a target labeling error in spec R-10). The secret target is covered by secretTargetIsAnErrorUnlessSecretIsIncluded.
                 try {
                     SigReader.valid(st, secret, keys, now, nb);
                     return "sigcheck of a secret target " + node.substring(0, 12) + " must fail";
@@ -156,7 +156,7 @@ class ReadVectorTest {
         return c;
     }
 
-    /** 대상 사이의 순서는 같고 같은 대상 안은 집합이 같아야 한다(R-2). */
+    /** The order between targets must match, and within one target the set must match (R-2). */
     private static String sameGrouped(List<String[]> want, List<SignatureEntry> got) {
         if (want.size() != got.size()) {
             return "count want " + want.stream().map(a -> a[1].substring(0, 12) + "/" + a[2]).toList() + " got "
@@ -250,7 +250,7 @@ class ReadVectorTest {
                     () -> SigReader.valid(st, false, keys, Instant.ofEpochSecond(1780272000), secretNode))
                     .isInstanceOf(QueryException.class);
             assertThat(SigReader.valid(st, true, keys, Instant.ofEpochSecond(1780272000), secretNode)).isEmpty();
-            // draft 인데 서명이 secret head 에만 있는 대상은 빈 결과다(R-8)
+            // a draft target whose signature exists only in a secret head gives an empty result (R-8)
             assertThat(SigReader.valid(st, false, keys, Instant.ofEpochSecond(1780272000), st.revlog().node(1))).isEmpty();
         } finally {
             SafeFiles.deleteTree(root);

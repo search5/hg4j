@@ -42,9 +42,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S08 원격 pull 의 규모와 끊김 후속: 훅의 {@code HG_URL} 에 비밀번호가 없다, 느린 원격에서 받는 동안 같은 저장소에
- * 다른 쓰기(실제 hg 의 push)가 끝난다, 큰 파일을 받다가 중간에 끊겨도 저장소와 임시 파일이 그대로다, 비게시 원격의 draft 뿌리(phaseroots)가
- * 두 길(bundle2 의 phase-heads 와 옛 listkeys)로 실제 hg 와 같게 따라온다.
+ * Scale and interruption follow-ups for S08 remote pull: the hook's {@code HG_URL} carries no password; while a slow remote is
+ * being received, another write to the same repository (a push by real hg) completes; when a large file transfer is cut off
+ * midway, the repository and temporary files stay intact; and the draft roots (phaseroots) of a non-publishing remote follow
+ * real hg through both paths (phase-heads in bundle2 and the old listkeys).
  */
 class S08ScaleRulesTest {
     private Path work;
@@ -72,8 +73,8 @@ class S08ScaleRulesTest {
         for (int i = 1; i <= commits; i++) {
             Files.writeString(src.resolve("f" + i), "x" + i + "\n");
             assertThat(TestHg.run(src, "add", "f" + i).rc()).isZero();
-            // 시각과 사용자를 고정해 node 가 매번 같다: 실제 hg 는 없는 번호 "4" 를 16진 접두로도 풀므로(관찰 2026-12-04) node 가 4 로
-            // 시작하는 실행에서 #4 가 성공해 시험이 흔들렸다
+            // the time and user are pinned so the node is the same on every run: real hg also resolves the nonexistent number "4" as a hex prefix (observed 2026-12-04),
+            // so on runs where the node starts with 4, #4 succeeded and the test was flaky
             assertThat(TestHg.run(src, "commit", "-m", "c" + i, "-d", "0 0", "-u", "t").rc()).isZero();
         }
         return src;
@@ -89,7 +90,7 @@ class S08ScaleRulesTest {
         }
     }
 
-    // ---- 훅의 HG_URL 에는 비밀번호가 없다(실제 hg 는 있는 그대로 담는다: 원본보다 엄격한 확정 결정)
+    // ---- the hook's HG_URL carries no password (real hg keeps it verbatim: a deliberate decision to be stricter than the original)
     @Test
     void theHookUrlCarriesNoPassword() throws Exception {
         Path src = makeSrc("src", 2);
@@ -111,7 +112,7 @@ class S08ScaleRulesTest {
         }
     }
 
-    // ---- 느린 원격에서 받는 동안 같은 저장소에 실제 hg 의 push 가 끝난다
+    // ---- while a slow remote is being received, a push by real hg to the same repository completes
     @Test
     void aPushIntoTheRepositoryFinishesWhileASlowPullDownloads() throws Exception {
         Path src = makeSrc("src", 4);
@@ -138,14 +139,14 @@ class S08ScaleRulesTest {
             assertThat(push.rc()).as(push.out()).isZero();
             assertThat(took).as("push 가 느린 pull 이 끝나기를 기다리지 않는다").isLessThan(2500);
             assertThat(pull.isDone()).as("push 가 끝났을 때 pull 은 아직 받는 중").isFalse();
-            assertThat(pull.get(60, TimeUnit.SECONDS)).isEqualTo(2); // 나머지 둘만 적용
+            assertThat(pull.get(60, TimeUnit.SECONDS)).isEqualTo(2); // only the remaining two are applied
         }
         assertThat(TestHg.run(work, "-R", dst.toString(), "verify", "-q").rc()).isZero();
         assertThat(TestHg.run(dst, "log", "-T", "{rev} ").out().trim()).isEqualTo("3 2 1 0");
         assertThat(stray(dst)).isEmpty();
     }
 
-    // ---- 큰 파일을 받다가 연결이 중간에 끊긴다
+    // ---- the connection is cut off midway through a large file
     @Test
     @Tag("heavy")
     void aConnectionCutInTheMiddleOfALargeFileLeavesNothingBehind() throws Exception {
@@ -154,7 +155,7 @@ class S08ScaleRulesTest {
         java.util.SplittableRandom rnd = new java.util.SplittableRandom(7);
         try (OutputStream o = new BufferedOutputStream(Files.newOutputStream(src.resolve("big")), 1 << 16)) {
             byte[] line = new byte[64];
-            for (int i = 0; i < 96 * (1 << 14); i++) { // 96 MiB, 줄 64바이트, 거의 압축되지 않는 글자
+            for (int i = 0; i < 96 * (1 << 14); i++) { // 96 MiB, 64-byte lines, characters that hardly compress
                 for (int k = 0; k < 63; k++) {
                     line[k] = (byte) (33 + rnd.nextInt(90));
                 }
@@ -175,7 +176,7 @@ class S08ScaleRulesTest {
         assertThat(TestHg.run(dst, "log", "-T", "{rev} ").out().trim()).isEmpty();
         assertThat(TestHg.run(work, "-R", dst.toString(), "verify", "-q").rc()).isZero();
         assertThat(stray(dst)).isEmpty();
-        // 끊김 뒤 다시 받으면 처음부터 온전히 받는다
+        // after the cut, receiving again transfers everything intact from the start
         try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(work, src, List.of());
                 Hg h = Hg.open(dst, OpenOptions.defaults().environment(env()))) {
             assertThat(h.pull().setSource("http://127.0.0.1:" + serve.port + "/").call().newNodes()).hasSize(1);
@@ -184,13 +185,13 @@ class S08ScaleRulesTest {
         assertThat(stray(dst)).isEmpty();
     }
 
-    // ---- 비게시 원격의 draft 뿌리: bundle2 의 phase-heads 와 옛 listkeys 두 길 모두 실제 hg 와 같다
-    // S10 B-27: 받는 저장소(hg init 기본값, publish 참)의 설정과 무관하게 원격의 draft 가 그대로 온다
+    // ---- draft roots of a non-publishing remote: both paths, phase-heads in bundle2 and the old listkeys, match real hg
+    // S10 B-27: the remote's drafts arrive as they are, regardless of the receiving repository's settings (hg init defaults, publishing true)
     @Test
     void aNonPublishingRemotesPhaseRootsFollowOnBothPaths() throws Exception {
         Path src = makeSrc("src", 5);
         assertThat(TestHg.run(src, "phase", "--public", "-r", "1").rc()).isZero();
-        // 갈라지는 draft 가지 하나 더(뿌리가 둘)
+        // one more diverging draft branch (two roots)
         assertThat(TestHg.run(src, "update", "-q", "-r", "2").rc()).isZero();
         Files.writeString(src.resolve("side"), "s\n");
         assertThat(TestHg.run(src, "add", "side").rc()).isZero();
@@ -218,7 +219,7 @@ class S08ScaleRulesTest {
         }
     }
 
-    // ---- fork 의 marker 보존(S08 R-98, C-6): 옮기는 changeset 에 관한 marker 만, 실제 hg 의 clone --pull 과 같은 집합
+    // ---- markers carried to a fork (S08 R-98, C-6): only markers about the transferred changesets, the same set as real hg's clone --pull
     private static final List<String> EVO = List.of("--config", "experimental.evolution=all");
 
     private TestHg.Out hgEvo(Path cwd, String... args) throws Exception {
@@ -258,13 +259,13 @@ class S08ScaleRulesTest {
         commitFile(src, "a");
         commitFile(src, "b");
         Files.writeString(src.resolve("b"), "b2\n");
-        must(src, "commit", "--amend", "-m", "b-new"); // b 숨음, b-new 가 옮겨짐
+        must(src, "commit", "--amend", "-m", "b-new"); // b becomes hidden and b-new is the one carried over
         commitFile(src, "c");
         must(src, "update", "-q", "-r", "0");
         commitFile(src, "x");
         Files.writeString(src.resolve("x"), "x2\n");
         must(src, "commit", "--amend", "-m", "x-new");
-        // 서로 상관없는 가지: z 를 w 로 바꾸고 w 를 prune 하면 둘 다 숨고 옮겨지지 않으므로 이 marker 들은 따라오지 않는다
+        // unrelated branch: after z is replaced by w and w is pruned, both are hidden and not carried over, so these markers do not follow
         must(src, "update", "-q", "-r", "0");
         commitFile(src, "zfile");
         commitFile(src, "wfile");
@@ -287,7 +288,7 @@ class S08ScaleRulesTest {
         assertThat(markerPairs(forked)).isEqualTo(expected);
     }
 
-    // ---- fork 대상과 원본의 관계(R3b2-16): 실제 hg 7.2 의 clone -U 관찰과 같은 성공과 실패
+    // ---- relation between a fork target and its source (R3b2-16): the same successes and failures as observed with real hg 7.2 clone -U
     @Test
     void forkDestinationRelationsMatchHg() throws Exception {
         Path r = makeSrc("r", 1);
@@ -298,7 +299,7 @@ class S08ScaleRulesTest {
         Files.createDirectory(work.resolve("sub2"));
         Files.createDirectory(work.resolve("notempty"));
         Files.writeString(work.resolve("notempty/x"), "x");
-        // 이름, 대상, hg 가 성공하는가
+        // name, target, does hg succeed
         Object[][] cases = {
                 {"same-folder", r, false},
                 {"inside-source", r.resolve("sub"), true},
@@ -328,18 +329,18 @@ class S08ScaleRulesTest {
                 assertThat(TestHg.run(dest, "log", "-T", "{rev}").out().trim()).as(c[0].toString()).isEqualTo("0");
             }
         }
-        // 원본은 그대로
+        // the source stays unchanged
         assertThat(TestHg.run(work, "-R", r.toString(), "verify", "-q").rc()).isZero();
         assertThat(Files.readString(work.resolve("afile"))).isEqualTo("file\n");
         assertThat(Files.readString(work.resolve("notempty/x"))).isEqualTo("x");
     }
 
-    // ---- URL 조각(#...)의 모양(R3b2-20): 실제 hg 7.2 의 pull 관찰과 같은 결과(받은 개정과 실패)
+    // ---- shapes of the URL fragment (#...) (R3b2-20): the same results as observed with real hg 7.2 pull (revisions received, and failures)
     @Test
     void urlFragmentShapesMatchHg() throws Exception {
         Path src = makeSrc("src", 4);
         String h0 = TestHg.run(src, "log", "-r", "0", "-T", "{node}").out().trim().substring(0, 12);
-        // 조각, 기대하는 결과(받은 개정 번호 목록의 글, 실패는 null)
+        // fragment, expected result (text of the list of received revision numbers, null for a failure)
         String[][] cases = {
                 {"", null}, {"0", "0"}, {"1", "1 0"}, {"tip", "3 2 1 0"}, {"null", ""}, {".", "3 2 1 0"}, {"-1", "3 2 1 0"},
                 {"default", "3 2 1 0"}, {h0, "0"}, {"a::b", null}, {"0#1", null}, {"%30", "0"}, {"0%2C1", null}, {"nosuch", null},
@@ -369,7 +370,7 @@ class S08ScaleRulesTest {
         }
     }
 
-    // ---- bundle 만들기의 base 입력(R3b2-17): 실제 hg 7.2 의 hg bundle --base 관찰
+    // ---- base input for bundle creation (R3b2-17): as observed with real hg 7.2 hg bundle --base
     @Test
     void bundleBaseInputsMatchHg() throws Exception {
         Path src = makeSrc("src", 4);
@@ -381,7 +382,7 @@ class S08ScaleRulesTest {
         io.github.search5.hg4j.NodeId zero = io.github.search5.hg4j.NodeId.fromHex("00".repeat(20));
         record C(String name, List<io.github.search5.hg4j.NodeId> base, io.github.search5.hg4j.NodeId select, int count) {}
         List<C> cases = List.of(
-                new C("unknown-base", List.of(unknown), n2, -1), // 실제 hg: abort: unknown revision
+                new C("unknown-base", List.of(unknown), n2, -1), // real hg: abort: unknown revision
                 new C("null-base", List.of(zero), n2, 3),
                 new C("base-equals-selected", List.of(n1), n1, 0),
                 new C("duplicate-base", List.of(n1, n1), n2, 1),

@@ -38,12 +38,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S13 M-5, M-6, M-2: 큰 파일이 낀 병합(한도 128 MiB)이 -Xmx256m 에서 내용을 읽지 않고 통과하거나 크기만 보고 toolarge 로 거절하며, 세 글을 줄 병합해야 하면 힙이 모자라 {@code RESOURCE} 로 거절된다. */
+/** S13 M-5, M-6, M-2: a merge involving big files (limit 128 MiB) passes under -Xmx256m without reading the content, or is rejected as toolarge by size alone; when three texts have to be line-merged the heap falls short and it is rejected with {@code RESOURCE}. */
 class MergeHeavyTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
 
-    /** 줄 병합 입력 글 하나의 보장 크기(M-5): 128 MiB. */
+    /** The guaranteed size of one line merge input text (M-5): 128 MiB. */
     private static final long LIMIT = 128L << 20;
 
     private static OpenOptions options() {
@@ -51,12 +51,12 @@ class MergeHeavyTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** 64바이트 줄로 {@code size} 바이트를 흘려 내는 내용. 변형 번호가 첫 줄의 첫 글자를 바꾼다. */
+    /** Content streamed out with 64-byte lines for {@code size} bytes. The variant number changes the first character of the first line. */
     private static FileContent generated(long size, int variant) {
         return generated(size, variant, false);
     }
 
-    /** {@code nul} 이면 첫 바이트가 NUL 이어서 줄 병합을 하지 않고 이진 충돌이 되는 내용. */
+    /** When {@code nul} is true the first byte is NUL, so the content skips the line merge and becomes a binary conflict. */
     private static FileContent generated(long size, int variant, boolean nul) {
         return () -> new InputStream() {
             long done;
@@ -92,7 +92,7 @@ class MergeHeavyTest {
         return c.call().node().toHex();
     }
 
-    /** 한쪽만 바꾼 큰 파일은 내용을 읽지 않고 가져온다: 300 MiB, -Xmx256m, 미리 보기와 실행이 같고 실제 hg verify 가 깨끗하다. */
+    /** A big file changed on one side only is taken without reading the content: 300 MiB, -Xmx256m, preview and execution agree, and a real hg verify is clean. */
     @Test
     @Tag("heavy")
     void 한쪽만_바꾼_큰_파일은_읽지_않고_통과한다() throws Exception {
@@ -115,7 +115,7 @@ class MergeHeavyTest {
         SafeFiles.deleteTree(work);
     }
 
-    /** 양쪽이 바꾼 128 MiB 를 넘는 글은 내용을 읽기 전에 크기로 toolarge, 저장소 불변, 미리 보기도 같다(M-5, P-11). */
+    /** A text over 128 MiB changed on both sides is rejected as toolarge by size before reading the content, the repository is unchanged, and the preview agrees (M-5, P-11). */
     @Test
     @Tag("heavy")
     void 양쪽이_바꾼_128MiB_더하기_1바이트_글은_toolarge_로_거절한다() throws Exception {
@@ -137,8 +137,9 @@ class MergeHeavyTest {
     }
 
     /**
-     * M-5a: 보장 크기(128 MiB) 안의 세 글(각 100 MiB)을 양쪽이 바꿔 줄 병합해야 하면 -Xmx256m(build.gradle.kts 의 heavyTest) 에서 힙이 실제로 모자라고(줄 병합은 세 글을 바이트 배열로 올리므로 100 MiB 글 셋만 300 MiB 라 256 MiB 힙을 넘는다), 이때 {@code OutOfMemoryError} 가 응용에 나가지 않고 {@code RESOURCE} 로 거절되며 저장소는 그대로이고 같은 JVM 에서 작은
-     * 병합이 이어서 된다(V20).
+     * M-5a: when three texts within the guaranteed size (128 MiB; 100 MiB each) changed on both sides must be line-merged, the heap really falls short under -Xmx256m
+     * (heavyTest in build.gradle.kts; the line merge loads the three texts as byte arrays, so three 100 MiB texts alone are 300 MiB and exceed the 256 MiB heap). Then no {@code OutOfMemoryError}
+     * reaches the application: it is rejected with {@code RESOURCE}, the repository stays as it was, and a small merge still works in the same JVM (V20).
      */
     @Test
     @Tag("heavy")
@@ -154,7 +155,7 @@ class MergeHeavyTest {
             assertThatThrownBy(() -> hg.merge().setP1(NodeId.fromHex(ours)).setP2(NodeId.fromHex(theirs)).setUser(USER).setMessage("m").setDate(WHEN)
                     .call()).isInstanceOfSatisfying(HgLimitException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.RESOURCE));
             assertThat(MergePublicApiTest.snapshot(work.resolve("r"))).isEqualTo(before);
-            // 같은 JVM 에서 작은 병합은 이어서 된다
+            // a small merge still works in the same JVM
             String o2 = commit(hg, new ParentSpec.Node(NodeId.fromHex(base)), "o2", new FileChange.Put("a", FileContent.of("a1\n".getBytes()), null));
             String t2 = commit(hg, new ParentSpec.Node(NodeId.fromHex(base)), "t2", new FileChange.Put("c", FileContent.of("c\n".getBytes()), null));
             assertThat(hg.merge().setP1(NodeId.fromHex(o2)).setP2(NodeId.fromHex(t2)).setUser(USER).setMessage("m2").setDate(WHEN).call())
@@ -164,7 +165,7 @@ class MergeHeavyTest {
         SafeFiles.deleteTree(work);
     }
 
-    /** 세 글 가운데 기준 글 하나만 128 MiB 를 1바이트 넘어도 toolarge 이고(합산하지 않고 가장 큰 것 하나), 저장소는 불변이다. 나머지 둘은 작다. */
+    /** Even when only the base text, one of the three, exceeds 128 MiB by 1 byte it is toolarge (the largest one counts, they are not summed), and the repository is unchanged. The other two are small. */
     @Test
     @Tag("heavy")
     void 기준_글_하나만_128MiB_더하기_1바이트여도_toolarge_로_거절한다() throws Exception {

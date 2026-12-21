@@ -29,12 +29,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 5.1 의 {@code server.bundle1}, {@code .push}, {@code .pull}, {@code bundle1gd}, {@code bundle1gd.push}, {@code bundle1gd.pull}(S03 5.1 표의 {@code bundle1gd} 행).
- * 우선순위(bundle1 → bundle1gd(generaldelta 저장소만) → 그 방향 키 → 그 방향의 gd 키)를 표로 고정하고, 같은 설정으로 실제 hg 7.2 의 서버(ssh 대역으로 띄운
- * {@code serve --stdio})가 옛 형식 pull 과 push 를 받는지와 견준다(2026-12-06 관찰). 표의 첫 칸이 generaldelta 저장소이면 {@code gd}.
+ * The S03 5.1 settings {@code server.bundle1}, {@code .push}, {@code .pull}, {@code bundle1gd}, {@code bundle1gd.push} and {@code bundle1gd.pull} (the {@code bundle1gd} row of the S03 5.1 table).
+ * A table pins the precedence (bundle1, then bundle1gd for generaldelta repositories only, then the per-direction key, then the per-direction gd key) and is checked against a real hg 7.2 server
+ * ({@code serve --stdio} run behind an ssh stand-in) given the same settings, to see whether it accepts an old-format pull and push (observed 2026-12-06). A first table column of {@code gd} marks a generaldelta repository.
+ * The comparison with real hg is skipped when {@code /usr/bin/hg} is not executable.
  */
 class Bundle1GdSettingsHgTest {
-    /** 설정 줄, generaldelta 저장소인가, pull 허용, push 허용(실제 hg 관찰값). */
+    /** Settings lines, whether the repository is generaldelta, whether pull is allowed and whether push is allowed (values observed on real hg). */
     private record Case(String cfg, boolean gd, boolean pull, boolean push) {}
 
     private static final List<Case> CASES = List.of(
@@ -76,7 +77,7 @@ class Bundle1GdSettingsHgTest {
         }
     }
 
-    // ------------------------------------------------------------------ 실제 hg 와 견주기
+    // ------------------------------------------------------------------ comparison with real hg
 
     private static String run(Path cwd, Map<String, String> env, String... cmd) throws IOException, InterruptedException {
         List<String> full = new java.util.ArrayList<>(List.of("bash", "-c", "ulimit -v 4000000; exec \"$0\" \"$@\""));
@@ -123,7 +124,7 @@ class Bundle1GdSettingsHgTest {
                             wrap.toString(), "ssh://h/r");
                     assertThat(pulled.contains("added 1 changesets")).as("hg pull [" + c.cfg() + "] " + name + ": " + pulled).isEqualTo(c.pull());
                     assertThat(allowed(c, false)).as("라이브러리 pull [" + c.cfg() + "] " + name).isEqualTo(c.pull());
-                    // push: 서버 저장소에서 갈라 낸 사본에 새 changeset 을 만들어 올린다
+                    // push: make a new changeset in a clone of the server repository and push it
                     run(w, Map.of(), "/usr/bin/hg", "clone", "-U", repo.toString(), "push" + tag);
                     Path pc = w.resolve("push" + tag);
                     run(pc, Map.of(), "/usr/bin/hg", "up", "-q", "tip");
@@ -133,7 +134,7 @@ class Bundle1GdSettingsHgTest {
                     String pushed = run(pc, Map.of(), "/usr/bin/hg", "--config", "devel.legacy.exchange=bundle1", "push", "--ssh", wrap.toString(), "ssh://h/r");
                     assertThat(pushed.contains("added 1 changesets")).as("hg push [" + c.cfg() + "] " + name + ": " + pushed).isEqualTo(c.push());
                     assertThat(allowed(c, true)).as("라이브러리 push [" + c.cfg() + "] " + name).isEqualTo(c.push());
-                    // 다음 경우를 위해 서버 저장소에 올라간 것을 뺀다: 새 changeset 이 들어갔으면 서버를 되돌린다
+                    // undo what reached the server repository so the next case starts clean: roll the server back if the new changeset was accepted
                     if (pushed.contains("added 1 changesets")) {
                         run(repo, Map.of(), "/usr/bin/hg", "--config", "ui.rollback=true", "rollback", "-f");
                     }

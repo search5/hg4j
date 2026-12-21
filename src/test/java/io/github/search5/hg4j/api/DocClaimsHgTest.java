@@ -55,13 +55,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 문서가 {@code hg 7.2} 동작을 주장하는데 hg 와 직접 견주는 시험이 없던 곳을 고정한다. 모든 시험은 실제 hg 7.2(블랙박스)를
- * {@code ulimit -v 4000000} 아래 {@code HGRCPATH=} 로 한 번에 하나씩 실행하고, 이 라이브러리에 대응 동작이 있으면 같은 입력으로 견주며
- * 없으면 hg 의 관찰값만 고정한다. 문서가 "의도적 차이"라고 적은 곳은 그 차이를 명시적으로 단언한다(시험 이름의 {@code Intentionally} 또는 단언 설명으로 표시).
+ * Pins down places where the documentation claims {@code hg 7.2} behavior but no test compared it with hg directly. Every test runs a real hg 7.2 as a black box, one process at a time,
+ * under {@code ulimit -v 4000000} with {@code HGRCPATH=}; where this library has a corresponding behavior, the same input is compared, otherwise only the hg observation is pinned.
+ * Wherever the documentation names an intentional difference, the difference is asserted explicitly (marked by {@code Intentionally} in the test name or by the assertion description).
  *
- * <p>근거 번호: A S08 R-6 와 PullCommand 의 phase 서술, B S08 R-52 와 S09 R-90a(D-23), D S02 A-64 와 A-66a, E S13 W-1,
- * F S06 4.2(C-1), G S08 R-86(D-15), H S08 R3b2-20, I S12 S-12, J S11 H-7b, K S11 H-6 와 3절, L S03 5.2 와 S05 W-24, M S03 5.2 와 S04 10절,
- * N S03 258, O 각 단위의 문구 항목, P S12 S-16.
+ * <p>Source references: A S08 R-6 and the phase description of PullCommand, B S08 R-52 and S09 R-90a (D-23), D S02 A-64 and A-66a, E S13 W-1,
+ * F S06 4.2 (C-1), G S08 R-86 (D-15), H S08 R3b2-20, I S12 S-12, J S11 H-7b, K S11 H-6 and section 3, L S03 5.2 and S05 W-24, M S03 5.2 and S04 section 10,
+ * N S03 258, O wording items of the individual units, P S12 S-16.
  */
 class DocClaimsHgTest {
     private static final String HG = "/usr/bin/hg";
@@ -72,7 +72,7 @@ class DocClaimsHgTest {
         assumeTrue(Files.isExecutable(Path.of(HG)));
     }
 
-    // ---- 도구
+    // ---- helpers
 
     private static Out hg(Path cwd, String... args) throws Exception {
         return hgEnv(cwd, Map.of(), args);
@@ -114,7 +114,7 @@ class DocClaimsHgTest {
         return ok(hg(repo, "log", "-r", rev, "-T", "{node}")).out().trim();
     }
 
-    /** 저장소의 개정 설명과 phase 를 정렬해 한 줄로("A public,B draft"). */
+    /** Returns the description and phase of every revision, sorted and joined into one line such as "A public,B draft". */
     private static String phases(Path repo) throws Exception {
         List<String> l = new ArrayList<>(ok(hg(repo, "log", "-T", "{desc} {phase}\\n")).out().lines().toList());
         Collections.sort(l);
@@ -131,7 +131,7 @@ class DocClaimsHgTest {
         return "http://127.0.0.1:" + s.port + "/";
     }
 
-    // ---- A. pull 의 phase 전이(비공개 서버)
+    // ---- A. phase transitions on pull (non-publishing server)
 
     @Test
     void pullFromANonPublishingRemoteMovesPhasesLikeHg() throws Exception {
@@ -171,7 +171,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- B. lfs 저장소 pull: lfs.url=null:// 과 lfs 확장 없는 pull
+    // ---- B. pulling from an lfs repository: lfs.url=null:// and a pull without the lfs extension
 
     @Test
     void lfsRepositoryPullWithNullUrlAndWithoutTheExtension() throws Exception {
@@ -183,17 +183,17 @@ class DocClaimsHgTest {
                     "[extensions]\nlfs=\n[lfs]\nthreshold=5\nusercache=" + w.resolve("uc") + "\n[experimental]\nlfs.disableusercache=true\n");
             commit(srv, "a", "hello lfs content\n", "0");
             try (RemoteFixtures.HgServe s = new RemoteFixtures.HgServe(w, srv, List.of())) {
-                // 확장이 없으면 거절하고 저장소에 개정이 남지 않는다
+                // without the extension the pull is refused and no revision is left in the repository
                 Path c1 = init(w, "c1");
                 Out o1 = hg(c1, "pull", url(s));
                 assertThat(o1.rc()).isNotZero();
                 assertThat(o1.out()).contains("abort: missing processor for flag '0x2000'");
                 assertThat(hg(c1, "log", "-T", "{rev} ").out().trim()).isEmpty();
-                // 확장을 켜면 받고 store/requires 에 lfs 가 붙는다
+                // with the extension enabled the pull succeeds and lfs is added to store/requires
                 Path c2 = init(w, "c2");
                 ok(hg(c2, "pull", url(s), "--config", "extensions.lfs="));
                 assertThat(Files.readAllLines(c2.resolve(".hg/store/requires"))).contains("lfs");
-                // lfs.url=null:// 이면 객체를 받지 않고 성공하며 .hg/store/lfs 가 없고, 내용을 읽을 때 객체를 찾다 실패한다
+                // with lfs.url=null:// no objects are fetched and the pull succeeds, .hg/store/lfs does not exist, and reading the content fails while looking for the object
                 Path c3 = init(w, "c3");
                 String[] cfg = {"--config", "extensions.lfs=", "--config", "lfs.url=null://"};
                 List<String> pull = new ArrayList<>(List.of("pull", url(s)));
@@ -205,7 +205,7 @@ class DocClaimsHgTest {
                 Out o3 = hg(c3, cat.toArray(String[]::new));
                 assertThat(o3.rc()).isNotZero();
                 assertThat(o3.out()).contains("No such file or directory");
-                // 이 라이브러리: 확장 설정 없이도 받고 lfs 요구를 스스로 더한다(S08 R-52 의 기존 결정)
+                // This library: pulls without any extension setting and adds the lfs requirement itself (the existing decision of S08 R-52)
                 Path c4 = init(w, "c4");
                 try (Hg h = Hg.open(c4, opts())) {
                     h.pull().setSource(url(s)).call();
@@ -240,7 +240,7 @@ class DocClaimsHgTest {
                 assertThat(h.rollback().setDryRun(true).call().applied()).isFalse();
             }
             assertThat(Files.readAllLines(viaLib.resolve(".hg/hooklog"))).isEqualTo(Files.readAllLines(r.resolve(".hg/hooklog")));
-            // 되돌릴 것이 없는 저장소: 훅은 이미 돌았고 NOCHANGE(글 no rollback information available, 종료 1)
+            // A repository with nothing to roll back: the hooks have already run and the result is NOCHANGE (message "no rollback information available", exit code 1)
             Path e = init(w, "e");
             Files.writeString(e.resolve(".hg/hgrc"), hooks);
             Out none = hg(e, "rollback", "-n");
@@ -253,14 +253,14 @@ class DocClaimsHgTest {
                         x -> assertThat(x.kind()).isEqualTo(HgErrorKind.NOCHANGE));
             }
             assertThat(Files.readAllLines(e.resolve(".hg/hooklog"))).containsExactly("prewlock", "prelock");
-            // 도움말에 DEPRECATED
+            // the help text says DEPRECATED
             assertThat(ok(hg(w, "help", "rollback")).out()).contains("(DEPRECATED)");
         } finally {
             SafeFiles.deleteTree(w);
         }
     }
 
-    // ---- E. 병합 결과 phase
+    // ---- E. phase of the merge result
 
     @Test
     void mergeResultPhaseIsTheHigherOfTheParents() throws Exception {
@@ -317,7 +317,7 @@ class DocClaimsHgTest {
                         assertThat(c.rc()).as("zstdlevel=" + z + ": " + c.out()).isNotZero();
                     }
                 }
-                // 이 라이브러리: 빌더가 범위 밖 값을 쓰기 전에 거절한다(의도적 차이, S06 4.2: hg 는 clone 도중 서버 예외)
+                // This library: the builder rejects an out-of-range value before anything is written (intentional difference, S06 4.2: hg raises a server exception in the middle of a clone)
                 if (z <= 22) {
                     assertThat(ServerFeatures.builder().zstdLevel(z).build().zstdLevel()).isEqualTo(z);
                 } else {
@@ -330,7 +330,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- G. clone bundle 로 clone 할 때의 트랜잭션
+    // ---- G. transactions when cloning from a clone bundle
 
     @Test
     void cloneBundleCloneRunsTwoTransactionsInHgAndOneInTheLibraryIntentionally() throws Exception {
@@ -378,7 +378,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- H. URL 조각
+    // ---- H. URL fragments
 
     @Test
     void urlFragmentsAndSchemeCaseMatchHg() throws Exception {
@@ -389,7 +389,7 @@ class DocClaimsHgTest {
             commit(src, "a", "a\n", "0");
             commit(src, "b", "b\n", "1");
             String r = src.toString();
-            // 원본: 받은 개정 목록(실패면 null), 실패 때 hg 글의 조각
+            // Reference: the list of received revisions (null on failure) and, on failure, the fragment of the hg message
             Object[][] cases = {
                     {"file://" + r + "#%30", "0", null},
                     {r + "#%30", null, "abort: unknown revision '%30'"},
@@ -425,7 +425,7 @@ class DocClaimsHgTest {
                 }
                 n++;
             }
-            // hg clone 도 같다
+            // hg clone behaves the same way
             assertThat(hg(w, "clone", "-U", "file://" + r + "#", "k1").out()).contains("repository " + r + "# not found");
             ok(hg(w, "clone", "-U", r + "#", "k2"));
             assertThat(hg(w.resolve("k2"), "log", "-T", "{rev} ").out().trim()).isEqualTo("1 0");
@@ -434,7 +434,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- I. sign -l 과 남은 journal
+    // ---- I. sign -l and a leftover journal
 
     @Test
     void localSignWorksWithAJournalLeftOverAndNonLocalSignIsRefused() throws Exception {
@@ -463,7 +463,7 @@ class DocClaimsHgTest {
             Out plain = hgEnv(base, env, "--config", "extensions.gpg=", "sign", "--key", fpr, "0");
             assertThat(plain.rc()).isEqualTo(255);
             assertThat(plain.out()).contains("abandoned transaction found");
-            // 이 라이브러리
+            // this library
             NodeId n0 = NodeId.fromHex(node(viaLib, "0"));
             try (Hg h = Hg.open(viaLib, opts())) {
                 h.sign().setLocal(true).setTargets(List.of(n0)).setSigner(t -> exec(w, env, t, "gpg", "--batch", "--detach-sign",
@@ -478,7 +478,7 @@ class DocClaimsHgTest {
             try {
                 exec(w, env, null, "gpgconf", "--kill", "all");
             } catch (Exception ignored) {
-                // 에이전트가 이미 없다
+                // the agent is already gone
             }
             SafeFiles.deleteTree(w);
         }
@@ -501,7 +501,7 @@ class DocClaimsHgTest {
         return out;
     }
 
-    // ---- J. 경로 입력 정리
+    // ---- J. normalization of path input
 
     @Test
     void pathInputFormsAreNormalizedLikeHg() throws Exception {
@@ -539,7 +539,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- K. revset 의 null, log -l
+    // ---- K. null in revsets, and log -l
 
     @Test
     void nullRevsetsAndLogLimitMatchHg() throws Exception {
@@ -575,14 +575,14 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- L. bundle1 설정
+    // ---- L. bundle1 settings
 
     @Test
     void bundle1SettingsOverHttpMatchTheLibrarySettings() throws Exception {
         assumeHg();
         Path w = SafeFiles.newTempDir("dcL-");
         try {
-            String[][] cases = { // 설정 줄, clone 허용, push 허용
+            String[][] cases = { // config lines, clone allowed, push allowed
                     {"", "t", "t"}, {"bundle1=false", "f", "f"}, {"bundle1.pull=false", "f", "t"}, {"bundle1.push=false", "t", "f"},
                     {"bundle1=false\nbundle1.push=true", "f", "t"}};
             int n = 0;
@@ -600,7 +600,7 @@ class DocClaimsHgTest {
                     if (!cloneOk) {
                         assertThat(clone.out()).contains("bundle2 required");
                     }
-                    // push 는 clone 이 막힌 설정에서도 시험해야 하므로 -U 로 받아 둔 사본(bundle2)에서 올린다
+                    // push must also be tested with settings that block clone, so push from a copy cloned beforehand with -U (over bundle2)
                     Path p = w.resolve("p" + n);
                     ok(hg(w, "clone", "-U", srv.toString(), "p" + n));
                     ok(hg(p, "update", "-q", "tip"));
@@ -620,7 +620,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- M. 서버 기능 기본값
+    // ---- M. default server capabilities
 
     private static String capabilities(int port) throws Exception {
         HttpResponse<String> r = HttpClient.newHttpClient().send(
@@ -669,7 +669,7 @@ class DocClaimsHgTest {
                         ServerCapabilities.Transport.HTTP);
                 assertThat(streamWord(ours)).as("라이브러리 [" + cfg + "] " + repo.getFileName()).isEqualTo(hgWord);
             }
-            // 기본 push 뒤 changeset 은 public
+            // after a default push the changeset is public
             Path srv = init(w, "srv");
             commit(srv, "a", "a\n", "0");
             Files.writeString(srv.resolve(".hg/hgrc"), "[web]\nallow-push=*\n");
@@ -685,7 +685,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- N. 웹 권한
+    // ---- N. web permissions
 
     @Test
     void webPermissionsDefaultAndHyphenKeyAreAsDocumented() throws Exception {
@@ -701,7 +701,7 @@ class DocClaimsHgTest {
                 assertThat(push.rc()).isNotZero();
                 assertThat(push.out()).contains("authorization failed");
             }
-            // 하이픈 키는 hg 가 읽지 않으므로 익명 clone 이 된다. 밑줄 키는 읽어서 거절한다(대조)
+            // hg does not read hyphenated keys, so an anonymous clone is allowed; underscored keys are read and the clone is refused (contrast)
             try (RemoteFixtures.HgServe s = new RemoteFixtures.HgServe(w, srv, List.of("web.allow-read=nobody"))) {
                 Out c = hg(w, "clone", "-U", url(s), "hyphen");
                 assertThat(c.rc()).as(c.out()).isZero();
@@ -715,7 +715,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- O. 문구와 사소한 동작
+    // ---- O. wording and minor behaviors
 
     @Test
     void messagesAndSmallBehaviors() throws Exception {
@@ -725,11 +725,11 @@ class DocClaimsHgTest {
             Path r = init(w, "r");
             commit(r, "a", "a\n", "0");
             commit(r, "b", "b\n", "1");
-            // pull 에 받을 것이 없으면
+            // when there is nothing to pull
             Out pull = hg(r, "pull", r.toString());
             assertThat(pull.rc()).isZero();
             assertThat(pull.out()).contains("no changes found");
-            // bundle 에 담을 것이 없으면 파일을 만들지 않는다(종료 1: 관찰)
+            // when there is nothing to put in a bundle no file is created (exit code 1, observed)
             Path out = w.resolve("x.hg");
             Out bundle = hg(r, "bundle", "-r", "0", "--base", "0", out.toString());
             assertThat(bundle.out()).contains("no changes found");
@@ -740,7 +740,7 @@ class DocClaimsHgTest {
                 var res = h.bundle().setOutput(out).setBase(List.of(n0)).setRevisions(List.of(new RevisionSelector.Node(n0))).call();
                 assertThat(res.changesetCount()).isZero();
                 assertThat(out).doesNotExist();
-                // graft 의 기준이 작업 폴더의 조상과 같으면
+                // when the graft base is the same as an ancestor of the working directory
                 NodeId n1 = NodeId.fromHex(node(r, "1"));
                 assertThatThrownBy(() -> h.graft().setDestination(n1).setSources(List.of(n1)).setBase(n1).call())
                         .isInstanceOfSatisfying(HgException.class, x -> assertThat(x.kind()).isEqualTo(HgErrorKind.ANCESTOR));
@@ -748,14 +748,14 @@ class DocClaimsHgTest {
             Out graft = hg(r, "graft", "-r", "1", "--base", "1");
             assertThat(graft.rc()).isEqualTo(255);
             assertThat(graft.out()).contains("abort: merging with a working directory ancestor has no effect");
-            // 빈 경로의 init
+            // init with an empty path
             Out empty = hg(w, "init", "");
             assertThat(empty.rc()).isNotZero();
-            // null 개정의 파일 목록은 출력이 없다(종료 1)
+            // listing files of the null revision prints nothing (exit code 1)
             Out files = hg(r, "files", "-r", "null");
             assertThat(files.out()).isEmpty();
             assertThat(files.rc()).isEqualTo(1);
-            // clonebundles 확장의 관리 명령 도움말이 있다
+            // the clonebundles extension provides help for its admin command
             Out help = hg(w, "--config", "extensions.clonebundles=", "help", "admin::clone-bundles-refresh");
             assertThat(help.rc()).as(help.out()).isZero();
             assertThat(help.out()).contains("admin::clone-bundles-refresh");
@@ -764,7 +764,7 @@ class DocClaimsHgTest {
         }
     }
 
-    // ---- P. .hgsigs 병합
+    // ---- P. .hgsigs merge
 
     @Test
     void hgsigsMergeIsAConflictUnlessUnionIsConfigured() throws Exception {
@@ -778,14 +778,14 @@ class DocClaimsHgTest {
             commit(base, ".hgsigs", "base 0\nright 2\n", "R");
             NodeId left = NodeId.fromHex(node(base, "1"));
             NodeId right = NodeId.fromHex(node(base, "2"));
-            // 설정 없음: 충돌
+            // no configuration: conflict
             Path plainHg = w.resolve("plainHg");
             S08VectorTest.copyTree(base, plainHg);
             ok(hg(plainHg, "update", "-q", "-r", "1"));
             Out conflict = hg(plainHg, "merge", "-r", "2", "--tool", "internal:fail");
             assertThat(conflict.rc()).as(conflict.out()).isNotZero();
             assertThat(conflict.out()).contains("unresolved");
-            // 설정 union
+            // configured with union
             Path unionHg = w.resolve("unionHg");
             S08VectorTest.copyTree(base, unionHg);
             Files.writeString(unionHg.resolve(".hg/hgrc"), "[merge-patterns]\n.hgsigs = :union\n");
@@ -793,7 +793,7 @@ class DocClaimsHgTest {
             ok(hg(unionHg, "merge", "-q", "-r", "2"));
             String merged = Files.readString(unionHg.resolve(".hgsigs"));
             assertThat(merged).as("hg 7.2: 조상의 줄, 이쪽 추가, 저쪽 추가").isEqualTo("base 0\nleft 1\nright 2\n");
-            // 이 라이브러리
+            // this library
             Path lib = w.resolve("lib");
             S08VectorTest.copyTree(base, lib);
             try (Hg h = Hg.open(lib, opts())) {

@@ -30,7 +30,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 L-19a: hgrc 의 {@code lfs.track} 값의 따옴표 글 풀이(설정 파일을 읽는 길까지 실제 hg 와 견준다). */
+/** S09 L-19a: how quoted strings in the hgrc {@code lfs.track} value are decoded, compared with real hg including the path that reads the config file. */
 class LfsTrackConfigQuotingHgTest {
     @Test
     void quotedStringsInHgrcAreDecodedLikeHglfs() throws Exception {

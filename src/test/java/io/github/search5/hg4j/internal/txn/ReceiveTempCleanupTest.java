@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 프로세스가 죽어 남은 받기의 임시 파일 정리(S08 R-111b). */
+/** Cleanup of receive temporary files left by a process that died (S08 R-111b). */
 @Tag("serial")
 class ReceiveTempCleanupTest {
     private static List<String> hgDirNames(Path repo) throws IOException {
@@ -70,7 +70,7 @@ class ReceiveTempCleanupTest {
         }
     }
 
-    /** 565번 13101(S05 G-11a): clone bundle 목록을 바꿔 넣다 죽어 남은 임시 파일은 한 시간이 지나면 recover 가 지운다. */
+    /** 13101 (S05 G-11a): a temporary file left by a death while swapping in the clone bundle list is deleted by recover after one hour. */
     @Test
     void anOldCloneBundleListingTemporaryIsRemovedByRecover() throws Exception {
         assumeThat(ProcSupport.hgAvailable()).isTrue();
@@ -107,7 +107,7 @@ class ReceiveTempCleanupTest {
         }
     }
 
-    /** 565번 13105: 객체 10만 개의 평평한 largefiles 폴더에서 recover 의 정리(훑기) 시간. */
+    /** 13105: time recover takes to clean up (scan) a flat largefiles folder of 100,000 objects. */
     @Test
     @Tag("measure")
     void recoverOverAHundredThousandLargefiles() throws Exception {
@@ -129,7 +129,7 @@ class ReceiveTempCleanupTest {
         }
     }
 
-    /** 흐름 입력의 unbundle 도중에 프로세스가 끝난다. */
+    /** The process ends in the middle of an unbundle from a stream input. */
     public static final class Dies {
         private Dies() {}
 

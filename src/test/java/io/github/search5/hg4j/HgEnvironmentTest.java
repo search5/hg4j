@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 import org.junit.jupiter.api.Test;
 
-/** HgEnvironment 빌더(00 1.5, S03 C-8, D-7): 불변, 독립 빌드, 기본값. */
+/** The HgEnvironment builder (00 1.5, S03 C-8, D-7): immutability, independent builds, and defaults. */
 class HgEnvironmentTest {
     @Test
     void 기본값() {

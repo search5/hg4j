@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** bookmark 10만 개 저장소의 listkeys 4개를 동시에 -Xmx256m 에서 답한다. */
+/** Answers four concurrent listkeys requests on a repository with 100,000 bookmarks under -Xmx256m. */
 @Tag("heavy")
 class ManyBookmarksListkeysHeavyTest {
     @Test

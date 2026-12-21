@@ -35,9 +35,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 서로 다른 https host(nginx 컨테이너 셋 a, b, old 와 그 뒤의 서버 컨테이너 하나, IP 가 모두 다름)와 TLS 를 끝내는 실제 reverse proxy(nginx, 이미지 {@code nginx:alpine}).
- * redirect 뒤 host 별 {@code [hostsecurity]} 규칙, proxy 뒤의 우리 서버, 낮은 프로토콜만 주는 서버, 시스템 신뢰 저장소의 성공 경로를
- * 실제 hg 와 견준다.
+ * Compares with real hg: different https hosts (three nginx containers a, b and old, and one server container behind them, all with
+ * different IPs) and a real reverse proxy that terminates TLS (nginx, image {@code nginx:alpine}). Covers the per-host {@code
+ * [hostsecurity]} rules after a redirect, our server behind a proxy, a server that offers only a low protocol version, and the success
+ * path of the system trust store.
  */
 @Tag("serial")
 class TlsProxyDockerTest {
@@ -78,14 +79,14 @@ class TlsProxyDockerTest {
         return Files.readString(work.resolve(name + "-ca.pem"));
     }
 
-    /** 컨테이너의 IP 를 SAN 으로 한 서버 인증서(서버마다 다른 CA)를 만들어 nginx 를 띄운다. */
+    /** Creates a server certificate with the container IP as SAN (a different CA per server) and starts nginx. */
     private static void tls(DockerEnv.Box box, String name, String protocols, String body) throws Exception {
         String ip = box.ip();
         String w = work + "/" + name;
         openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=ca-" + name, "-keyout", w + "-ca.key",
                 "-out", w + "-ca.pem", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign");
         Files.writeString(Path.of(w + ".ext"), "subjectAltName=IP:" + ip + "\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n");
-        // hg 7.2 는 IP SAN 을 보지 않고 CN 을 보므로(관찰) CN 에도 IP 를 둔다
+        // hg 7.2 looks at the CN rather than the IP SAN (observed), so the IP is put in the CN as well
         openssl("req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=" + ip, "-keyout", w + ".key", "-out", w + ".csr");
         openssl("x509", "-req", "-days", "2", "-in", w + ".csr", "-CA", w + "-ca.pem", "-CAkey", w + "-ca.key", "-CAcreateserial",
                 "-out", w + ".pem", "-extfile", w + ".ext");

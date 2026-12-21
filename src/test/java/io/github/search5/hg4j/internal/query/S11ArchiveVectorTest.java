@@ -28,7 +28,11 @@ import org.junit.jupiter.api.Test;
 import vectors.ArchiveReader;
 import vectors.SafeFiles;
 
-/** S11 정답 archive 행 가운데 구성원을 견주는 44행(전체 233행 중 메타 글만 담은 meta_only 188행은 S11ArchiveMetaVectorTest, 큰 파일 1행은 heavyTest 가 맡는다; 구성원의 이름, 종류, 모드, 크기, SHA-1, 시각, 링크, 메타 글, zip 의 stored). 큰 파일 행은 heavyTest. */
+/**
+ * The 44 archive rows of the S11 vectors whose members are compared: member name, type, mode, size, SHA-1, timestamp, link target,
+ * metadata text and the stored flag of zip entries. Of the 233 archive rows in total, the 188 meta_only rows (which hold only the
+ * metadata text) belong to {@code S11ArchiveMetaVectorTest}, and the single large-file row belongs to the heavy test.
+ */
 class S11ArchiveVectorTest {
     private static final Map<String, String> SUFFIX = Map.of("files", "", "tar", ".tar", "tgz", ".tar.gz", "tbz2", ".tar.bz2",
             "txz", ".tar.xz", "zip", ".zip", "uzip", ".zip", "rar", ".rar");
@@ -96,7 +100,7 @@ class S11ArchiveVectorTest {
         assertThat(failures).as("failed %d of %d, first: %s", failures.size(), total, failures.stream().limit(4).toList()).isEmpty();
     }
 
-    /** 정답의 숫자 칸 표기(1000 과 1000L 등)를 맞춘다. */
+    /** Normalizes the number notation of the vector fields (for example 1000 versus 1000L). */
     private static String normalized(String s) {
         return s.replace("L", "").replace(".0", "");
     }

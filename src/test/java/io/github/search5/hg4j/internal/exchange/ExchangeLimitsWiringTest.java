@@ -32,8 +32,8 @@ import java.util.zip.DeflaterOutputStream;
 import org.junit.jupiter.api.Test;
 
 /**
- * 응용이 {@link HgLimits} 로 정한 bundle 읽기 한도가 읽기 층에 닿는다(S04 D-10, E-74, E-76; S07 R-105, R-106). 작은 값으로 낮춰 초과하면
- * 대개 {@code LIMIT} 이고(stream 파라미터 글 길이는 형식 이유 {@code FORMAT}) 정확히 한도는 허용하며, 기본값에서는 통과한다.
+ * Verifies that the bundle read limits an application sets through {@link HgLimits} reach the reader layer (S04 D-10, E-74, E-76; S07 R-105, R-106).
+ * Each limit is lowered to a small value: exceeding it fails with {@code LIMIT} (the stream parameter length instead fails with the format reason {@code FORMAT}), input exactly at the limit is accepted, and the defaults let the same input through.
  */
 class ExchangeLimitsWiringTest {
     private static final String[][] NONE = {};
@@ -45,7 +45,7 @@ class ExchangeLimitsWiringTest {
     private static void readAll(byte[] b, ExchangeLimits l) throws IOException {
         BundleReader r = open(b, l);
         while (r.nextPart() != null) {
-            // 끝까지
+            // drain all parts
         }
     }
 
@@ -84,7 +84,7 @@ class ExchangeLimitsWiringTest {
         readAll(b, ExchangeLimits.of(HgLimits.builder().build()));
     }
 
-    /** 읽는 쪽에 닿는지 확인하지 못했던 세 한도. */
+    /** Covers the limits that previously had no test showing they reach the reader. */
     @Test
     void streamParamMaxBytes_는_stream_파라미터_글_길이_상한이다() throws IOException {
         String params = "x".repeat(40);
@@ -114,7 +114,7 @@ class ExchangeLimitsWiringTest {
                 .satisfies(e -> assertThat(((BundleException) e.getCause()).reason()).isEqualTo(Reason.LIMIT));
     }
 
-    /** 기본 한도의 경계: 파트마다 16 MiB 인 넷(합 정확히 64 MiB)은 받고, 1바이트를 더 담은 파트가 있으면 거절한다. */
+    /** Default-limit boundary: four parts of 16 MiB each (exactly 64 MiB in total) are accepted, while one extra byte in any part is rejected. */
     @Test
     void 기본_메모리_파트_합계_64MiB_는_정확히는_받고_한_바이트_넘으면_거절한다() throws IOException {
         String sixteen = "y".repeat(16 << 20);
@@ -150,7 +150,7 @@ class ExchangeLimitsWiringTest {
         ChangegroupReader.Visitor v = new ChangegroupReader.Visitor() {
             @Override
             public void segment(Segment s) {
-                // 무시
+                // ignored
             }
 
             @Override
@@ -167,7 +167,7 @@ class ExchangeLimitsWiringTest {
     @Test
     void inflatedMaxBytes_는_푼_뒤_몸통의_크기이며_압축_폭탄을_막는다() throws IOException {
         byte[] plain = bundle2("", part("output", 0, 0, NONE, chunk("x".repeat(1000))));
-        int bodyLen = plain.length - 8; // HG20 + 파라미터 길이 칸 뒤의 몸통 전부(끝 표시 포함)
+        int bodyLen = plain.length - 8; // everything after the HG20 magic and the parameter length field (end marker included)
         ByteArrayOutputStream z = new ByteArrayOutputStream();
         try (DeflaterOutputStream d = new DeflaterOutputStream(z)) {
             d.write(plain, 8, bodyLen);
@@ -201,7 +201,7 @@ class ExchangeLimitsWiringTest {
         ChangegroupReader.Visitor v = new ChangegroupReader.Visitor() {
             @Override
             public void segment(Segment s) {
-                // 무시
+                // ignored
             }
 
             @Override

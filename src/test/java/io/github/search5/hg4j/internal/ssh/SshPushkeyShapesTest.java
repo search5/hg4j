@@ -36,8 +36,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * pushkey 의 이름과 값 모양(읽기 규칙 빈틈 R3b1-13, 14, 15; V09). 기대값은 실제 hg 7.2 와 Rust 7.2.4 의 {@code serve --stdio} 를 같은
- * 저장소(draft 둘, c1 과 c2)에 같은 입력으로 실행해 관찰한 것이다(2026-12-04). hg 와 다르게 정한 곳은 "엄격" 이라고 적었다.
+ * Shapes of pushkey names and values (read-rule gaps R3b1-13, 14, 15; V09). The expected values were observed by
+ * running {@code serve --stdio} of real hg 7.2 and Rust 7.2.4 with the same input on the same repository (two drafts,
+ * c1 and c2). Places where this server decides differently from hg are marked "stricter".
  */
 class SshPushkeyShapesTest {
     private static Path work;
@@ -90,7 +91,10 @@ class SshPushkeyShapesTest {
         return s.toString();
     }
 
-    /** 새 저장소 사본에서 (선택) 먼저 bm 을 c1 에 두고 pushkey 를 보낸 뒤 listkeys 까지 읽는다: {답, listkeys 몸통}. */
+    /**
+     * On a fresh copy of the repository, optionally places bookmark bm on c1 first, sends the pushkey, and then reads
+     * listkeys; returns {answer, listkeys body}.
+     */
     private static String[] push(String ns, String key, String old, String neu, boolean preset) throws Exception {
         Path repo = work.resolve("c" + System.nanoTime());
         copy(source, repo);
@@ -100,7 +104,7 @@ class SshPushkeyShapesTest {
                     + frame("pushkey", "namespace", ns, "key", key, "old", old, "new", neu) + frame("listkeys", "namespace", ns);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             s.handle(new ByteArrayInputStream(in.getBytes(StandardCharsets.UTF_8)), out, new ByteArrayOutputStream(), false);
-            String all = out.toString(StandardCharsets.ISO_8859_1); // 길이는 바이트 수라 바이트 그대로 나눈 뒤 풀어 쓴다
+            String all = out.toString(StandardCharsets.ISO_8859_1); // lengths are byte counts, so split the bytes as they are and then decode
             java.util.List<String> frames = new java.util.ArrayList<>();
             int pos = 0;
             while (pos < all.length()) {
@@ -152,17 +156,21 @@ class SshPushkeyShapesTest {
         assertThat(listed(del[1])).isEmpty();
     }
 
-    /** 실제 hg 의 phases pushkey 표(2026-12-04, draft 와 public 한 개정에서 old 와 new 를 바꿔 관찰): old 는 draft 에서 new=0 일 때만, 그것도 1 만 통한다. -1 은 draft 로 읽지 않는다(별칭은 제거했다). */
+    /**
+     * The phases pushkey table of real hg (observed by varying old and new on a draft and a public revision): old is
+     * accepted only for a draft with new=0, and then only 1 works. -1 is not read as draft (the alias was removed).
+     */
     @Test
     void phasePushkeyFollowsTheObservedTable() throws Exception {
         for (String old : new String[] {"-1", "-2", "-32", "0", "1", "2", "3", "32", "96"}) {
-            // S10 B-24: 비게시 서버의 draft 를 public 으로 알리면(old=1, new=0) 서버도 public 이 된다(위의 draft 장면 포함)
+            // S10 B-24: announcing a draft of a non-publishing server as public (old=1, new=0) makes it public on the
+            // server too (this includes the draft scene above).
             for (String neu : new String[] {"0", "1", "2", "-1"}) {
                 boolean oldMatches = old.equals("1");
                 String draftAnswer = (neu.equals("1") || neu.equals("0") && oldMatches) ? "1\n" : "0\n";
                 String[] d = push("phases", c2, old, neu, false);
                 assertThat(d[0]).as("draft old=" + old + " new=" + neu).isEqualTo(draftAnswer);
-                assertThat(listed(d[1])).as("draft old=" + old + " new=" + neu + " 뒤").isEqualTo(neu.equals("0") && draftAnswer.equals("1\n") ? "" : c1 + "\t1"); // 루트 c1 만 draft 로 보인다
+                assertThat(listed(d[1])).as("draft old=" + old + " new=" + neu + " 뒤").isEqualTo(neu.equals("0") && draftAnswer.equals("1\n") ? "" : c1 + "\t1"); // after the push, only root c1 appears as draft
             }
         }
         for (String neu : new String[] {"0", "1", "2", "-1"}) {
@@ -172,10 +180,14 @@ class SshPushkeyShapesTest {
         }
         assertThat(push("phases", c2, "1", "01", false)[0]).as("앞 0 과 +1 은 십진 정수").isEqualTo("1\n");
         assertThat(push("phases", c2, "+1", "0", false)[0]).isEqualTo("1\n");
-        // 앞뒤 공백과 long 을 넘는 수도 hg 처럼 받는다(187번, PushkeyHooksDifferentialTest)
+        // Surrounding whitespace and numbers beyond a long are accepted as in hg (case 187 in
+        // PushkeyHooksDifferentialTest).
     }
 
-    /** AUD-C(2026-12-09, hg 7.2 관찰): 음수 new(-1 포함) 는 old 가 맞아도 {@code 0} 이고 아무것도 바뀌지 않는다. */
+    /**
+     * AUD-C (observed on hg 7.2): a negative new value (including -1) is answered {@code 0} and changes nothing even if
+     * old matches.
+     */
     @Test
     void otherNegativePhaseNumbersAreAnsweredZeroAndChangeNothing() throws Exception {
         for (String neu : new String[] {"-1", "-2", "-3", "-5", "-32"}) {

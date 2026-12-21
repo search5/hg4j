@@ -45,7 +45,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S14 M-1: 384 MiB 의 LFS 와 large file 커밋, 300 MiB 의 내장 eol 변환을 {@code -Xmx256m} 에서 흘려 처리한다(힙에 올리지 않는다). */
+/** S14 M-1: commits a 384 MiB LFS file and a 384 MiB largefile, and applies the built-in EOL conversion to a 300 MiB text, all by streaming under {@code -Xmx256m} without loading the content into the heap. Tagged {@code heavy}; needs hg for {@code verify}. */
 class LfsCommitHeavyTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -139,7 +139,7 @@ class LfsCommitHeavyTest {
         try {
             Path dir = work.resolve("r");
             Hg.init().setDirectory(dir).setOptions(options()).call().close();
-            byte[] line = ("0123456789".repeat(7) + "ab\r\n").getBytes(StandardCharsets.ISO_8859_1); // 74 바이트
+            byte[] line = ("0123456789".repeat(7) + "ab\r\n").getBytes(StandardCharsets.ISO_8859_1); // 74 bytes per line
             long lines = (300L << 20) / line.length;
             FileContent crlf = () -> new InputStream() {
                 long left = lines * line.length;

@@ -1,4 +1,4 @@
-# 공개 changeset 에 건 marker 와 대체 조회(hg-evolve 12.0.0): 저장소 r4 (p9 로 만든 것).
+# A marker placed on a public changeset and the substitute lookup (hg-evolve 12.0.0): repository r4 (built by p9).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 [ -d $B/r4 ] || { OUT=/dev/null bash "$D/p9-secret.sh" >/dev/null; }
 cd $B/r4; export HGRCPATH=$D/hgrc.evo

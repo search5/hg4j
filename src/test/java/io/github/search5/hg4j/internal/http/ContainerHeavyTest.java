@@ -28,9 +28,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 큰 응답이 메모리에 모이지 않고 흐르는지(S06 T-67, 9절; JVM {@code -Xmx256m}): 384 MiB 파일 하나가 든 저장소를 실제 Tomcat, Jetty,
- * MINA SSHD 위의 서버에서 실제 hg 가 clone 하고(서버는 이 시험 JVM 안에 있다), 큰 개정(파일 끝에 줄을 더한 개정)을 push 해 서버가 받아
- * 적용한 뒤 실제 hg verify 로 저장소를 확인한다.
+ * Checks that large responses stream instead of accumulating in memory (S06 T-67, section 9; JVM {@code -Xmx256m}): a real hg clones a repository holding one 384 MiB file from a server on real Tomcat, Jetty
+ * and MINA SSHD (the server runs inside this test JVM), then pushes a large revision (the file with a line appended), which the server receives and
+ * applies; finally the repository is checked with a real {@code hg verify}.
  */
 @Tag("heavy")
 class ContainerHeavyTest {
@@ -40,7 +40,7 @@ class ContainerHeavyTest {
         assertThat(r.code()).as(what + "\n" + r.out() + r.err()).isZero();
     }
 
-    /** clone(-U), 갱신, 파일 끝에 줄 추가, 커밋을 하고 push 인자를 받아 push 한 뒤 서버 저장소의 verify 와 내용 크기를 확인한다. */
+    /** Clones with {@code -U}, updates, appends a line to the file and commits, then pushes using the given push arguments, and finally verifies the server repository and checks the content size. */
     private static void cloneAndPush(Path dir, Path serverRepo, String cloneUrl, String pushUrl, List<String> extra) throws Exception {
         Path clone = dir.resolve("clone");
         List<String> a = new ArrayList<>(List.of("clone", "-U", cloneUrl, clone.toString()));
@@ -89,7 +89,7 @@ class ContainerHeavyTest {
         }
     }
 
-    /** 384 MiB 무작위 파일(압축 안 됨)이 든 클라이언트 저장소에서 빈 서버로 push 한다: 업로드 몸통이 힙에 모이지 않고 임시 파일로 흐른다. */
+    /** Pushes a client repository holding a 384 MiB random file (incompressible) to an empty server: the upload body is streamed to a temporary file instead of being collected on the heap. */
     private static void pushWholeFile(Path dir, Path serverRepo, String pushUrl, List<String> extra) throws Exception {
         Path src = dir.resolve("src");
         ContainerFx.bigRepo(src, dir, MIB, false);

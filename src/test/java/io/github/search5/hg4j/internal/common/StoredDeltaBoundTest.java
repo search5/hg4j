@@ -25,7 +25,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import org.junit.jupiter.api.Test;
 
-/** 저장 delta 의 압축 해제 상한(S16 Z-4): 형식이 허용하는 가장 긴 delta 는 받고, 길이와 맞지 않는 것은 더 풀지 않는다. */
+/** Decompression bound for stored deltas (S16 Z-4): the longest delta the format allows is accepted, and one whose length does not match is not inflated further. */
 class StoredDeltaBoundTest {
     private static void fragment(ByteArrayOutputStream o, int start, int end, byte[] data) {
         o.writeBytes(ByteBuffer.allocate(12).putInt(start).putInt(end).putInt(data.length).array());

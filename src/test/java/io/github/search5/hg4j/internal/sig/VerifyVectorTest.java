@@ -28,7 +28,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** S12 정답 {@code verify.json.xz}(판정 135건)와 {@code review.json.xz} 의 verify 6건. */
+/**
+ * Replays the S12 recorded expectations {@code verify.json.xz} (135 verdicts) and the 6 verify cases of {@code
+ * review.json.xz}.
+ */
 class VerifyVectorTest {
     private static final HexFormat HEX = HexFormat.of();
 
@@ -40,7 +43,7 @@ class VerifyVectorTest {
         return PublicKeys.load(files, warnings::add);
     }
 
-    /** 사례 하나를 판정해 어긋난 곳의 글을, 맞으면 null 을 돌려준다. */
+    /** Judges one case; returns a message describing the mismatch, or null when the verdict matches. */
     static String check(Map<?, ?> c) throws Exception {
         PublicKeys keys = keys((List<?>) c.get("keys"), new ArrayList<>());
         byte[] sig = Base64.getDecoder().decode((String) c.get("sig"));
@@ -68,7 +71,7 @@ class VerifyVectorTest {
                 return "status want " + st + " got " + g.status();
             }
             String kid = (String) w.get(1);
-            String gotId = g.keyId() == null ? "0000000000000000" : g.keyId(); // 발행 키 id 를 알 수 없으면 gpg 는 0 으로 보인다
+            String gotId = g.keyId() == null ? "0000000000000000" : g.keyId(); // when the issuer key id is unknown, gpg shows it as zeros
             if (!kid.isEmpty() && !kid.equalsIgnoreCase(gotId)) {
                 return "keyid want " + kid + " got " + g.keyId();
             }

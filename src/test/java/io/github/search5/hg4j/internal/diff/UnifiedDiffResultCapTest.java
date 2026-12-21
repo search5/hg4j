@@ -22,8 +22,8 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * S11 DF-32 (라15402): 결과 크기 상한을 넘는 hunk 는 힙에 모으지 않고 상한을 넘는 순간 멈춘다. 상한 안이면 상한이 없을 때와 같은
- * 결과이고, 바이트 상한과 줄 수 상한 중 먼저 넘는 쪽을 알린다.
+ * S11 DF-32: a hunk that exceeds the result size cap is not collected on the heap but stops at the moment it crosses the cap. Within the cap the result equals the one without a cap,
+ * and the diff reports whichever of the byte cap and the line cap is crossed first.
  */
 class UnifiedDiffResultCapTest {
     private static byte[] lines(String prefix, int n) {
@@ -69,7 +69,7 @@ class UnifiedDiffResultCapTest {
         var r = UnifiedDiff.diff(a, b, UnifiedDiff.Options.plain(1));
         long n = r.hunks().stream().mapToLong(h -> h.lines().size()).sum();
         long by = r.hunks().stream().flatMap(h -> h.lines().stream()).mapToLong(l -> l.content().length).sum();
-        UnifiedDiff.diff(a, b, UnifiedDiff.Options.plain(1), by, n); // 딱 맞으면 통과
+        UnifiedDiff.diff(a, b, UnifiedDiff.Options.plain(1), by, n); // an exact fit passes
         assertThatThrownBy(() -> UnifiedDiff.diff(a, b, UnifiedDiff.Options.plain(1), by - 1, n))
                 .isInstanceOf(UnifiedDiff.ResultCapExceeded.class);
         assertThatThrownBy(() -> UnifiedDiff.diff(a, b, UnifiedDiff.Options.plain(1), by, n - 1))

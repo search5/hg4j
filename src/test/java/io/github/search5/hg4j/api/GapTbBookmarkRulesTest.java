@@ -41,7 +41,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** 238.1 의 시험 공백 가운데 bookmark, phase, pull 쪽(S08 R-43, R-58, R-112; S10 B-46, B-97, B-111, B-113, B-114). */
+/** Test coverage gaps in bookmark, phase and pull handling (S08 R-43, R-58, R-112; S10 B-46, B-97, B-111, B-113, B-114). */
 class GapTbBookmarkRulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
 
@@ -81,7 +81,7 @@ class GapTbBookmarkRulesTest {
         return Files.exists(f) ? Files.readAllLines(f).stream().map(l -> l.substring(41)).sorted().toList() : List.of();
     }
 
-    /** S10 B-46(S14 C-26): 옮긴 이름과 몸이 같은 갈라진 이름 중 새 커밋의 조상을 가리키는 것만 지운다. */
+    /** S10 B-46 (S14 C-26): of the diverged names whose body equals the moved name, only those pointing to an ancestor of the new commit are removed. */
     @Test
     void aCommitThatMovesABookmarkRemovesDivergentNamesPointingAtAncestors() throws Exception {
         Path r = init("r");
@@ -97,7 +97,7 @@ class GapTbBookmarkRulesTest {
         assertThat(names(r)).containsExactly("main", "main@side", "other@old");
     }
 
-    /** S08 R-43: 요청한 head 까지만 받고, 받지 않은 changeset 을 가리키는 원격 bookmark 는 건너뛴다. */
+    /** S08 R-43: pull fetches only up to the requested head, and skips remote bookmarks that point to changesets that were not fetched. */
     @Test
     void aBookmarkOnAChangesetThatWasNotPulledIsSkipped() throws Exception {
         Path src = init("src");
@@ -116,7 +116,7 @@ class GapTbBookmarkRulesTest {
         assertThat(names(dst)).containsExactly("in");
     }
 
-    /** S08 R-58: 가져온 bookmark 를 저장소 설정의 {@code pretxnclose-bookmark} 훅이 거절하면 pull 전체가 반영되지 않는다. */
+    /** S08 R-58: if the repository's {@code pretxnclose-bookmark} hook rejects the imported bookmarks, nothing from the pull is applied. */
     @Test
     void aPreHookRejectsThePulledBookmark() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -133,7 +133,7 @@ class GapTbBookmarkRulesTest {
         assertThat(TestHg.run(dst, "log", "-T", "x").out()).isEmpty();
     }
 
-    /** S10 B-114, B-111: 제외 이름은 pull 이 옮기지도 갈라진 이름을 만들지도 않고, fork 에 복사되지 않는다. */
+    /** S10 B-114, B-111: excluded names are neither moved by pull nor given diverged names, and are not copied to a fork. */
     @Test
     void excludedNamesTakeNoPartInPullMergingOrFork() throws Exception {
         Path src = init("src");
@@ -157,7 +157,7 @@ class GapTbBookmarkRulesTest {
         try (Hg h = open(dst, n -> n.startsWith("yona/"))) {
             h.pull().setSource(src.toString()).call();
         }
-        // 제외하지 않은 m 은 갈라진 이름이 생기고 yona/x 는 그대로다
+        // m, which is not excluded, gets a diverged name, while yona/x stays as it was
         assertThat(names(dst)).contains("m", "yona/x").anyMatch(n -> n.startsWith("m@")).noneMatch(n -> n.startsWith("yona/x@"));
         assertThat(Files.readString(dst.resolve(".hg/bookmarks"))).contains(mine + " yona/x\n");
         Path forked = work.resolve("forked");
@@ -168,8 +168,8 @@ class GapTbBookmarkRulesTest {
     }
 
     /**
-     * S10 B-114(2026-12-11 정정: 갈라진 이름 규칙의 제외 판정은 교환에만 쓴다): 로컬에서 놓기(5.3, B-42)는 제외 판정을 보지 않는다.
-     * 제외 이름을 놓을 때도 같은 몸의 갈라진 이름 정리(F)가 그대로 일어나고, 5.2 의 이름 검사(B-40)도 그대로 한다.
+     * S10 B-114 (the exclusion test of the diverged-name rule applies only to exchange): setting a bookmark locally (5.3, B-42) does not consult the exclusion test.
+     * Even when an excluded name is set, the same cleanup of diverged names with the same body (F) still happens, and the name check of 5.2 (B-40) still applies.
      */
     @Test
     void localSettingIgnoresTheExclusionPredicate() throws Exception {
@@ -188,7 +188,7 @@ class GapTbBookmarkRulesTest {
         assertThat(names(r)).containsExactly("yona/x");
     }
 
-    /** S10 B-113: 제외는 이름에만 적용된다. 그 이름만 가리키는 changeset 은 그대로 나간다. */
+    /** S10 B-113: exclusion applies to names only. A changeset that only that name points to is still sent out. */
     @Test
     void theChangesetUnderAnExcludedNameStillTravels() throws Exception {
         Path src = init("src");
@@ -206,7 +206,7 @@ class GapTbBookmarkRulesTest {
             h.fork().setDestination(forked).call();
         }
         try (Hg h = Hg.open(forked)) {
-            commit(h, only, "child"); // 부모로 쓸 수 있다
+            commit(h, only, "child"); // it can be used as a parent
         }
         assertThat(names(forked)).isEmpty();
     }
@@ -217,7 +217,7 @@ class GapTbBookmarkRulesTest {
         }
     }
 
-    /** S08 R-112: pull 해 저장한 크기는 실제 hg 의 pull 과 비슷하다(S01 Q-5 의 기준 1.25 배 + 4096). */
+    /** S08 R-112: the size stored by a pull is close to that of a real hg pull (the S01 Q-5 bound: 1.25 times plus 4096). */
     @Test
     void thePulledStoreIsAboutAsLargeAsHgs() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -253,7 +253,7 @@ class GapTbBookmarkRulesTest {
         return out;
     }
 
-    /** S10 B-97: 읽기는 쓰지 않고, 거절된 쓰기는 임시 파일을 남기지 않으며, 하드 링크한 bookmarks, phaseroots 는 분리하고 쓴다. */
+    /** S10 B-97: reading writes nothing, a rejected write leaves no temporary file, and hard-linked bookmarks and phaseroots are detached before being written. */
     @Test
     void bookmarkAndPhaseWritesSplitHardLinksAndLeaveNoTemporaries() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -280,7 +280,7 @@ class GapTbBookmarkRulesTest {
         }
         assertThat(Files.readAllBytes(marksTwin)).isEqualTo(marksBefore);
         assertThat(Files.readAllBytes(rootsTwin)).isEqualTo(rootsBefore);
-        assertThat(Files.readAllBytes(roots)).isEmpty(); // 최소 내용
+        assertThat(Files.readAllBytes(roots)).isEmpty(); // minimal content
         Files.writeString(r.resolve(".hg/hgrc"), "[hooks]\npretxnclose = exit 1\n");
         TreeMap<String, String> committed = files(r);
         try (Hg h = Hg.open(r)) {

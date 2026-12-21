@@ -28,7 +28,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 반영한 bookmark 변경은 뒤의 활성 bookmark 파일 갱신이 실패해도 실패로 알리지 않는다(S10 B-39a). */
+/** Once a bookmark change has been applied, it is not reported as failed when the later update of the active-bookmark file fails (S10 B-39a). */
 class BookmarkCurrentAfterCommitTest {
     @Test
     void anUnreadableCurrentFileDoesNotTurnAnAppliedChangeIntoAFailure() throws Exception {

@@ -34,9 +34,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 /**
- * 실제 MINA SSHD 2.20.1 서버(공개키 인증 하나만) 위의 {@code HgSshServer}(S06 12절: MINA SSHD 위 실제 접속). 연결은 시험 소스의
- * {@code MinaSshdAdapter}(yona 가 쓸 방식의 예시)가 한다. 실제 hg(7.2 와 Rust 7.2.4)가 {@code ssh://} 주소로, mktemp 폴더의 래퍼
- * 스크립트({@code ui.ssh})를 거쳐 실제 {@code ssh} 로 접속한다.
+ * {@code HgSshServer} on a real MINA SSHD 2.20.1 server with public-key authentication only (S06 section 12: real connections over MINA SSHD). Connections are handled by the test-source
+ * {@code MinaSshdAdapter}, which serves as an example of how an application would integrate. Real hg clients (7.2 and Rust 7.2.4) connect through {@code ssh://} URLs via a wrapper
+ * script ({@code ui.ssh}) in a temporary directory that runs a real {@code ssh}.
  */
 class MinaSshdTest {
     private static void clean(S06Scenes.Run r, String what) {
@@ -52,9 +52,9 @@ class MinaSshdTest {
     }
 
     /**
-     * 접속이 끝나는 순간 클라이언트(hg)가 응답을 다 받고 먼저 채널을 닫으면 서버의 마지막 flush 가 SshChannelClosedException(IOException)
-     * 이다. {@code handle} 의 계약(흐름의 입출력 오류는 던짐)대로이고 종료 코드 255 는 어댑터의 몫이며 교환 결과에는 영향이 없다(위의 verify).
-     * 그 밖의 오류는 없어야 한다.
+     * When the client (hg) has received the whole response and closes the channel first at the end of a connection, the server's last flush fails with SshChannelClosedException (an IOException).
+     * That matches the contract of {@code handle} (I/O errors of the streams are thrown); exit code 255 is the adapter's business and does not affect the outcome of the exchange (see the verify above).
+     * No other failure may occur.
      */
     private static void assertClosedByClientOnly(MinaSshdFx fx) {
         assertThat(fx.adapter.exitCodes).isNotEmpty().isSubsetOf(0, 255);
@@ -123,7 +123,7 @@ class MinaSshdTest {
             assertThat(r.code()).as(all).isNotZero();
             assertThat(all).contains("abort: unexpected remote reply: repository is read-only");
             assertThat(S06Scenes.stateHash(fx.repo)).as("거절된 쓰기 뒤 저장소 불변").isEqualTo(before);
-            // 같은 접속 뒤 읽기 전용이 아닌 사용자는 정상으로 push
+            // after the same kind of connection, a user who is not read-only pushes normally
             clean(hg(S06Scenes.HG, fx, fx.wrapper, one, "-R", one.toString(), "push", "-f", fx.url("writer", "repo")), "writer push");
             assertThat(fx.adapter.failures).isEmpty();
         }
@@ -264,9 +264,9 @@ class MinaSshdTest {
             clean(hg(S06Scenes.HG, fx, fx.wrapper, clone, "commit", "-A", "-m", "p", "-u", "u"), "commit");
             Process holder = startSsh(fx, "unbundle\nheads 10\n666f726365");
             try {
-                assertThat(holder.getInputStream().readNBytes(2)).hasSize(2); // 몸통을 보내라는 답
+                assertThat(holder.getInputStream().readNBytes(2)).hasSize(2); // reply asking for the body
                 Thread.sleep(1000);
-                String before = S06Scenes.stateHash(fx.repo); // 쥔 요청의 임시 파일이 생긴 뒤
+                String before = S06Scenes.stateHash(fx.repo); // taken after the held request has created its temporary file
                 S06Scenes.Run r = hg(S06Scenes.HG, fx, fx.wrapper, clone, "push");
                 System.out.println("[PushGate] 거절된 SSH push: " + r.code() + " " + r.out() + r.err());
                 assertThat(r.code()).isNotZero();
@@ -281,14 +281,14 @@ class MinaSshdTest {
         }
     }
 
-    /** pushkey 와 쓰기가 든 batch 도 같은 쓰기 허가를 얻고, putlfile 은 올리기 허가를 얻는다(S06 T-24c). */
+    /** pushkey and a batch containing a write take the same write permit, and putlfile takes the upload permit (S06 T-24c). */
     @Test
     void pushkeyBatchedWritesAndPutlfileAreRefusedWithBusy() throws Exception {
         HgLimits limits = HgLimits.builder().maxConcurrentWriteRequests(1).maxConcurrentUploadRequests(1)
                 .requestGateWait(Duration.ofMillis(300)).build();
         try (MinaSshdFx fx = MinaSshdFx.linear(HgServerPolicy.defaults(), limits)) {
             String node = "1".repeat(40);
-            // putlfile 은 largefiles 저장소에서만 아는 명령이다
+            // putlfile is only known in a largefiles repository
             java.nio.file.Files.writeString(fx.repo.resolve(".hg/requires"), "largefiles\n", java.nio.file.StandardOpenOption.APPEND);
             Process writeHolder = startSsh(fx, "unbundle\nheads 10\n666f726365");
             Process uploadHolder = startSsh(fx, "putlfile\nsha 40\n" + node);

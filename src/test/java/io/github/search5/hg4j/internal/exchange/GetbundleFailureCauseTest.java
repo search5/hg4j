@@ -26,7 +26,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 응답 흐름도 실패한 때에 실패 알리기의 예외가 원래 원인을 가리지 않는다. */
+/** When the response stream itself also fails, the exception raised while reporting the failure does not mask the original cause. */
 class GetbundleFailureCauseTest {
     @Test
     void theFirstFailureIsTheOneThrown() throws Exception {

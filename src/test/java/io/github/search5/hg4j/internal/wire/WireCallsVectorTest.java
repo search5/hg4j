@@ -30,11 +30,12 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S05 정답 {@code scenarios} 567장면 3259단계(HTTP, SSH)를 전송 없이 {@link WireServer} 에 넣어 재생한다. 한 장면만: 환경 변수
- * {@code S05_ONLY=<이름 일부>}. 보류: treemanifest 저장소(X-tree; 명세 4절).
+ * Replays the 567 scenes and 3259 steps (HTTP, SSH) of the recorded S05 {@code scenarios} against {@link WireServer} without a transport.
+ * To run a single scene, set the environment variable {@code S05_ONLY=<part of the scene name>}. Held back: treemanifest
+ * repositories (X-tree; specification section 4).
  */
 class WireCallsVectorTest {
-    /** 재생하지 않는 장면과 이유. */
+    /** Scenes that are not replayed, with the reason. */
     private static final Map<String, String> HELD = new LinkedHashMap<>();
 
     static {
@@ -89,24 +90,24 @@ class WireCallsVectorTest {
                     String msg = WireReplay.compare(step, transport, got);
                     String cmdName = Json.str(step.get("cmd"));
                     if (msg.isEmpty() && got.kind().equals("stream") && List.of("getbundle", "changegroup", "changegroupsubset").contains(cmdName)) {
-                        // 정답 재생 규약의 BAD-NODE 검사: 응답 개정의 node 를 delta 를 풀어 다시 계산한다(V09)
+                        // BAD-NODE check of the replay convention: recompute the node of each revision in the response by applying the deltas (V09)
                         List<String> bad = io.github.search5.hg4j.internal.exchange.WireCanon.badNodes(got.data(), scene.repo());
                         if (!bad.isEmpty()) {
                             msg = String.join(" ", bad);
                         }
                     }
                     if (msg.isEmpty() && (got.kind().equals("fail") || got.kind().equals("err"))) {
-                        // W-3: 거절과 실패의 본문에 서버 경로, 예외 이름, 호출 흔적이 없다
+                        // W-3: the body of a rejection or failure contains no server path, exception name or call trace
                         String body = new String(got.data(), java.nio.charset.StandardCharsets.ISO_8859_1);
                         if (body.contains(scene.work().toString()) || body.contains("Exception") || body.contains("io.github")) {
                             msg = "W-3: 내부 정보가 본문에 있음";
                         }
                     }
-                    // 서버에는 작업 사본의 가상 개정이 없어 'f' 접두를 모호로 보지 않는다(S05 W-14g, 2026-12-08)
+                    // The server has no virtual working-copy revision, so it does not treat the prefix 'f' as ambiguous (S05 W-14g)
                     if (ident.startsWith("w1-lookup-ambiguous.") && msg.contains("want 0 00changelog@f: ambiguous identifier") && msg.contains("got 1 ")) {
                         msg = "";
                     }
-                    // 개정으로 읽히는 bookmark 이름의 만들기, 옮기기는 hg 와 달리 거절한다(S10 B-57, 2026-12-08 277회차)
+                    // Unlike hg, creating or moving a bookmark whose name reads as a revision is rejected (S10 B-57)
                     if (ident.matches("w1-pushkey-bookmarks\\.(http|ssh)#(17|18|19|20|21) pushkey") && msg.contains("want 1") && msg.contains("got 0")) {
                         msg = "";
                     }

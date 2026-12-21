@@ -44,8 +44,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 동시 큰 병합, 늦은 단계(커밋 전 훅 자리)의 힙 부족, 큰 훅 출력. 어느 경우에도 병합은 성공하거나 거절되고,
- * 저장소는 온전하며 journal 과 잠금이 남지 않고 JVM 은 다음 작업을 한다.
+ * Concurrent big merges, heap exhaustion at a late stage (where the pre-commit hook runs), and big hook output. In every case the
+ * merge succeeds or is rejected, the repository stays intact with no journal or lock left, and the JVM goes on to the next task.
  */
 @Tag("heavy")
 class MergeHeapStressHeavyTest {

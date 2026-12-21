@@ -43,8 +43,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S14 C-46 내용 필터: 요청이 켠 경우에만 적용(기본 끔), 내장 eol(.hgeol)은 라이브러리, 그 밖의 변환은 응용의 Java 콜백, 설정의
- * {@code [encode]} 명령은 실행하지 않는다. 내장 eol 의 동작은 실제 hg 7.2 의 eol 확장 관찰(블랙박스)에서 정했다.
+ * S14 C-46 content filters: applied only when the request turns them on (off by default). The built-in eol conversion ({@code .hgeol}) is done by
+ * the library, any other conversion is an application-supplied Java callback, and {@code [encode]} commands from the configuration are never
+ * executed. The behavior of the built-in eol conversion was derived from observing the eol extension of real hg 7.2 (black box).
  */
 class S14ContentFilterApiTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -74,7 +75,7 @@ class S14ContentFilterApiTest {
     private static final String HGEOL = "[patterns]\n**.sh = LF\n**.bat = CRLF\n**.bin = BIN\n**.txt = native\nMakefile = LF\n\n"
             + "[repository]\nnative = LF\n";
 
-    /** 한 요청을 돌리고 저장된 글을 돌려준다(실제 hg cat). */
+    /** Setup step run against an open handle, given the node of the first commit. */
     private interface Setup {
         void run(Hg hg, String firstNode) throws Exception;
     }
@@ -129,7 +130,7 @@ class S14ContentFilterApiTest {
         try {
             Path dir = newRepo(work);
             ContentFilters eol = ContentFilters.builder().builtinEol(true).build();
-            // .hgeol 은 같은 요청이 올린 것을 쓴다(결과 manifest 의 것: S09 D-1 과 같은 방침)
+            // the .hgeol uploaded by the same request is used (the one in the resulting manifest, same policy as S09 D-1)
             String n = commit(dir, eol, put(".hgeol", HGEOL), put("a.txt", "a\r\nb\r\n"), put("b.bat", "a\nb\n"), put("c.sh", "a\r\nb\r\n"),
                     put("d.bin", "a\r\nb\r\n"), put("nonl.txt", "a\r\nb"), put("cr.txt", "a\r\r\nb\r"), put("nul.txt", "a\0\r\nb\r\n"),
                     put("Makefile", "a\r\n"), put("sub/x.txt", "a\r\n"), put("sub/Makefile", "a\r\n"), put("lnk.txt", "t\r\n"));
@@ -142,8 +143,8 @@ class S14ContentFilterApiTest {
             assertThat(latin(cat(dir, n, "nul.txt"))).isEqualTo("a\0\r\nb\r\n");
             assertThat(latin(cat(dir, n, "Makefile"))).isEqualTo("a\n");
             assertThat(latin(cat(dir, n, "sub/x.txt"))).isEqualTo("a\n");
-            assertThat(latin(cat(dir, n, "sub/Makefile"))).isEqualTo("a\r\n"); // 접두 없는 모양은 루트에 고정
-            assertThat(latin(cat(dir, n, ".hgeol"))).isEqualTo(HGEOL); // .hgeol 자신은 어느 모양에도 맞지 않는다
+            assertThat(latin(cat(dir, n, "sub/Makefile"))).isEqualTo("a\r\n"); // a pattern without a prefix is anchored at the root
+            assertThat(latin(cat(dir, n, ".hgeol"))).isEqualTo(HGEOL); // .hgeol itself matches none of the patterns
             TestHg.Out v = TestHg.run(dir, "verify", "-q");
             assertThat(v.rc()).as(v.out()).isZero();
         } finally {
@@ -163,7 +164,7 @@ class S14ContentFilterApiTest {
             commit(dir, null, put(".hgeol", HGEOL));
             String n = commit(dir, eol, put("b.txt", "a\r\n"));
             assertThat(latin(cat(dir, n, "b.txt"))).isEqualTo("a\n");
-            // 같은 요청이 .hgeol 을 지우면 규칙이 없다
+            // when the same request deletes .hgeol there are no rules
             String gone = commit(dir, eol, new FileChange.Delete(".hgeol"), put("c.txt", "a\r\n"));
             assertThat(latin(cat(dir, gone, "c.txt"))).isEqualTo("a\r\n");
         } finally {
@@ -182,7 +183,7 @@ class S14ContentFilterApiTest {
             assertThatThrownBy(() -> commit(dir, eol, put(".hgeol", HGEOL), put("m.txt", "a\r\nb\nc\r\n")))
                     .isInstanceOfSatisfying(HgRejectedException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.FILTER));
             assertThat(tip(dir)).isEqualTo(before);
-            // 이진(NUL)은 섞여 있어도 건드리지 않는다
+            // binary content (containing NUL) is left alone even when line endings are mixed
             String bin = commit(dir, eol, put(".hgeol", HGEOL), put("b.txt", "a\0\r\nb\n"));
             assertThat(latin(cat(dir, bin, "b.txt"))).isEqualTo("a\0\r\nb\n");
             String off = "[patterns]\n**.txt = native\n**.crlf = CRLF\n\n[eol]\nonly-consistent = False\nfix-trailing-newline = True\n";
@@ -204,8 +205,8 @@ class S14ContentFilterApiTest {
             ContentFilters eol = ContentFilters.builder().builtinEol(true).build();
             String n = commit(dir, eol, put(".hgeol", "[patterns]\n**.txt = LF\n**.txt = CRLF\n**.dat = weird\n"), put("a.txt", "a\n"),
                     put("b.dat", "a\r\n"));
-            assertThat(latin(cat(dir, n, "a.txt"))).isEqualTo("a\r\n"); // 실제 hg 관찰: 같은 키는 뒤의 값
-            assertThat(latin(cat(dir, n, "b.dat"))).isEqualTo("a\r\n"); // 모르는 값은 무시
+            assertThat(latin(cat(dir, n, "a.txt"))).isEqualTo("a\r\n"); // as observed in real hg: for a repeated key the later value wins
+            assertThat(latin(cat(dir, n, "b.dat"))).isEqualTo("a\r\n"); // an unknown value is ignored
         } finally {
             SafeFiles.deleteTree(work);
         }
@@ -221,7 +222,7 @@ class S14ContentFilterApiTest {
             String n = commit(dir, eol, put(".hgeol", "[patterns]\n** = LF\n"),
                     new FileChange.Put("ln", bytes("tgt\r\n"), io.github.search5.hg4j.write.FileMode.SYMLINK));
             assertThat(latin(cat(dir, n, "ln"))).isEqualTo("tgt\n");
-            // 지운 .hgeol 과 함께 올린 다른 글: 부모의 규칙을 쓰지 않는다
+            // another file sent together with a deleted .hgeol: the parent's rules are not used
             String g = commit(dir, eol, new FileChange.Delete(".hgeol"), put("d.txt", "a\r\n"));
             assertThat(latin(cat(dir, g, "d.txt"))).isEqualTo("a\r\n");
         } finally {
@@ -239,7 +240,7 @@ class S14ContentFilterApiTest {
             String n = commit(dir, eol, put(".hgeol", "[patterns]\nre:^x.*\\.y$ = LF\n**.txt = native\n\n[repository]\nnative = CRLF\n"),
                     put("xa.y", "a\r\n"), put("sub/xb.y", "a\r\n"), put("a.txt", "a\n"));
             assertThat(latin(cat(dir, n, "xa.y"))).isEqualTo("a\n");
-            assertThat(latin(cat(dir, n, "sub/xb.y"))).isEqualTo("a\r\n"); // ^ 로 루트에 고정한 정규식
+            assertThat(latin(cat(dir, n, "sub/xb.y"))).isEqualTo("a\r\n"); // the regular expression is anchored at the root by ^
             assertThat(latin(cat(dir, n, "a.txt"))).isEqualTo("a\r\n");
         } finally {
             SafeFiles.deleteTree(work);
@@ -274,7 +275,7 @@ class S14ContentFilterApiTest {
             ContentFilters eol = ContentFilters.builder().builtinEol(true).build();
             String n = commit(dir, eol, new FileChange.Rename("a.txt", "c.txt", null, null),
                     new FileChange.Copy("b.txt", "d.txt", bytes("x\r\n"), null));
-            assertThat(latin(cat(dir, n, "c.txt"))).isEqualTo("a\r\n"); // 입력 내용이 아니라 부모의 내용
+            assertThat(latin(cat(dir, n, "c.txt"))).isEqualTo("a\r\n"); // the parent's content is kept, not the supplied input
             assertThat(latin(cat(dir, n, "d.txt"))).isEqualTo("x\n");
         } finally {
             SafeFiles.deleteTree(work);
@@ -364,7 +365,7 @@ class S14ContentFilterApiTest {
             ContentFilters eol = ContentFilters.builder().builtinEol(true).build();
             String n = commit(dir, eol, put("a.txt", "abc\r\n"));
             assertThat(Files.exists(marker)).isFalse();
-            assertThat(latin(cat(dir, n, "a.txt"))).isEqualTo("abc\r\n"); // .hgeol 이 없고 설정의 [patterns] 는 읽지 않는다
+            assertThat(latin(cat(dir, n, "a.txt"))).isEqualTo("abc\r\n"); // there is no .hgeol and [patterns] from the configuration is not read
         } finally {
             SafeFiles.deleteTree(work);
         }

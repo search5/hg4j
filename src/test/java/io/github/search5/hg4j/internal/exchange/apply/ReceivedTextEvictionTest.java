@@ -28,9 +28,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * manifest 검사 비용을 재다 찾은 결함: 받는 글의 메모리 캐시가 차서 밀려난 개정이 뒤 개정의 delta 바탕(sparse-revlog 의
- * snapshot)이 되면, inline revlog 가 요청 도중 분리된 뒤에는 저장소의 옛 색인에 그 개정이 없어 정상 번들이 "unknown delta base" 로
- * 거절되었다. 캐시를 작게 줄여 같은 모양을 빠르게 만든다.
+ * Regression test for a defect found while measuring manifest check cost: when a revision evicted from the in-memory cache of received texts later served as the delta base of another revision (a sparse-revlog
+ * snapshot), and the inline revlog was split during the request, the repository's old index no longer contained that revision, so a valid bundle was rejected with "unknown delta base".
+ * Shrinking the cache reproduces the same situation quickly.
  */
 @Tag("slow")
 class ReceivedTextEvictionTest {

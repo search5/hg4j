@@ -28,8 +28,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * S01 F-37b: 바탕이 커서 흘려 적용하는 길로 가는 검열 개정도 판 01, 02 에서 {@code 0x8000} 표시를 되살려 받는다(실제 hg 의
- * {@code unbundle} 은 받는다). 바탕은 흘림 길의 문턱(8 MiB)보다 크다.
+ * S01 F-37b: a censored revision whose base is large enough to take the streaming-apply path is also received with its {@code 0x8000} flag restored, for
+ * versions 01 and 02 (real hg's {@code unbundle} accepts it). The base is larger than the threshold of the streaming path (8 MiB).
  */
 class LargeBaseCensoredReceiveHgTest {
     private Path tmp;
@@ -49,7 +49,7 @@ class LargeBaseCensoredReceiveHgTest {
         assertThat(out.rc()).as(out.out()).isZero();
     }
 
-    /** 같은 모양을 HTTP push 로 받는다(wire 수신 길). */
+    /** The same shape received by HTTP push (the wire receive path). */
     @org.junit.jupiter.api.Test
     void aCensoredRevisionOnALargeBaseIsReceivedByPush() throws Exception {
         assumeThat(TestHg.available()).isTrue();

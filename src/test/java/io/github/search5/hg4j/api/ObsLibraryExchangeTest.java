@@ -38,7 +38,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S17 U5: 라이브러리의 pull, bundle, unbundle 이 marker 를 주고받는다(RT-19, RT-20, RT-48, RT-50, RT-61). 상대와 정답은 실제 hg 7.2.
+ * S17 U5: the library's pull, bundle and unbundle exchange markers (RT-19, RT-20, RT-48, RT-50, RT-61). The peer and the expected answers come from real hg 7.2.
  */
 @Tag("serial")
 class ObsLibraryExchangeTest {
@@ -67,7 +67,7 @@ class ObsLibraryExchangeTest {
         must(src, "add", "h");
         must(src, "commit", "-m", "c", "-u", "t", "-d", "0 0");
         c = hg(src, "log", "-r", "2", "-T", "{node}");
-        // 두 개정 모두 draft 로 남기려고 publish 를 끈다
+        // publishing is turned off so that both revisions stay draft
         Files.writeString(src.resolve(".hg/hgrc"), "[phases]\npublish = false\n");
     }
 
@@ -140,7 +140,7 @@ class ObsLibraryExchangeTest {
             assertThat(dstMarkers(dst)).isEqualTo(dstMarkers(src)).contains(b).contains(c);
             assertThat(hg(dst, "--config", EVO, "--hidden", "log", "-r", "obsolete()", "-T", "{node}")).isEqualTo(b);
             PullResult third = h.pull().setSource(pullUrl(serve)).call();
-            assertThat(third.obsMarkers().newMarkers()).isZero(); // 이미 있는 marker 는 세지 않는다
+            assertThat(third.obsMarkers().newMarkers()).isZero(); // markers that already exist are not counted
             assertThat(third.obsMarkers().obsoletedChangesets()).isZero();
         }
     }
@@ -151,7 +151,7 @@ class ObsLibraryExchangeTest {
         Path dst = emptyRepo("dst");
         try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(work, src, List.of(EVO)); Hg h = open(dst, true, null)) {
             PullResult r = h.pull().setSource(pullUrl(serve)).call();
-            assertThat(r.newNodes()).hasSize(2); // b 는 숨겨져 오지 않는다
+            assertThat(r.newNodes()).hasSize(2); // b is hidden and does not come over
             assertThat(r.obsMarkers().newMarkers()).isEqualTo(1);
             assertThat(dstMarkers(dst)).contains(c);
         }
@@ -166,7 +166,7 @@ class ObsLibraryExchangeTest {
             PullResult r = h.pull().setSource(pullUrl(serve)).call();
             assertThat(r.obsMarkers().newMarkers()).isZero();
             assertThat(obsSize(dst)).isZero();
-            // 호출마다 켤 수 있다
+            // can be turned on per call
             PullResult on = h.pull().setSource(pullUrl(serve)).setEvolutionExchange(true).call();
             assertThat(on.obsMarkers().newMarkers()).isEqualTo(1);
         }
@@ -199,7 +199,7 @@ class ObsLibraryExchangeTest {
         try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(work, src, List.of(EVO)); Hg h = open(dst, true, limits)) {
             assertThatThrownBy(() -> h.pull().setSource(pullUrl(serve)).call()).isInstanceOf(HgLimitException.class);
             assertThat(obsSize(dst)).isZero();
-            assertThat(hg(dst, "log", "-T", "{node}\n")).isEmpty(); // 같은 transaction 이므로 changeset 도 들어오지 않는다
+            assertThat(hg(dst, "log", "-T", "{node}\n")).isEmpty(); // it is the same transaction, so the changeset does not come in either
         }
     }
 
@@ -244,7 +244,7 @@ class ObsLibraryExchangeTest {
         Path viaSpec = work.resolve("spec.hg");
         try (Hg h = open(src, true, null)) {
             var r0 = h.bundle().setOutput(plain).setAll(true).setSpec(io.github.search5.hg4j.transport.BundleSpec.parse("none-v2")).call();
-            assertThat(r0.changesetCount()).isEqualTo(2); // 숨은 b 는 담지 않는다(EV-11a)
+            assertThat(r0.changesetCount()).isEqualTo(2); // the hidden b is not included (EV-11a)
             assertThat(hg(work, "debugbundle", plain.toString())).doesNotContain("obsmarkers");
             var r1 = h.bundle().setOutput(withObs).setAll(true).setObsolescence(true)
                     .setSpec(io.github.search5.hg4j.transport.BundleSpec.parse("none-v2")).call();
@@ -255,9 +255,9 @@ class ObsLibraryExchangeTest {
             assertThat(r2.spec().asString()).contains("obsolescence=yes");
             assertThat(hg(work, "debugbundle", viaSpec.toString())).contains("obsmarkers");
         }
-        // hg 가 만든 같은 장면의 파일과 marker 줄이 같다
+        // the file and the marker lines match those of the same scene built by hg
         assertThat(hg(work, "debugbundle", withObs.toString())).isEqualTo(hg(work, "debugbundle", markerBundle("hg.hg", true).toString()));
-        // 라이브러리가 만든 파일을 hg 가 받는다
+        // hg accepts the file the library built
         Path dst = emptyRepo("recv");
         must(dst, "--config", EVO, "unbundle", withObs.toString());
         assertThat(dstMarkers(dst)).contains(c);

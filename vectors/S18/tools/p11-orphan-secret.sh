@@ -1,4 +1,4 @@
-# 가려짐 계산은 범위(secret)와 무관: 후손이 secret 이면 obsolete 조상은 안 가려진다(저장소 r5).
+# Hiding is computed independently of the scope (secret): an obsolete ancestor stays visible while a descendant is secret (repository r5).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; rm -rf $B/r5; cp -r $B/r.pristine $B/r5; cd $B/r5
 H update -q 1; echo o40 > o40; H add o40; H commit -q -d "1040 0" -m o40
 H update -q 33; echo o41 > o41; H add o41; H commit -q -d "1041 0" -m o41; H phase -q --force --secret -r 34

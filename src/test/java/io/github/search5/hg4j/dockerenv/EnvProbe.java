@@ -24,7 +24,7 @@ import org.apache.catalina.Context;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.startup.Tomcat;
 
-/** 컨테이너 안에서 이 라이브러리를 돌리는 작은 실행 파일(시험 전용). 결과는 한 줄씩 표준 출력에 쓴다. */
+/** Small executable that runs this library inside a container (test only). Writes its result to standard output, one line at a time. */
 public final class EnvProbe {
     private EnvProbe() {}
 

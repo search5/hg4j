@@ -33,8 +33,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S15 V-9: 개정이 아주 많은 파일 하나를 검사하는 동안에도 취소를 묻는다. 파일이 하나뿐이면 파일마다 묻는 확인은 한 번뿐이므로,
- * 파일 단계가 시작된 뒤 둘째 확인에서 취소를 알리면 개정 루프 안의 확인(1024 개정마다)이 없는 구현은 취소되지 않고 끝난다.
+ * S15 V-9: {@code verify} polls for cancellation even while checking a single file with a very large number of revisions. With one
+ * file, the per-file cancellation check runs only once, so reporting cancellation at the second poll after the file phase begins
+ * only stops an implementation that also polls inside the revision loop (every 1024 revisions); any other implementation would run
+ * to completion.
  */
 class VerifyOneFileCancelTest {
     @Test

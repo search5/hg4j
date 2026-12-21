@@ -41,9 +41,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S09 정답 {@code local.json.xz} 의 {@code ssh} 7세션(largefiles 명령 틀: getlfile, statlfile, putlfile, lheads)을
- * {@code HgSshServer} 에 입력 바이트로 넣어 표준 출력 바이트와 끝의 {@code .hg/largefiles} 객체(이름과 SHA-256)를 견준다.
- * 한 세션만: 환경 변수 {@code S09_ONLY=<이름 일부>}.
+ * Feeds the 7 {@code ssh} sessions of the S09 recorded {@code local.json.xz} (the largefiles command frames: getlfile,
+ * statlfile, putlfile, lheads) to {@code HgSshServer} as input bytes and compares the standard output bytes and the
+ * resulting {@code .hg/largefiles} objects (names and SHA-256). To run a single session, set the environment variable
+ * {@code S09_ONLY=<part of a session name>}.
  */
 class S09SshVectorTest {
     @Test

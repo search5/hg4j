@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** obsolete 여부를 묻는 읽기가 marker 객체를 모두 쥐지 않는다: marker 40만 개 저장소의 읽기 8개를 동시에 쥔다. */
+/** A read that asks which revisions are obsolete does not keep every marker object alive: eight reads of a store with 400,000 markers are held open at the same time. */
 @Tag("heavy")
 class ObsoleteBitsHeavyTest {
     @Test

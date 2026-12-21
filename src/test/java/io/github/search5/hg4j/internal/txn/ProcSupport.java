@@ -40,13 +40,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * 두 프로세스 시험(V05)의 도구: 실제 hg 를 백그라운드로 띄우고(메모리 4GB 제한), 다른 JVM 에서 라이브러리 작업을 돌리고,
- * {@code strace} 로 N 번째 파일 변경 시스템 호출에서 프로세스를 SIGKILL 로 죽인다(전원 손실 모사).
+ * Tools for two-process tests (V05): start real hg in the background (4 GB memory limit), run library operations in another JVM,
+ * and kill the process with SIGKILL at the N-th file-changing system call using {@code strace} (power-loss simulation).
  */
 final class ProcSupport {
     static final String HG = "/usr/bin/hg";
     static final String RUST = System.getProperty("user.home") + "/.cache/hg4j/hg-rust-7.2.4/bin/hg";
-    /** 저장소를 바꾸는 시스템 호출들(쓰기, 이름 바꾸기, 지우기, 자르기, 링크, 폴더). strace 의 N 번째 일치에서 죽인다. */
+    /** System calls that change a repository (write, rename, delete, truncate, link, directory). The process is killed at the N-th strace match. */
     static final String MUTATING = "write,pwrite64,rename,renameat,renameat2,unlink,unlinkat,ftruncate,truncate,symlink,symlinkat,"
             + "link,linkat,mkdir,mkdirat,fsync,fdatasync";
     static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -67,16 +67,16 @@ final class ProcSupport {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** 로컬 원본 pull 을 허락한 {@link #options()}. */
+    /** {@link #options()} that allows pulling from a local source. */
     static OpenOptions localPullOptions() {
         return OpenOptions.defaults().environment(HgEnvironment.builder()
                 .addressPolicy(io.github.search5.hg4j.transport.AddressPolicy.builder().allowLocalSources(true).build())
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    // ---- 실제 hg 프로세스 ----
+    // ---- real hg process ----
 
-    /** hg 명령 줄(ulimit 후 exec; 시작한 프로세스의 pid 가 곧 hg 의 pid). */
+    /** The hg command line (exec after ulimit; the pid of the started process is hg's pid). */
     static List<String> hgCommand(String... args) {
         return hgCommandWith(HG, args);
     }
@@ -96,7 +96,7 @@ final class ProcSupport {
         return pb;
     }
 
-    /** 끝날 때까지 기다리는 hg 한 번 실행. 출력은 표준 출력과 오류의 합. */
+    /** One hg run that waits until it ends. The output is standard output and error combined. */
     record Out(int rc, String out) {}
 
     static Out hg(Path cwd, String... args) throws IOException, InterruptedException {
@@ -117,12 +117,12 @@ final class ProcSupport {
         return new Out(p.exitValue(), new String(o, StandardCharsets.UTF_8));
     }
 
-    /** 출력을 파일로 보내는 백그라운드 hg. */
+    /** Background hg whose output goes to a file. */
     static Process hgBackground(Path cwd, Path log, String... args) throws IOException {
         return env(new ProcessBuilder(hgCommand(args)), cwd).redirectOutput(log.toFile()).start();
     }
 
-    /** hg 의 훅 명령: 표지 파일을 만들고 go 파일이 생길 때까지(최대 60초) 기다린다. */
+    /** An hg hook command: creates a marker file and waits (up to 60 seconds) until the go file appears. */
     static String holdHook(Path script, Path mark, Path go) throws IOException {
         Files.writeString(script, "#!/bin/bash\ntouch \"$1\"\nfor i in $(seq 1 1200); do [ -e \"$2\" ] && exit 0; sleep 0.05; done\nexit 1\n");
         script.toFile().setExecutable(true);
@@ -139,7 +139,7 @@ final class ProcSupport {
         }
     }
 
-    // ---- 라이브러리 JVM ----
+    // ---- library JVM ----
 
     static List<String> javaCommand(Class<?> main, String... args) {
         List<String> cmd = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx256m",
@@ -169,7 +169,7 @@ final class ProcSupport {
         return c;
     }
 
-    /** 명령이 일으키는 파일 변경 호출의 수(죽일 수 있는 지점의 수). */
+    /** Number of file-changing calls the command makes (the number of possible kill points). */
     static int countMutations(Path cwd, Path log, List<String> cmd) throws IOException, InterruptedException {
         Out o = run(env(new ProcessBuilder(straceCommand(log, 0, cmd)), cwd), 300);
         if (o.rc() != 0) {
@@ -191,12 +191,12 @@ final class ProcSupport {
         return n;
     }
 
-    /** N 번째 호출에서 죽이고 종료 상태를 돌려준다(죽었으면 137, 못 죽었으면 명령의 상태). */
+    /** Kills at the N-th call and returns the exit status (137 if killed, otherwise the command's status). */
     static int killedAt(Path cwd, Path log, int n, List<String> cmd) throws IOException, InterruptedException {
         return run(env(new ProcessBuilder(straceCommand(log, n, cmd)), cwd), 300).rc();
     }
 
-    // ---- 저장소 모양 ----
+    // ---- repository shape ----
 
     static void copyTree(Path from, Path to) throws IOException {
         try (Stream<Path> s = Files.walk(from)) {
@@ -213,7 +213,7 @@ final class ProcSupport {
         }
     }
 
-    /** {@code .hg} 아래 일반 파일의 내용(상대 경로 -> 바이트). 잠금 링크는 {@code @링크 대상} 으로 따로 적는다. */
+    /** Contents of regular files under {@code .hg} (relative path to bytes). A lock link is recorded separately as {@code @link target}. */
     static Map<String, byte[]> files(Path repoRoot) throws IOException {
         Map<String, byte[]> m = new TreeMap<>();
         Path hg = repoRoot.resolve(".hg");
@@ -230,19 +230,19 @@ final class ProcSupport {
         return m;
     }
 
-    /** 되돌린 뒤 비교에서 빼는 파일: 캐시, 잠금, undo 와 설명, 임시 파일, 마지막 메시지, 작업 사본의 dirstate, journal 줄에 못 오른 백업 사본(A-46 의 허용 차이). */
+    /** Files excluded from the comparison after a rollback: caches, locks, undo and its description, temporary files, the last message, the working copy dirstate, and backup copies that never reached a journal line (the allowed difference of A-46). */
     static boolean volatileFile(String rel) {
         return rel.startsWith("cache/") || rel.startsWith("wcache/") || rel.startsWith("@") || rel.equals("last-message.txt")
                 || rel.startsWith("store/undo") || rel.startsWith("undo") || rel.equals("journal.desc") || rel.endsWith("~")
                 || rel.endsWith(".bck") || rel.equals("dirstate");
     }
 
-    /** 두 저장소의 {@code .hg} 를 비교한다(빈 파일과 fncache 줄 순서는 무시). 다르면 설명, 같으면 null. */
+    /** Compares the {@code .hg} of two repositories (empty files and the order of fncache lines are ignored). Returns a description if they differ, null if equal. */
     static String diff(Map<String, byte[]> a, Map<String, byte[]> b) {
         return diff(a, b, false);
     }
 
-    /** {@code nodemap} 면 nodemap 도킷과 데이터 파일은 비교하지 않는다(쓰이지 않은 데이터 파일이 남는 것은 허용, A-46, A-79). */
+    /** With {@code nodemap}, the nodemap docket and data files are not compared (an unused data file being left over is allowed, A-46, A-79). */
     static String diff(Map<String, byte[]> a, Map<String, byte[]> b, boolean nodemap) {
         StringBuilder sb = new StringBuilder();
         List<String> keys = new ArrayList<>(a.keySet());
@@ -287,7 +287,7 @@ final class ProcSupport {
         return l;
     }
 
-    // ---- 라이브러리 쪽 일 ----
+    // ---- work done on the library side ----
 
     static NodeId libCommit(Hg hg, NodeId parent, String path, String text, HgHooks hooks) throws Exception {
         var c = hg.commit().setParent(parent == null ? new ParentSpec.Root() : new ParentSpec.Node(parent)).setUser(USER)
@@ -300,8 +300,8 @@ final class ProcSupport {
     }
 
     /**
-     * 나란히 받기처럼 목록 줄의 순위가 적은 순서와 반대인 트랜잭션: 있던 {@code data/a.i} 에 덧붙이고 새 {@code data/n.i} 를 만든 뒤 닫는다
-     * (닫을 때 {@code journal.ordered} 를 거친다).
+     * A transaction whose list-line rank is the reverse of the written order, like a parallel receive: appends to the existing {@code data/a.i}, creates a new {@code data/n.i} and closes
+     * (going through {@code journal.ordered} at close).
      */
     static void reorderedCommit(Path repo) throws IOException {
         try (Transaction tx = Transaction.open(io.github.search5.hg4j.internal.store.RepoLayout.open(repo), "unbundle", List.of(), 0)) {
@@ -315,12 +315,12 @@ final class ProcSupport {
     }
 
     /**
-     * 다른 JVM 의 진입점. 방식:
-     * {@code commit <저장소> <파일>}, {@code bookmark <저장소> <이름>}(tip 으로 옮김), {@code phase <저장소>}(tip 을 secret 으로),
-     * {@code loop <저장소> <접두> <개수>}, {@code lock <저장소> <표지> <go>}(store 잠금을 쥐고 표지를 만든 뒤 go 가 생기면 놓고 끝),
-     * {@code lockhalt <저장소> <표지>}(store 잠금을 쥐고 표지를 만든 뒤 {@code halt}), {@code hold <저장소> <표지> <go> <close|reject|halt>}
-     * (트랜잭션을 닫기 직전에 멈춘다), {@code rollback <저장소>}, {@code recover <저장소>},
-     * {@code pull <저장소> <원본>}, {@code unbundle <저장소> <파일>}, {@code reorder <저장소>}, {@code sshpush <저장소> <판 01 bundle>}, {@code merge <저장소> <p1> <p2>}, {@code squash <저장소> <p1> <p2>}, {@code graft <저장소> <대상> <원본>}.
+     * Entry point of the other JVM. Modes:
+     * {@code commit <repo> <file>}, {@code bookmark <repo> <name>} (moves it to tip), {@code phase <repo>} (makes tip secret),
+     * {@code loop <repo> <prefix> <count>}, {@code lock <repo> <marker> <go>} (holds the store lock, creates the marker, releases and exits once go appears),
+     * {@code lockhalt <repo> <marker>} (holds the store lock, creates the marker, then {@code halt}), {@code hold <repo> <marker> <go> <close|reject|halt>}
+     * (stops just before closing the transaction), {@code rollback <repo>}, {@code recover <repo>},
+     * {@code pull <repo> <source>}, {@code unbundle <repo> <file>}, {@code reorder <repo>}, {@code sshpush <repo> <version 01 bundle>}, {@code merge <repo> <p1> <p2>}, {@code squash <repo> <p1> <p2>}, {@code graft <repo> <dest> <source>}.
      */
     public static final class Child {
         private Child() {}
@@ -425,7 +425,7 @@ final class ProcSupport {
                     }
                 }
                 case "sshpush" -> {
-                    // SSH 서버의 unbundle 받기(force); 몸통은 bundle 파일 하나를 한 조각으로
+                    // the SSH server receiving an unbundle (force); the body is one bundle file as a single chunk
                     Path body = Path.of(a[2]);
                     try (Hg hg = Hg.open(repo, options()); java.io.InputStream file = Files.newInputStream(body)) {
                         java.util.function.Function<String, java.io.InputStream> text =

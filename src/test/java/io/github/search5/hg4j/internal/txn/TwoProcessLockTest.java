@@ -43,8 +43,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 두 프로세스 경쟁(S02 A-4~A-18, A-43, A-87; V05): 실제 hg 7.2 프로세스와 이 라이브러리(다른 JVM 이거나 이 시험 JVM)가 같은 저장소의
- * 잠금을 다툰다. 잠금 파일 형식의 상호 인식, 기다림과 시간 초과, 죽은 쪽의 낡은 잠금과 {@code journal} 의 서로 읽기.
+ * Two-process race (S02 A-4 to A-18, A-43, A-87; V05): a real hg 7.2 process and this library (another JVM or the test JVM) contend for the same repository's
+ * lock. Covers mutual recognition of the lock file format, waiting and timeouts, and each side reading the stale lock and {@code journal} of a dead one.
  */
 @Tag("serial")
 class TwoProcessLockTest {
@@ -112,7 +112,7 @@ class TwoProcessLockTest {
                 assertThat(RepoLock.ownerOf(lock)).contains(want);
                 assertThat(RepoLock.isStale(want)).as("살아 있는 hg 의 잠금은 낡지 않음").isFalse();
             }
-            // 기다리지 않는 쪽은 LOCKED, 소유자 문자열은 hg 의 것
+            // the non-waiting side gets LOCKED, and the owner string is hg's
             assertThatThrownBy(() -> RepoLock.acquire(repo.resolve(".hg/store/lock"), 0)).isInstanceOfSatisfying(TxnException.class,
                     e -> {
                         assertThat(e.kind()).isEqualTo(HgErrorKind.LOCKED);
@@ -125,7 +125,7 @@ class TwoProcessLockTest {
             }
             assertThat(hg.isAlive()).as("거절당한 쪽이 hg 의 잠금을 건드리지 않음").isTrue();
             assertThat(Files.readSymbolicLink(repo.resolve(".hg/store/lock")).toString()).isEqualTo(want);
-            // 기다리는 쪽은 hg 가 끝나면 이어서 성공한다(A-12)
+            // the waiting side continues and succeeds once hg finishes (A-12)
             Future<NodeId> f = ex.submit(() -> {
                 try (Hg lib = Hg.open(repo, waiting(Duration.ofSeconds(60)))) {
                     return ProcSupport.libCommit(lib, lib.tip().call(), "lib.txt", "lib\n", null);
@@ -199,8 +199,8 @@ class TwoProcessLockTest {
     }
 
     /**
-     * 경고에 실리면 안 되는 실행 환경의 값: 호스트 이름(소유자 문자열의 호스트 부분과 호스트 이름 조회 결과), 사용자 이름, 프로세스 번호.
-     * 우연히 일치할 수 있도록 세 글자보다 짧은 값은 뺀다.
+     * Execution-environment values that must not appear in a warning: the host name (the host part of the owner string and the host name lookup result), the user name and the process number.
+ * Values shorter than three characters are dropped so that they cannot match by accident.
      */
     private static java.util.Set<String> environmentIdentifiers() {
         java.util.Set<String> values = new java.util.LinkedHashSet<>();
@@ -209,7 +209,7 @@ class TwoProcessLockTest {
         try {
             values.add(java.net.InetAddress.getLocalHost().getHostName());
         } catch (java.net.UnknownHostException ignored) {
-            // 호스트 이름을 얻지 못하면 소유자 문자열의 호스트 부분만 쓴다
+            // if the host name cannot be obtained, only the host part of the owner string is used
         }
         values.add(System.getProperty("user.name"));
         values.add(Long.toString(ProcessHandle.current().pid()));
@@ -220,7 +220,7 @@ class TwoProcessLockTest {
     @Test
     void libraryWaitingOnHgsLockIsSilentWhenUiTimeoutWarnIsNegativeAndTalksAtOnceByDefault() throws Exception {
         assertThat(eventsWhileWaitingOnHg("-1", 1200)).isEmpty();
-        // 기본(0)은 기다리기 시작하자마자 알린다(실제 hg 도 첫 시도 직후 0.1초 안에 알림)
+        // the default (0) notifies as soon as waiting starts (real hg also notifies within 0.1 second after the first attempt)
         var events = eventsWhileWaitingOnHg(null, 1200);
         assertThat(events).extracting(e -> e.attributes().get("lock.kind") + ":" + e.message().split(" ")[0]).containsExactly("wlock:waiting", "wlock:got");
         assertThat(events.get(0).attributes().get("lock.seconds")).isEqualTo("0");
@@ -242,12 +242,12 @@ class TwoProcessLockTest {
             ProcSupport.Out o = ProcSupport.hg(repo, "commit", "-m", "from-hg", "--config", "ui.timeout=1");
             assertThat(o.rc()).as(o.out()).isEqualTo(255);
             assertThat(o.out()).contains("timed out waiting for lock held by '" + owner + "'");
-            // hg 가 보낸 경고: 호스트와 pid 를 우리 소유자 문자열에서 알아본다(ui.timeout.warn)
+            // the warning hg sent: the host and pid are recognized from our owner string (ui.timeout.warn)
             ProcSupport.Out w = ProcSupport.hg(repo, "commit", "-m", "from-hg", "--config", "ui.timeout=3", "--config", "ui.timeout.warn=1");
             assertThat(w.rc()).isEqualTo(255);
             String host = owner.substring(0, owner.lastIndexOf(':'));
             assertThat(w.out()).contains("waiting for lock on").contains("held by process '" + lib.pid() + "' on host '" + host + "'");
-            // 기다리는 hg 는 우리가 닫으면 이어서 성공한다
+            // the waiting hg continues and succeeds once we close
             waiter = ProcSupport.hgBackground(repo, root.resolve("waiter.log"), "commit", "-m", "from-hg", "--config", "ui.timeout=60");
             Thread.sleep(800);
             assertThat(waiter.isAlive()).isTrue();
@@ -344,7 +344,7 @@ class TwoProcessLockTest {
         String self = RepoLock.selfOwner();
         Path lock = repo.resolve(".hg/store/lock");
         Path brk = repo.resolve(".hg/store/lock.break");
-        // 죽은 소유자의 잠금과 죽은 소유자의 .break: 둘 다 정리하고 진행
+        // the lock of a dead owner and the .break of a dead owner: both are cleaned up and it proceeds
         for (String who : new String[] {"hg", "lib"}) {
             Files.createSymbolicLink(lock, Path.of(dead));
             Files.createSymbolicLink(brk, Path.of(dead));
@@ -352,7 +352,7 @@ class TwoProcessLockTest {
             assertThat(Files.exists(lock, LinkOption.NOFOLLOW_LINKS)).isFalse();
             assertThat(Files.exists(brk, LinkOption.NOFOLLOW_LINKS)).as(who + " 가 .break 를 정리").isFalse();
         }
-        // 일반 파일 잠금(A-6): 죽은 소유자는 낡은 것으로 깨고, 살아 있는 소유자(자기 JVM 의 부모가 아닌 별도 프로세스)는 기다린다
+        // regular file lock (A-6): a dead owner is broken as stale, while a live owner (a separate process, not the parent of this JVM) is waited for
         for (String who : new String[] {"hg", "lib"}) {
             Files.writeString(lock, dead);
             commitBy(who, "dead-file-" + who);
@@ -367,7 +367,7 @@ class TwoProcessLockTest {
             assertThat(o.out()).contains("timed out waiting for lock held by '" + live + "'");
             assertThatThrownBy(() -> RepoLock.acquire(lock, 300)).isInstanceOfSatisfying(TxnException.class,
                     e -> assertThat(e.owner()).isEqualTo(live));
-            // 낡은 잠금 + 살아 있는 소유자의 .break: 둘 다 깨지 않는다, 오류의 소유자는 대상 잠금의 것(A-9)
+            // stale lock plus a .break of a live owner: neither is broken, and the owner in the error is the target lock's (A-9)
             Files.delete(lock);
             Files.createSymbolicLink(lock, Path.of(dead));
             Files.createSymbolicLink(brk, Path.of(live));

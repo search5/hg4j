@@ -29,13 +29,14 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-02(S08 3절 R-12, R-13, R-13a, R-25): ssh 주소의 모양(host 가 빔, user 가 빔, 주소 안의 비밀번호, IPv6 대괄호,
- * 끝에 {@code :} 만 있고 port 가 빔, port 0 이나 65536, 퍼센트 인코딩된 {@code @}, 경로의 퍼센트 인코딩과 공백)을 실제 hg 7.2 가 가짜
- * {@code ssh}(받은 인자를 기록하고 바로 끝나는 스크립트)에 넘기는 사용자와 host, port, 원격 경로와 견준다. hg 가 ssh 를 부르지
- * 않고 거절하면 우리도 거절해야 한다. 우리가 hg 보다 엄격하거나 다르게 가기로 한 모양은 {@link #DIFFERENT} 에 이유와 함께 적는다.
+ * Read-rule candidate R3b2-02 (S08 section 3, R-12, R-13, R-13a, R-25): shapes of ssh URLs (empty host, empty user, a password in the URL,
+ * IPv6 brackets, a trailing {@code :} with an empty port, port 0 or 65536, a percent-encoded {@code @}, percent-encoding and spaces in the path).
+ * For each shape, compares the user, host, port and remote path we use with those real hg 7.2 passes to a fake {@code ssh} (a script that records
+ * its arguments and exits at once). When hg rejects without invoking ssh, we must reject too. Shapes where we are stricter than hg or
+ * deliberately differ are listed in {@link #DIFFERENT} with the reason.
  */
 class SshUrlShapesHgTest {
-    /** 우리가 다르게 가는 모양(S08 R-13a 의 더 엄격한 규칙 또는 정규화). hg 는 값을 그대로 ssh 에 넘긴다. */
+    /** Shapes where we differ (the stricter rules or normalization of S08 R-13a); hg passes the value to ssh unchanged. */
     private static final Map<String, String> DIFFERENT = Map.ofEntries(
             Map.entry("ssh://@h/x", "빈 user 거절(R-13a)"), Map.entry("ssh://[::1]/x", "대괄호 없이 host 로 줌(같은 주소)"),
             Map.entry("ssh://[::1]:2222/x", "대괄호 없이 host 로 줌(같은 주소)"), Map.entry("ssh://h:/x", "빈 port 거절(R-13a)"),
@@ -83,7 +84,7 @@ class SshUrlShapesHgTest {
         return new Seen(host, port, cmd);
     }
 
-    /** S08 R-13b: 비밀번호가 든 주소는 거절하고, 오류 글과 원인 사슬 어디에도 비밀번호를 싣지 않는다. */
+    /** S08 R-13b: a URL that carries a password is rejected, and the password appears neither in the error text nor anywhere in the cause chain. */
     @Test
     void passwordInSshAddressIsRefusedWithoutEchoingIt() {
         for (String url : new String[] {"ssh://u:s3cretWord@h/x", "ssh://:s3cretWord@h/x", "ssh://u:s3cretWord@h:22/x"}) {

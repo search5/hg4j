@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S16 Z-5, L-6: 잠깐 사는 스레드에서 압축과 해제를 되풀이해도 native 메모리가 스레드 수만큼 늘지 않는다. */
+/** S16 Z-5, L-6: repeated compression and decompression on short-lived threads does not make native memory grow with the number of threads. */
 @Tag("heavy")
 class ZstdThreadChurnHeavyTest {
     private static long residentKiB() throws Exception {

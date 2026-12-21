@@ -40,8 +40,9 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * SEC(S05 W-3, S06 T-7, S07 R-73, S16 R-2): 망가진 저장소와 설정에서 익명과 인증 사용자의 요청에 대한 답(상태, 머리, 본문, SSH 두 흐름)에 서버 파일
- * 경로, 예외 이름, 호출 흔적이 나가지 않는다.
+ * SEC (S05 W-3, S06 T-7, S07 R-73, S16 R-2): with a broken repository or configuration, the answers to anonymous and
+ * authenticated requests (status, headers, body, and both SSH flows) never expose a server file path, an exception
+ * class name or a stack trace.
  */
 class SecErrorLeakTest {
     private static final List<String> FORBIDDEN = List.of("Exception", "\tat ", "io.github.search5", "java.nio", "java.io.", ".java:");
@@ -126,7 +127,7 @@ class SecErrorLeakTest {
     }
 
     private static void restore(Path dir) throws IOException {
-        // 시험 폴더를 지울 수 있게 권한을 되돌린다(바깥부터)
+        // Restore permissions, outermost directory first, so the test folder can be deleted
         try (Stream<Path> s = Files.list(dir)) {
             for (Path p : s.toList()) {
                 if (!Files.isSymbolicLink(p)) {
@@ -144,7 +145,7 @@ class SecErrorLeakTest {
     private static final String ZERO = "0".repeat(40);
     private static final String OID = "a".repeat(64);
 
-    /** 정답 저장소의 복사본에 커밋 하나를 더해 만든 진짜 push 몸통(bundle2, bundle1)과 그 부모 node. */
+    /** A genuine push body (bundle2 and bundle1 forms) built by adding one commit to a copy of the reference repository, together with that commit's parent node. */
     private record Push(byte[] bundle2, byte[] bundle1, String tip) {}
 
     private static Push push;
@@ -247,7 +248,7 @@ class SecErrorLeakTest {
                                 } catch (java.net.http.HttpTimeoutException e) {
                                     leaks.add("응답 없음(8초): " + what);
                                 } catch (IOException e) {
-                                    // 응답이 끊긴 것은 누출이 아니다
+                                    // A dropped response is not a leak
                                 }
                             }
                         }
@@ -290,7 +291,7 @@ class SecErrorLeakTest {
                             HgSshServer.builder(fx.hg, HgServerPolicy.defaults()).build()
                                     .handle(new ByteArrayInputStream(s.getBytes(StandardCharsets.ISO_8859_1)), out, err, false);
                         } catch (IOException e) {
-                            // 응용에 던지는 입출력 오류는 클라이언트로 가지 않는다
+                            // An I/O error thrown to the embedding application never reaches the client
                         }
                         try {
                             check(d.getKey() + " " + s.replace('\n', '|'), out.toString(StandardCharsets.ISO_8859_1) + "\n--\n"

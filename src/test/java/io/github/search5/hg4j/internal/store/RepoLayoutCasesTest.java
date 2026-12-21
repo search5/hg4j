@@ -30,9 +30,12 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S01 1절: requires 수락과 거절 사례(cases.json 의 requires 43건). 정답은 hg 없이 확인하는 사례이다. */
+/**
+ * S01 section 1: cases where requires is accepted or rejected (the 43 requires cases of cases.json). The expected
+ * values are checked without hg.
+ */
 class RepoLayoutCasesTest {
-    /** 재생기의 판정 낱말: ok, corrupt(F-3), unsupported(F-6, F-7), error(그 밖). */
+    /** The replay's verdict word: ok, corrupt (F-3), unsupported (F-6, F-7), or error (anything else). */
     static String classify(RepoFormatException e) {
         return switch (e.kind()) {
             case CORRUPT -> e.getMessage().contains("requires file is corrupt") ? "corrupt" : "error";

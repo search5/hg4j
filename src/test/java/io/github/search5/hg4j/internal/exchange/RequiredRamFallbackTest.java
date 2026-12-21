@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
-/** {@code /proc} 이 없는 운영체제의 물리 메모리 대체 경로. */
+/** Physical-memory fallback used on operating systems without {@code /proc}. */
 class RequiredRamFallbackTest {
     @Test
     void withoutMeminfoTheJdkAnswers() {

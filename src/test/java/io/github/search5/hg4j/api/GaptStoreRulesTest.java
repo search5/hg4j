@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 저장 규칙의 시험 공백: S01 F-77(nodemap 데이터에 덧붙일 때의 하드 링크), S07 R-102(저장 파일 증가). */
+/** Test coverage gaps in storage rules: S01 F-77 (hard links when appending to nodemap data) and S07 R-102 (growth of stored files). */
 class GaptStoreRulesTest {
     private static void hg(Path cwd, String... args) throws Exception {
         TestHg.Out o = TestHg.run(cwd, args);

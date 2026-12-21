@@ -17,7 +17,7 @@ package io.github.search5.hg4j.internal.admin;
 
 import java.nio.file.Path;
 
-/** 시험이 umask 를 정해 따로 띄우는 JVM 의 진입점: 기본 설정으로 init 한다. */
+/** Entry point of a separate JVM that a test starts under a chosen umask; it runs {@code init} with the default configuration. */
 public final class InitMain {
     private InitMain() {}
 

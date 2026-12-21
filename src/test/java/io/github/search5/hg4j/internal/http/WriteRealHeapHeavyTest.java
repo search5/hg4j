@@ -48,8 +48,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * commit, tag, bookmark, SSH push, LFS batch 에서 주입이 아니라 작은 {@code -Xmx} 로 힙을 실제로 고갈시킨다.
- * 끝은 성공이나 {@code RESOURCE}(SSH 는 거절 답)이고 {@code OutOfMemoryError} 가 밖으로 나가지 않으며 잠금과 journal 이 남지 않는다.
+ * Exhausts the heap for real, with a small {@code -Xmx} rather than fault injection, during commit, tag, bookmark,
+ * SSH push and LFS batch. Each operation must end either in success or in {@code RESOURCE} (for SSH, a rejection
+ * answer), no {@code OutOfMemoryError} may escape, and no lock or journal may be left behind.
  */
 @Tag("heavy")
 class WriteRealHeapHeavyTest {
@@ -97,7 +98,7 @@ class WriteRealHeapHeavyTest {
         }
     }
 
-    /** 별도 JVM: 인자는 모드, 저장소, bundle. 예상 밖의 끝은 0 이 아닌 상태로 끝난다. */
+    /** Entry point of the separate JVM; the arguments are the mode, the repository and the bundle. An unexpected outcome ends the process with a non-zero status. */
     public static void main(String[] args) throws Exception {
         Path repo = Path.of(args[1]);
         try (Hg hg = Hg.open(repo)) {
@@ -136,12 +137,12 @@ class WriteRealHeapHeavyTest {
         System.exit(0);
     }
 
-    /** 객체 10만 개(약 8 MB)의 LFS batch 한 건을 보낸 뒤에도 서버는 답하고 오류가 서블릿으로 나가지 않는다. */
+    /** After a single LFS batch request listing 100,000 objects (about 8 MB), the server still answers and no error escapes into the servlet. */
     private static void lfsBatch(Hg hg) throws Exception {
         java.util.concurrent.atomic.AtomicReference<Throwable> escaped = new java.util.concurrent.atomic.AtomicReference<>();
         io.github.search5.hg4j.server.HgHttpServer server = io.github.search5.hg4j.server.HgHttpServer
                 .builder(hg, HgServerPolicy.defaults()).build();
-        // 시험 쪽이 힙을 쓰지 않게 파일로 만들어 흘려 보낸다
+        // Build the request body as a file and stream it so the client side does not use heap
         Path body = Files.createTempFile("batch", ".json");
         body.toFile().deleteOnExit();
         try (var w = Files.newBufferedWriter(body, StandardCharsets.US_ASCII)) {
@@ -168,14 +169,14 @@ class WriteRealHeapHeavyTest {
                 try {
                     Files.copy(body, o);
                 } catch (java.io.IOException e) {
-                    // 서버가 먼저 답할 수 있다
+                    // The server may answer before the whole body is sent
                 }
                 byte[] status = s.getInputStream().readNBytes(12);
                 System.out.println("batch=" + new String(status, StandardCharsets.US_ASCII));
                 try {
                     s.getInputStream().transferTo(java.io.OutputStream.nullOutputStream());
                 } catch (java.io.IOException e) {
-                    // 끊김
+                    // Connection dropped
                 }
             }
             if (RawHttp.get(c.port(), "/?cmd=heads").status() != 200) {

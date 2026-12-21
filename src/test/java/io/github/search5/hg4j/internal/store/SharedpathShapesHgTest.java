@@ -28,9 +28,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3-04(S01 F-85~F-90, S03 C-4a): {@code .hg/sharedpath} 의 모양(빈 파일, 공백, 여러 줄, 줄 끝 공백이나 탭, CR, NUL,
- * 존재하지 않는 곳)을 실제 hg 7.2 가 읽는지 거절하는지와 견준다. share 저장소의 {@code sharedpath} 글만 바꾸고 {@code hg log} 의
- * 성패와 {@link RepoLayout#open} 의 성패와 연 저장소 위치를 비교한다. 우리가 hg 보다 엄격한 곳은 {@link #STRICTER}.
+ * Read-rule candidate R3-04 (S01 F-85 to F-90, S03 C-4a): compares whether real hg 7.2 reads or rejects each shape of {@code .hg/sharedpath}
+ * (empty file, whitespace, several lines, trailing space or tab, CR, NUL, a nonexistent target). Only the {@code sharedpath} text of a share
+ * repository is changed, and the outcome of {@code hg log}, the outcome of {@link RepoLayout#open} and the opened location are compared. Cases where this library is stricter than hg are listed in {@link #STRICTER}.
  */
 class SharedpathShapesHgTest {
     private static final Map<String, String> STRICTER = Map.of();

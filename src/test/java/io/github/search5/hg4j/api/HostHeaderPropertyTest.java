@@ -27,9 +27,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 이름 있는 평문 http 원본에 연결할 때 JVM 옵션 {@code -Djdk.httpclient.allowRestrictedHeaders=host} 가 켜져 있으면
- * {@code Host} 머리를 이름(기본 포트가 아니면 {@code 이름:포트})으로 보내고, 꺼져 있으면 검사한 IP 가 {@code Host} 가 된다(안내문의 한계).
- * JDK {@code HttpClient} 는 속성을 클래스 초기화 때 읽으므로 속성마다 별도 JVM 으로 돈다.
+ * When connecting to a named plain-http source, the {@code Host} header is sent as the name (as {@code name:port} for a non-default port) if the JVM option
+ * {@code -Djdk.httpclient.allowRestrictedHeaders=host} is on; if it is off, the vetted IP becomes the {@code Host} (a limitation stated in the user guide).
+ * The JDK {@code HttpClient} reads the property when its class is initialized, so each property setting runs in a separate JVM.
  */
 @Tag("serial")
 class HostHeaderPropertyTest {

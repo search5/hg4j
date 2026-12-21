@@ -24,8 +24,8 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * 번들 libzstd 판 확인(D3b). zstd-jni 는 libzstd 판을 돌려주는 공개 호출이 없고 리눅스 .so 는 판 문구를 지웠다.
- * 그래서 같은 jar 에 든 윈도 amd64 DLL 을 <b>데이터로만</b> 읽어(실행하지 않는다) 판 문구를 단언한다.
+ * Checks the bundled libzstd version (D3b). zstd-jni has no public call that returns the libzstd version, and the Linux {@code .so} has its version string stripped.
+ * So the test reads the Windows amd64 DLL in the same jar <b>as data only</b> (it is never executed) and asserts on the version string found there.
  */
 class ZstdBundledVersionTest {
     private static final String MIN_ZSTD = "1.6.0";

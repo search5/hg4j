@@ -15,7 +15,7 @@
  */
 package io.github.search5.hg4j.internal.http;
 
-/** 임베디드 Jetty 12(ee11) 위의 {@code HgHttpServer}. */
+/** {@code HgHttpServer} on embedded Jetty 12 (ee11). */
 class JettyContainerTest extends ContainerRulesTest {
     @Override
     ContainerFx.Maker maker() {

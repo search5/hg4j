@@ -33,13 +33,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** S05 구현 시험 항목(정답이 없고 명세 문장에서 만든 시험): 요청 틀, 거절, 서버 결정. */
+/** S05 implementation test items (no recorded expectations; tests derived from specification sentences): request framing, rejections, server decisions. */
 class S05RulesTest {
     private static final String XF_HEAD = "0490932dafd6f7ff22e4922c241230552a3f746d";
     private static final String Z = "0".repeat(40);
     private static final WireRequest.Transport HTTP = WireRequest.Transport.HTTP;
 
-    // ---------------------------------------------------------------- W-40 요청 전체의 쓰기 판정
+    // ---------------------------------------------------------------- W-40 write verdict for the whole request
 
     @Test
     void writeClassificationLooksInsideBatch() {
@@ -48,12 +48,12 @@ class S05RulesTest {
         assertThat(WireNames.requiresPush("heads")).isFalse();
         assertThat(batchHasWrite("heads ;pushkey namespace=bookmarks,key=a,old=,new=")).isTrue();
         assertThat(batchHasWrite("heads ;lookup key=tip")).isFalse();
-        // 이스케이프를 푼 뒤의 이름으로 판정한다
+        // The verdict uses the name after unescaping
         assertThat(batchHasWrite("pushkey key=a:cb")).isTrue();
         assertThat(WireCommands.requiresPush("batch")).isFalse();
     }
 
-    /** 운영 경로가 쓰는 해석({@code HttpWire.isWrite} 는 null 을 쓰기로 본다, S06 5.2: 해석할 수 없는 batch 는 true; 요청 단위 단언은 HttpServerRulesTest). */
+    /** The interpretation used on the production path ({@code HttpWire.isWrite} treats null as a write, S06 5.2: an unparsable batch is true; request-level assertions are in HttpServerRulesTest). */
     @Test
     void anUnparsableBatchHasNoVerdictAndTheServerTreatsItAsAWrite() {
         assertThat(WireServer.batchHasWrite(null)).isNull();
@@ -80,7 +80,7 @@ class S05RulesTest {
         }
     }
 
-    // ---------------------------------------------------------------- W-26.5 phases 요청의 깨끗한 거절
+    // ---------------------------------------------------------------- W-26.5 clean rejection of a phases request
 
     @Test
     void phasesRequestWithoutPhasesHeadsCapabilityIsACleanAbortPart() throws Exception {
@@ -112,8 +112,8 @@ class S05RulesTest {
     @Test
     void bundlespecDecidesWhetherThePullBundleIsUsed() throws Exception {
         String[][] rows = {
-            // 값, comp 목록(없음은 -), 쓰는가
-            // 실제 hg 7.2 재관찰(OBS-C1, 2026-12-09): none 도 상대의 comp= 에 none 이 있을 때만 쓴다(헤더가 없으면 쓴다)
+            // value, comp list ("-" for none), whether it is used
+            // Re-observed on real hg 7.2 (OBS-C1): none is also used only when the peer's comp= contains none (it is used when the header is absent)
             {"none-v2", "-", "1"}, {"none-v2", "comp=none", "1"}, {"none-v2", "comp=zstd", "0"},
             {"none-v2", "comp=zlib", "0"}, {"none-v2", "comp=bzip2", "0"}, {"none-v2", "comp=zstd,zlib", "0"},
             {"none-v2", "comp=zlib,none", "1"}, {"none-v2", "comp=none,bzip2", "1"},
@@ -172,14 +172,14 @@ class S05RulesTest {
                     "5:outside-hg", "6:symlink-outside");
             assertThat(String.join("\n", f.warnings)).doesNotContain(f.work.toString()).doesNotContain("SECRET");
             assertThat(new String(g.data(), StandardCharsets.ISO_8859_1)).doesNotContain("SECRET-OUTSIDE");
-            // partial-pull 을 알리지 않는 요청에는 영향이 없다
+            // A request that does not announce partial-pull is unaffected
             f.warnings.clear();
             assertThat(pull(f, List.of()).kind()).isEqualTo("stream");
             assertThat(f.warnings).isEmpty();
         }
     }
 
-    // ---------------------------------------------------------------- W-34c stream 의 검사는 잠금 안에서
+    // ---------------------------------------------------------------- W-34c the stream check happens inside the lock
 
     @Test
     void streamRequestWaitingForTheLockSeesASecretChangesetAddedMeanwhile() throws Exception {
@@ -243,7 +243,7 @@ class S05RulesTest {
             assertThat(ok.data()).isEqualTo(new byte[] {4, 'd', 'a', 't', 'a'});
             assertThat(f.http("get_cached_bundle_inline", "path", "../hgrc").kind()).isEqualTo("fail");
             assertThat(f.http("get_cached_bundle_inline", "path", "missing.hg").kind()).isEqualTo("fail");
-            // 경로 검사에 걸린 이름은 훅을 부르지 않고, 통과한 없는 파일에는 훅이 돈다(S03 H-31)
+            // A name caught by the path check does not call the hook; a missing file that passed the check does (S03 H-31)
             assertThat(Files.readAllLines(f.work.resolve("hook.log"))).containsExactly("a.hg", "missing.hg");
         }
         try (WireFixture f = WireFixture.of("X-fork", "[hooks]\npretransmit-inline-clone-bundle = echo no >&2; exit 1\n")) {
@@ -255,7 +255,7 @@ class S05RulesTest {
         }
     }
 
-    // ---------------------------------------------------------------- W-39a batch 답의 상한
+    // ---------------------------------------------------------------- W-39a limit of the batch answer
 
     @Test
     void batchAnswerBeyondTheLimitFailsAndTheServerKeepsAnswering() throws Exception {
@@ -270,7 +270,7 @@ class S05RulesTest {
         }
     }
 
-    /** 응용이 {@code batchResponseMaxBytes} 를 정하면 그 값이 상한이다: 정확히 한도는 허용, 한 바이트 넘으면 fail(W-39a, D-15). */
+    /** When the application sets {@code batchResponseMaxBytes}, that value is the limit: exactly the limit is allowed, one byte more gives fail (W-39a, D-15). */
     @Test
     void batchAnswerLimitFollowsTheEnvironment() throws Exception {
         String cmds = "heads ;heads ;heads ";
@@ -291,9 +291,9 @@ class S05RulesTest {
         }
     }
 
-    // ---------------------------------------------------------------- 15a 교환에서 제외하는 bookmark
-
-    // S10 B-111: listkeys, batch, lookup, getbundle 파트에서 제외 이름이 빠진다(stream 은 아래, fork 는 GapTbBookmarkRulesTest)
+    // ---------------------------------------------------------------- bookmarks excluded from exchange (15a)
+    
+    // S10 B-111: excluded names vanish from listkeys, batch, lookup and getbundle parts (stream is covered below, fork in GapTbBookmarkRulesTest)
     @Test
     void excludedBookmarksVanishFromEveryReadAndMatchARepositoryWithoutThem() throws Exception {
         String tip = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
@@ -326,7 +326,7 @@ class S05RulesTest {
         }
     }
 
-    // B-110, B-41: 갈라진 이름의 정의는 하나다(@ 를 품고 @ 로 끝나지 않음). 번호가 아닌 꼴(x@default, x@100, a@b@c)도 몸이 제외 대상이면 제외한다
+    // B-110, B-41: there is a single definition of a divergent name (contains @ and does not end with @). Shapes that are not numbers (x@default, x@100, a@b@c) are excluded too when the body is excluded
     @Test
     void divergentNamesOfAnyShapeFollowTheirExcludedBody() throws Exception {
         String tip = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
@@ -349,7 +349,7 @@ class S05RulesTest {
 
     @Test
     void streamCloneNeverCarriesAnExcludedBookmarkName() throws Exception {
-        // B-111: stream clone(옛 stream_out 과 bundle2 stream)이 담는 것에는 제외 이름이 없다. 제외 이름이 있는 저장소와 없는 저장소의 응답이 같다
+        // B-111: what a stream clone (legacy stream_out and bundle2 stream) carries has no excluded names. A repository with excluded names and one without answer identically
         String tip = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
         try (WireFixture with = WireFixture.of("W1-linear", ""); WireFixture without = WireFixture.of("W1-linear", "")) {
             Files.writeString(with.repo.resolve(".hg/bookmarks"), Files.readString(with.repo.resolve(".hg/bookmarks"))
@@ -372,7 +372,7 @@ class S05RulesTest {
         }
     }
 
-    // ---------------------------------------------------------------- W-47 largefiles 의 sha 검사
+    // ---------------------------------------------------------------- W-47 sha check of largefiles
 
     @Test
     void largefileIdThatIsNotLowercaseHexNeverTouchesTheFilesystem() throws Exception {
@@ -388,7 +388,7 @@ class S05RulesTest {
         }
     }
 
-    // ---------------------------------------------------------------- 읽기와 거절은 저장소를 바꾸지 않는다
+    // ---------------------------------------------------------------- reads and rejections do not change the repository
 
     private static List<String> tree(Path root) throws Exception {
         try (Stream<Path> s = Files.walk(root)) {
@@ -418,8 +418,8 @@ class S05RulesTest {
             f.http("changegroup", "roots", Z);
             f.http("stream_out");
             f.options.push.bookmarkExcluded = n -> n.equals("a");
-            f.http("pushkey", "namespace", "bookmarks", "key", "a", "old", "", "new", XF_HEAD); // 제외한 이름: 트랜잭션 없이 거절
-            f.http("pushkey", "namespace", "bookmarks", "key", "x y\n", "old", "", "new", XF_HEAD); // 깨지는 이름
+            f.http("pushkey", "namespace", "bookmarks", "key", "a", "old", "", "new", XF_HEAD); // excluded name: rejected without a transaction
+            f.http("pushkey", "namespace", "bookmarks", "key", "x y\n", "old", "", "new", XF_HEAD); // a malformed name
             f.http("pushkey", "namespace", "obsolete", "key", "a", "old", "", "new", "b");
             List<String> after = new ArrayList<>(tree(f.repo.resolve(".hg")));
             List<String> changed = new ArrayList<>(after);
@@ -444,7 +444,7 @@ class S05RulesTest {
         }
     }
 
-    // ---------------------------------------------------------------- W-3 내부 정보를 싣지 않는다
+    // ---------------------------------------------------------------- W-3 no internal information in responses
 
     @Test
     void refusalsNeverCarryServerPathsOrExceptionNames() throws Exception {
@@ -462,7 +462,7 @@ class S05RulesTest {
         }
     }
 
-    // ---------------------------------------------------------------- 서버 훅(S03 H-9a, H-23a)
+    // ---------------------------------------------------------------- server hooks (S03 H-9a, H-23a)
 
     @Test
     void listkeysHooksSeeTheSameBookmarkNamesAsTheClient() throws Exception {
@@ -485,12 +485,12 @@ class S05RulesTest {
             assertThat(f.http("listkeys", "namespace", "bookmarks").kind()).isEqualTo("fail");
         }
         try (WireFixture f = WireFixture.of("W1-linear", "[hooks]\npreoutgoing = exit 1\n")) {
-            // HTTP 의 bundle2 getbundle 은 훅 실패를 ERROR:ABORT 파트 하나의 bundle2 로 알린다(S06 정답 err-hgerror-hook), SSH 도 같다(S06 T-55; bundle2 를 받지 않는 요청만 fail)
+            // An HTTP bundle2 getbundle reports a hook failure as a bundle2 with a single ERROR:ABORT part (S06 recorded expectation err-hgerror-hook); SSH does the same (S06 T-55); only a request that does not accept bundle2 gets fail
             assertThat(f.http("getbundle", "bundlecaps", "HG20,bundle2=HG20%0Achangegroup%3D02").kind()).isEqualTo("stream");
             assertThat(f.call(WireRequest.Transport.SSH, "getbundle", "bundlecaps", "HG20,bundle2=HG20%0Achangegroup%3D02").kind()).isEqualTo("stream");
             assertThat(f.call(WireRequest.Transport.SSH, "getbundle").kind()).isEqualTo("fail");
             assertThat(f.http("changegroup", "roots", Z).kind()).isEqualTo("fail");
-            // 보낼 것이 없으면 preoutgoing 은 돌지 않는다
+            // When there is nothing to send, preoutgoing does not run
             assertThat(f.http("getbundle", "bundlecaps", "HG20,bundle2=HG20%0Achangegroup%3D02", "cg", "0").kind()).isEqualTo("stream");
         }
         try (WireFixture f = WireFixture.of("W1-linear", "[hooks]\noutgoing = echo out $HG_SOURCE >> ../hook.log\n")) {
@@ -500,8 +500,8 @@ class S05RulesTest {
     }
 
     /**
-     * getbundle 의 {@code LISTKEYS} 파트를 만들다 {@code prelistkeys} 가 거절하면 hg 처럼 HTTP 200 의 bundle2 에 {@code ERROR:ABORT}
-     * 파트(글 {@code prelistkeys hook exited with status 1})로 알린다(실제 hg 7.2 관찰, 2026-12-11).
+     * When {@code prelistkeys} rejects while the {@code LISTKEYS} part of getbundle is being built, the answer, as in hg, is an HTTP 200 bundle2
+     * carrying an {@code ERROR:ABORT} part (text {@code prelistkeys hook exited with status 1}); observed on real hg 7.2.
      */
     @Test
     void aPrelistkeysRejectionInsideGetbundleIsAnErrorAbortPart() throws Exception {

@@ -34,9 +34,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S11 H-7, H-8, D-21: 서로 다른 저장소(fork)의 두 changeset 의 status 는 "두 저장소의 changeset 을 한 이력에 모은 뒤의
- * {@code hg status -C --rev A --rev B}" 와 같다. 정답 저장소 {@code dffork-x}, {@code dffork-y}, {@code dffork-u}(서로 관계없는 이력)로
- * 개정 쌍마다 실제 hg(블랙박스)가 모은 사본에서 낸 것과 견준다. 각 쪽은 그 핸들의 범위로 푼다(V-6).
+ * S11 H-7, H-8, D-21: the status between two changesets of different repositories (a fork) equals {@code hg status -C --rev A --rev B} run
+ * after pooling the changesets of both repositories into one history. For every revision pair of the recorded repositories {@code dffork-x},
+ * {@code dffork-y} and {@code dffork-u} (an unrelated history), the result is compared with the output of real hg (black box) on the pooled
+ * copy. Each side is resolved in the scope of its own handle (V-6).
  */
 class S11StatusOtherRepositoryTest {
     private static List<String> nodes(Path repo) throws Exception {
@@ -45,7 +46,7 @@ class S11StatusOtherRepositoryTest {
         return o.out().lines().toList();
     }
 
-    /** hg 의 {@code status -C} 글을 {@code <상태> <경로> <원본 또는 빈>} 한 줄씩의 집합으로. */
+    /** Turns the output of {@code hg status -C} into a set with one entry per change: {@code <status> <path> <source or empty>}. */
     private static TreeSet<String> parse(String out) {
         TreeSet<String> s = new TreeSet<>();
         String[] lines = out.split("\n");
@@ -92,7 +93,7 @@ class S11StatusOtherRepositoryTest {
             for (Path[] pair : new Path[][] {{x, y}, {y, x}, {x, u}, {u, x}}) {
                 Path first = pair[0];
                 Path other = pair[1];
-                // 모은 사본: 첫 저장소의 복사본에 other 를 강제로 pull
+                // pooled copy: a clone of the first repository with the other one force-pulled into it
                 Path pooled = root.resolve("pooled-" + first.getFileName() + "-" + other.getFileName());
                 TestHg.Out c = TestHg.run(root, "clone", "-q", first.toString(), pooled.toString());
                 assertThat(c.rc()).as(c.out()).isZero();

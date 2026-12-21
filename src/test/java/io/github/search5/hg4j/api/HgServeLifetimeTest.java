@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import io.github.search5.hg4j.internal.TestHg;
 import vectors.SafeFiles;
 
-/** 시험이 띄운 {@code hg serve} 는 시험 JVM 이 죽어도(닫기가 불리지 않아도) 남지 않는다. */
+/** An {@code hg serve} started by a test does not outlive the test JVM, even if it dies without calling close. */
 class HgServeLifetimeTest {
     @Test
     void theServerExitsWhenThePipeFromTheTestJvmCloses() throws Exception {
@@ -37,7 +37,7 @@ class HgServeLifetimeTest {
         try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(work, work.resolve("r"), List.of())) {
             List<ProcessHandle> tree = new java.util.ArrayList<>(serve.process().descendants().toList());
             tree.add(serve.process().toHandle());
-            serve.process().getOutputStream().close(); // JVM 이 죽으면 운영체제가 하는 일
+            serve.process().getOutputStream().close(); // what the operating system does when the JVM dies
             assertThat(serve.process().waitFor(20, TimeUnit.SECONDS)).as("서버가 끝난다").isTrue();
             for (ProcessHandle h : tree) {
                 h.onExit().get(20, TimeUnit.SECONDS);

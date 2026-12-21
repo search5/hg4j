@@ -39,8 +39,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * S02 A-36: 새 파일과 폴더의 권한은 {@code .hg/store} 폴더의 권한을 따른다(새 파일은 실행 비트를 뺀 값, 새 폴더는 그대로이고 setgid 도
- * 같다; umask 는 무시). 이미 있던 파일은 바뀌지 않고 통째로 바꿀 때도 그대로다. 같은 장면을 실제 hg 7.2 로 돌려 견준다.
+ * S02 A-36: the permissions of new files and directories follow those of the {@code .hg/store} directory (a new file gets the value without execute bits, a new
+ * directory gets it unchanged, and setgid is inherited the same way; the umask is ignored). Existing files are not changed, even when replaced wholesale. The same scenes are run with real hg 7.2 and compared.
  */
 class InheritedModeTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -59,7 +59,7 @@ class InheritedModeTest {
         Files.setAttribute(p, "unix:mode", m);
     }
 
-    /** 이 장면이 만든 항목의 권한(저장소 상대 경로 -> 8진수 글). */
+    /** Permissions of the entries this scene created (repository-relative path to an octal string). */
     private static Map<String, String> modes(Path repo) throws IOException {
         Map<String, String> m = new TreeMap<>();
         String[] names = {"store/00changelog.i", "store/00changelog.d", "store/00manifest.i", "store/data/sub", "store/data/sub/dir",
@@ -167,7 +167,7 @@ class InheritedModeTest {
         }
     }
 
-    /** 부모 폴더가 setgid 이면 새 저장소의 폴더가 setgid 를 물려받는 것(커널)과 파일 권한이 실제 hg 와 같다(A-36, S14 init). */
+    /** When the parent directory is setgid, directories of a new repository inherit setgid (by the kernel), and file permissions match real hg (A-36, S14 init). */
     @org.junit.jupiter.api.Test
     void initInsideSetgidParentMatchesRealHg() throws Exception {
         assumeThat(TestHg.available()).isTrue();

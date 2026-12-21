@@ -23,8 +23,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * 보관의 파일 시스템 확인(S16 P-6b)의 판정: 이름 규칙이 모르는 철자라도 파일 시스템에서 {@code .hg} 와 같은 항목이면 참이다. 접는
- * 파일 시스템 대신 hard link 로 "다른 철자가 같은 항목"을 만든다.
+ * The file-system check used when extracting archives (S16 P-6b): a name counts as {@code .hg} when the file system resolves it to
+ * the same entry as {@code .hg}, even if the naming rules do not recognize that spelling. A hard link stands in for a
+ * case-folding file system to create "a different spelling of the same entry".
  */
 class FileIdentityTest {
     @TempDir
@@ -40,6 +41,6 @@ class FileIdentityTest {
         assertThat(FileIdentity.isDotHg(dir, "other")).isTrue();
         assertThat(FileIdentity.isDotHg(dir, "unrelated")).isFalse();
         assertThat(FileIdentity.isDotHg(dir, "missing")).isFalse();
-        assertThat(FileIdentity.isDotHg(dir, "link")).isFalse(); // 링크는 따라가지 않는다
+        assertThat(FileIdentity.isDotHg(dir, "link")).isFalse(); // symbolic links are not followed
     }
 }

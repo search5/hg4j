@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S03 훅과 S02 트랜잭션, 잠금의 연결: 훅 호출 순서, 거절하면 취소, 사후 훅은 반영된 변경에만(H-25a, H-26a, H-26b, H-27, R5-11). */
+/** How S03 hooks connect to S02 transactions and locks: hook call order, rejection cancels, and post hooks run only for changes that were applied (H-25a, H-26a, H-26b, H-27, R5-11). */
 class TxnHooksIntegrationTest {
     private Path root;
     private Path store;
@@ -61,7 +61,7 @@ class TxnHooksIntegrationTest {
         return RepoLayout.open(root);
     }
 
-    /** 모든 훅이 이름과 잠금 파일 존재 여부를 기록하는 hgrc. {@code reject} 훅은 기록한 뒤 실패한다. */
+    /** An hgrc in which every hook records its name and whether the lock files exist. The {@code reject} hook fails after recording. */
     private TxnHooks hooks(String reject) throws Exception {
         StringBuilder sb = new StringBuilder("[hooks]\n");
         for (String t : new String[] {"prewlock", "prelock", "pretxnopen", "pretxnclose", "txnclose", "txnabort"}) {

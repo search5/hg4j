@@ -29,8 +29,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * init 대상 경로의 모양(읽기 보강 R3b2-45): 중간 성분이 파일, 이름 255 바이트와 256 바이트, 쓰기 권한 없는 부모, 끝이 공백이나 점인 폴더.
- * 실제 hg 7.2 의 {@code hg init} 과 성공과 실패가 같아야 하고 실패하면 아무것도 남기지 않는다(2026-12-04 관찰).
+ * Compares {@code init} destination path shapes against the real hg 7.2 (R3b2-45): a path component that is a file, names of 255 and
+ * 256 bytes, a parent without write permission, and directory names ending in a space or a dot. Success or failure must match
+ * {@code hg init}, and a failed init must leave no {@code .hg} behind. Skipped when {@code /usr/bin/hg} is missing.
  */
 class InitDestShapesTest {
     private static boolean hgOk(Path cwd, String dest) throws Exception {
@@ -80,7 +81,7 @@ class InitDestShapesTest {
         }
     }
 
-    /** 실제 hg 7.2 는 빈 경로에 파이썬 예외로 죽는다(ValueError: rawloc must be defined; 2026-12-04 결정 266번: 거절로 맞춘다). */
+    /** The real hg 7.2 crashes with a Python exception ({@code ValueError: rawloc must be defined}) on an empty path; this library rejects it with {@code IllegalArgumentException} instead and creates nothing. */
     @Test
     void anEmptyDirectoryPathIsRejectedWithoutCreatingAnything() {
         assertThatThrownBy(() -> Hg.init().setDirectory(Path.of("")).call()).isInstanceOf(IllegalArgumentException.class);

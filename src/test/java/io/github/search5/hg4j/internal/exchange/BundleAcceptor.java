@@ -19,7 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** 받는 쪽처럼 bundle 을 끝까지 읽기만 하는 시험 도구(명세 12.1 의 accept). 결과는 {@code ok} 또는 {@code err <종류> <글>}. */
+/** Test helper that only reads a bundle to the end like the receiving side (accept of spec 12.1). The result is {@code ok} or {@code err KIND TEXT}. */
 final class BundleAcceptor {
     private BundleAcceptor() {}
 

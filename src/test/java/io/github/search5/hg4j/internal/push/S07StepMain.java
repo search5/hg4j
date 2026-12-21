@@ -25,8 +25,10 @@ import vectors.Json;
 import vectors.Vectors;
 
 /**
- * 두 프로세스 시험(S07TwoProcessTest)이 따로 띄우는 JVM 의 시작점: S07 정답 장면의 한 단계를 이미 깔아 둔 저장소에 불러 결과를 파일에 쓴다.
- * 인자: 저장소 경로, 장면 이름, 단계 번호, 결과 파일. 결과 파일의 첫 줄이 응답 종류이고 나머지가 응답 몸통이다.
+ * Entry point of the separate JVM that the two-process test (S07TwoProcessTest) launches: it runs one step of an S07
+ * reference scene against an already prepared repository and writes the outcome to a file.
+ * Arguments: repository path, scene name, step number, result file. The first line of the result file is the response kind
+ * and the rest is the response body.
  */
 public final class S07StepMain {
     private S07StepMain() {}

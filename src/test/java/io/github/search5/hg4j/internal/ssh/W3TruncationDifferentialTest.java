@@ -43,7 +43,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 잘린 몸통의 글을 실제 hg 7.2 와 같은 입력으로 견준다: 압축한 판 01(GZ, BZ), bundle2 안의 판 02 changegroup, 파일 {@code unbundle}.
+ * Compares the messages for truncated bodies with real hg 7.2 on the same input: compressed version 01 (GZ, BZ), a
+ * version 02 changegroup inside bundle2, and a file {@code unbundle}.
  */
 class W3TruncationDifferentialTest {
     private static final Pattern TEXT = Pattern.compile("(stream ended unexpectedly \\(got \\d+ bytes, expected \\d+\\)|invalid chunk length -?\\d+)");
@@ -92,7 +93,7 @@ class W3TruncationDifferentialTest {
         return o.toByteArray();
     }
 
-    /** 표준 출력과 오류 채널을 이은 글. */
+    /** The text of standard output and the error channel combined. */
     private static String real(Path repo, byte[] input) throws Exception {
         ProcessBuilder pb = new ProcessBuilder("bash", "-c", "ulimit -v 4000000; exec /usr/bin/hg -R \"$0\" serve --stdio", repo.toString());
         pb.environment().put("HGRCPATH", "/dev/null");
@@ -114,7 +115,7 @@ class W3TruncationDifferentialTest {
         return out.toString(StandardCharsets.ISO_8859_1) + err.toString(StandardCharsets.UTF_8);
     }
 
-    /** 머리 뒤의 첫 파트(changegroup)의 머리와 내용. */
+    /** The header and content of the first part (the changegroup) after the bundle header. */
     private static byte[][] changegroupPart(byte[] b) {
         ByteBuffer in = ByteBuffer.wrap(b, 4, b.length - 4);
         int params = in.getInt();
@@ -170,7 +171,8 @@ class W3TruncationDifferentialTest {
                     String real = real(a, frame(body));
                     String mine = ours(b, frame(body));
                     if (real.contains("added ")) {
-                        // 끝 표시 뒤의 압축 꼬리만 잘린 것: hg 는 받고 우리는 거절한다(S04 E-78, D-7 확정). hg 쪽 저장소는 새로 만든다
+                        // Only the compressed tail after the end marker is cut: hg accepts it and this library rejects
+                        // it (S04 E-78, D-7, confirmed). The repository on the hg side is created anew.
                         assertThat(mine).contains("abort: stream ended unexpectedly");
                         a = empty(dir, "real-" + type + cut);
                         continue;
@@ -225,7 +227,10 @@ class W3TruncationDifferentialTest {
         }
     }
 
-    /** hg 가 비정상 종료하는 몸통(압축이 아닌 자료, delta 머리보다 짧은 조각)은 저장소를 바꾸지 않고 한 줄로 거절한다. */
+    /**
+     * Bodies that make hg crash (data that is not compressed, a chunk shorter than the delta header) are rejected with
+     * a single line, and the repository is not changed.
+     */
     @Test
     void bodiesThatCrashHgAreRefusedCleanly() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

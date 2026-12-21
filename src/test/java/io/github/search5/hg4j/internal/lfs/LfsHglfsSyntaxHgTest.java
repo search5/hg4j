@@ -37,9 +37,13 @@ import vectors.Json;
 import vectors.SafeFiles;
 
 /**
- * {@code .hglfs} 의 글 모양(구역, 항목, 주석, 공백, 이어지는 줄, 줄 끝, BOM, 같은 항목 되풀이, 잘못된 줄)을 실제 hg(블랙박스)와 견준다.
- * {@code a.py}, {@code b.bin}, {@code .hglfs} 자신을 커밋했을 때 hg 가 LFS 로 둔 집합과 커밋 실패 여부가 {@link LfsTrack} 과 같아야 한다.
- * 정답 녹화는 {@code hg-recordings/lfs-hglfs-syntax.jsonl.xz}({@link HgRecording}; {@code HG4J_HG_LIVE=1} 재녹화).
+ * Compares the text syntax of {@code .hglfs} (sections, entries, comments, whitespace, continuation lines, line
+ * endings, BOM, repeated entries, malformed lines) with a real hg used as a black box. After committing
+ * {@code a.py}, {@code b.bin} and {@code .hglfs} itself, the set of files hg stores as LFS and whether the commit
+ * fails must both agree with {@link LfsTrack}.
+ *
+ * <p>The hg answers are replayed from the recording {@code hg-recordings/lfs-hglfs-syntax.jsonl.xz} through
+ * {@link HgRecording}; setting {@code HG4J_HG_LIVE=1} re-records it.
  */
 class LfsHglfsSyntaxHgTest {
     private static final String[][] CASES = {
@@ -163,7 +167,7 @@ class LfsHglfsSyntaxHgTest {
         {"dupeI", "[track]\n** = all()\n**.py = none()\n** = all()\n"},
         {"dupeJ", "[track]\n**.py = none()\n** = all()\n**.py = none()\n"},
         {"dupeK", "[track]\n** = all()\n**.py = none()\n** = none()\n"},
-        // %include 는 대상이 무엇이든 거절(4401번): 있는 파일, 디렉터리, 없는 파일, 상대와 절대 경로, 줄 위치
+        // %include is rejected whatever its target (item 4401): an existing file, a directory, a missing file, relative and absolute paths, and any line position
         {"inc-exist-rel", "%include a.py\n[track]\n**.py = all()\n"},
         {"inc-hgrc-rel", "%include .hg/hgrc\n[track]\n**.py = all()\n"},
         {"inc-exist-abs", "%include /etc/passwd\n[track]\n**.py = all()\n"},
@@ -187,7 +191,7 @@ class LfsHglfsSyntaxHgTest {
         {"inc-tab", "%include\tnonexist\n[track]\n**.py = all()\n"},
         {"inc-quoted", "%include \"nonexist\"\n[track]\n**.py = all()\n"},
         {"inc-only", "%include a.py\n"},
-        // 키 자리의 따옴표 낱말과 이스케이프(4401번)
+        // Quoted words and escapes in the key position (item 4401)
         {"qkey", "[track]\n\"**.py\" = all()\n"},
         {"qkey-eq", "[track]\n\"**.p=y\" = all()\n"},
         {"qkey-esc", "[track]\n\"**.\\x70y\" = all()\n"},
@@ -240,7 +244,7 @@ class LfsHglfsSyntaxHgTest {
         {"qkey-cr-bs", "[track]\n\"**.py\\\r\" = all()\n"},
     };
 
-    /** 낱말 안에 둘 수 있는 글자를 가리는 장면: 기호 하나씩을 키 자리와 값 자리의 낱말 한가운데에 둔다. */
+    /** Scenes that determine which characters may appear inside a word: each symbol is placed in the middle of a word in the key position and in the value position. */
     private static List<String[]> allCases() {
         List<String[]> all = new ArrayList<>(List.of(CASES));
         for (char c = 33; c < 127; c++) {
@@ -288,7 +292,7 @@ class LfsHglfsSyntaxHgTest {
         return latin1.getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    /** 녹화 키의 해시가 나오는 대본: viaHg 의 절차를 바꾸면 이 글도 같이 바꾼다. */
+    /** The script text from which the hash of the recording key is derived; if the procedure in {@code viaHg} changes, this text must change with it. */
     private static String recipe(String content) {
         StringBuilder sb = new StringBuilder("hgrc [extensions] lfs=; .hglfs(latin1 hex)=");
         for (byte b : bytes(content)) {
@@ -339,7 +343,7 @@ class LfsHglfsSyntaxHgTest {
         }
     }
 
-    /** 같은 장면을 Rust 7.2.4 로 다시 확인한다(녹화는 표준판). */
+    /** Re-checks the same scenes against the Rust hg 7.2.4 (the recording itself comes from the standard build). */
     @Test
     @Tag("slow")
     void sameDecisionsAsTheRustHg() throws Exception {

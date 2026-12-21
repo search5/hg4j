@@ -38,7 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** 흐름 5~8: 태그, bookmark, 병합 dry-run, 병합 커밋, squash, graft, 커밋. */
+/** Flows 5-8: tags, bookmarks, merge dry run, merge commit, squash, graft, and commit. */
 public final class JFlow03Write {
     private JFlow03Write() {}
 
@@ -55,7 +55,7 @@ public final class JFlow03Write {
         return hg.tag().setNames(List.of(tag)).setRemove(true).setUser(new HgUser(author)).call();
     }
 
-    /** 오류 분기: 클래스는 다르게 처리하는 단위, kind 는 낱말. */
+    /** Error branching: the exception class is the unit of different handling; {@code kind()} is a plain discriminator. */
     static String tagErrors(Hg hg, String tag, NodeId node) throws HgException {
         try {
             hg.tag().setNames(List.of(tag)).setTarget(node).call();

@@ -25,13 +25,13 @@ import org.junit.jupiter.api.Test;
 import vectors.Hex;
 import vectors.Json;
 
-/** S16 3절: 정답 paths 90건, trees 10건, 그리고 명세 문장에서 만든 P-1 시험. */
+/** S16 section 3: the 90 reference paths and 10 trees, plus tests derived from the P-1 spec text. */
 class RepoPathRulesVectorTest {
-    /** hg 는 받지만 P-1(빈 조각, `.` 조각, 끝의 점과 공백이 이어진 .hg 변형)이 거절하는 정답 장면. */
+    /** Reference scenes that hg accepts but P-1 rejects (empty component, {@code .} component, {@code .hg} variants followed by dots and spaces). */
     private static final Set<String> STRICTER_THAN_HG = Set.of("./x", "a//x", ".hg../x",
-            // P-1c: soft hyphen 이 든 .hg(UTF-8 바이트를 한 글자씩 본 것), 백슬래시 뒤의 .hg 와 ..
+            // P-1c: .hg containing a soft hyphen (UTF-8 bytes viewed one char at a time), and .hg or .. after a backslash
             ".h\u00c2\u00adg/x", "a\\..\\b", "..\\x", ".hg\\x", "a\\.hg\\y",
-            // P-1d: 드라이브의 절대 경로
+            // P-1d: absolute path with a drive letter
             "c:/x");
 
     private static String show(byte[] b) {
@@ -45,7 +45,7 @@ class RepoPathRulesVectorTest {
         for (Object o : S16Expected.list("paths")) {
             Map<String, Object> c = Json.map(o);
             if (!c.containsKey("files_ok")) {
-                continue; // 패치 형식 때문에 hg 의 판정이 없는 장면(아래 시험이 따로 본다)
+                continue; // scenes where hg gives no verdict because of the patch format (covered by a separate test below)
             }
             total++;
             byte[] path = Hex.decode(Json.str(c.get("path")));
@@ -61,7 +61,7 @@ class RepoPathRulesVectorTest {
 
     @Test
     void 정답에_hg_판정이_없는_장면은_명세_P1_문장으로_판정한다() {
-        // 끝의 점과 공백을 이어진 만큼 떼면 .hg 가 되는 것은 거절(P-1), 탭은 떼지 않는다.
+        // trailing dots and spaces are stripped as a run; if that yields .hg the path is rejected (P-1), but a tab is not stripped
         assertThat(RepoPathRules.isValidPath(".hg /x".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))).isFalse();
         assertThat(RepoPathRules.isValidPath(".hg. . /x".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))).isFalse();
         assertThat(RepoPathRules.isValidPath(".hg..".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))).isFalse();
@@ -177,7 +177,7 @@ class RepoPathRulesVectorTest {
             Map<String, Object> c = Json.map(o);
             List<RepoPathRules.Entry> entries = new ArrayList<>();
             List<Object> files = Json.list(c.get("files"));
-            // 표시는 정답에 없으므로 id 가 말하는 symlink 만 'l' 로 둔다(l 이라는 이름의 항목)
+            // the reference carries no flags, so an entry whose name is l stands for a symlink and gets flag l
             for (Object f : files) {
                 byte[] p = Hex.decode(Json.str(f));
                 entries.add(new RepoPathRules.Entry(p, "l".equals(show(p)) ? "l" : ""));

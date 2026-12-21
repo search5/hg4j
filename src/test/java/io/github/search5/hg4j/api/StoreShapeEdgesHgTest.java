@@ -38,7 +38,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 저장소 모양 가장자리(U-S15-1, U-S14-6, U-S01-6)를 hg 7.2 와 견준다. */
+/** Compares repository shape edge cases (U-S15-1, U-S14-6, U-S01-6) with hg 7.2. */
 class StoreShapeEdgesHgTest {
     private static TestHg.Out hg(Path cwd, String... args) throws Exception {
         TestHg.Out o = TestHg.run(cwd, args);
@@ -59,7 +59,7 @@ class StoreShapeEdgesHgTest {
         hg(repo, "ci", "-qAm", message, "-u", "t", "-d", "100 0");
     }
 
-    /** 파일 목록에 manifest 에 없는 이름이 든 changeset(S15 V-8c). 압축 없는 changelog 의 한 개정을 고쳐 만든다. */
+    /** A changeset whose file list names a file absent from the manifest (S15 V-8c). Built by editing one revision of an uncompressed changelog. */
     @Test
     void aFileListThatDoesNotAgreeWithTheManifestIsReported() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -102,7 +102,7 @@ class StoreShapeEdgesHgTest {
         }
     }
 
-    /** persistent-nodemap, share, store 없는 옛 배치에 대한 커밋은 hg 의 같은 커밋과 node 가 같고 hg 가 검사에서 받는다. */
+    /** A commit onto a legacy layout (persistent-nodemap, share, no store) has the same node as hg's equivalent commit, and hg accepts the result in verify. */
     @Test
     void commitsToNodemapSharedAndOldLayoutRepositoriesMatchHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -149,7 +149,7 @@ class StoreShapeEdgesHgTest {
         }
     }
 
-    /** 첫 부모가 null 이고 둘째가 있는 filelog 개정(병합 커밋에서 다시 복사)은 받은 뒤에도 부모 순서가 같다. */
+    /** A filelog revision with a null first parent and a second parent (re-copied from a merge commit) keeps the same parent order after being received. */
     @Test
     void aFileRevisionWithOnlyASecondParentKeepsItsParentOrderWhenReceived() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -179,7 +179,7 @@ class StoreShapeEdgesHgTest {
         }
     }
 
-    /** {@code.hgsigs} 가 symlink 면 대상 글을 줄로 읽고 폴더면 그 파일이 없는 것과 같다(S12 R-11; R3b3-36). */
+    /** If {@code .hgsigs} is a symlink, the target's text is read as lines; if it is a directory, it behaves as if the file were absent (S12 R-11; R3b3-36). */
     @Test
     void sigLinesFollowTheCatRulesForASymlinkAndAFolder() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -204,7 +204,7 @@ class StoreShapeEdgesHgTest {
         }
     }
 
-    /** extra 값의 줄바꿈, 캐리지 리턴, 키와 값의 역슬래시는(키의 줄바꿈과 NUL, 값의 NUL 은 S17 D-17 로 거절되어 RT-56 이 시험한다) 부호화되어 실리고 hg 가 읽는다(S01 F-50; R3b2-35). */
+    /** Newlines and carriage returns in extra values, and backslashes in keys and values, are encoded when stored and hg reads them back (a newline or NUL in a key, or a NUL in a value, is refused under S17 D-17 and tested by RT-56) (S01 F-50; R3b2-35). */
     @Test
     void extraKeysAndValuesWithControlBytesAreReadByHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

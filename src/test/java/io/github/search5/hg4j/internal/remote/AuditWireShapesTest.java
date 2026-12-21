@@ -30,7 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S08 의 원격 응답, 주소 규칙에서 찾은 어긋남(AUD-B2b). */
+/** Mismatches found in S08 remote answers and address rules (AUD-B2b). */
 class AuditWireShapesTest {
 
     private static byte[] bundle(String partName, Map<String, String> params, byte[] payload) {
@@ -63,7 +63,7 @@ class AuditWireShapesTest {
         }
     }
 
-    // R-58b: UTF-8 이 아닌 이름은 바이트마다 푼다(서로 다른 두 이름이 같아지지 않는다)
+    // R-58b: names that are not UTF-8 are decoded byte by byte, so two different names never collapse into one
     @Test
     void bookmarkNamesThatAreNotUtf8AreDecodedByteByByte() throws Exception {
         ByteBuffer p = ByteBuffer.allocate(48);
@@ -73,14 +73,14 @@ class AuditWireShapesTest {
         assertThat(take(bundle("BOOKMARKS", Map.of(), p.array())).bookmarks.keySet()).containsExactly("né", "nè");
     }
 
-    // R-42: error:abort 는 원격의 글과 hint
+    // R-42: an error:abort answer surfaces the remote text and its hint
     @Test
     void aRemoteAbortCarriesItsHint() {
         assertThatThrownBy(() -> take(bundle("ERROR:ABORT", Map.of("message", "boom", "hint", "try again"), new byte[0])))
                 .hasMessage("remote error: boom (try again)");
     }
 
-    // R-40f: between 의 답은 쌍마다 한 줄
+    // R-40f: the answer to between has one line per pair
     @Test
     void aBetweenAnswerWithoutItsLinesIsAProtocolError() {
         Peer peer = new Peer() {
@@ -117,25 +117,25 @@ class AuditWireShapesTest {
                 .isInstanceOf(RemoteException.class);
     }
 
-    // R-13a: 해석한 사용자, host, 경로의 제어 문자(C1 포함)
+    // R-13a: control characters (including C1) in the resolved user, host and path are rejected
     @Test
     void sshPartsRejectEveryControlCharacter() {
         assertThatThrownBy(() -> RemoteUrl.parse("ssh://h/a%C2%85b")).isInstanceOf(RemoteException.class);
         assertThatThrownBy(() -> RemoteUrl.parse("ssh://u%C2%9B@h/a")).isInstanceOf(RemoteException.class);
     }
 
-    // R-17, R-20: http 의 host 는 쓴 그대로 견준다
+    // R-17, R-20: the host of an http URL is compared exactly as written
     @Test
     void anHttpHostKeepsItsCase() throws Exception {
         assertThat(RemoteUrl.parse("http://LocalHost:81/x").host()).isEqualTo("LocalHost");
         assertThat(RemoteUrl.parse("ssh://HostName/x").host()).isEqualTo("hostname");
     }
 
-    // R-30: 숫자꼴이 아닌 이름은 숫자꼴로 거절하지 않는다. 허용한 주소의 localhost 는 연결한다
+    // R-30: a name that is not numeric-looking is not rejected as numeric-looking, and localhost on an allowed address connects
     @Test
     void namesThatOnlyLookHexadecimalAreResolvedAndAllowedLocalhostPasses() throws Exception {
         AddressGuard plain = new AddressGuard(AddressPolicy.defaults());
-        try { // 이름 풀이가 되든 안 되든 숫자꼴이라는 까닭으로는 거절하지 않는다
+        try { // whether or not the name resolves, it is never rejected on the grounds of looking numeric
             plain.check("http", "3d.beef.face", 80, "/");
         } catch (RemoteException e) {
             assertThat(e.getMessage()).isEqualTo(AddressGuard.UNRESOLVED);

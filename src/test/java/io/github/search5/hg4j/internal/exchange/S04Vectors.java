@@ -25,7 +25,7 @@ import vectors.Json;
 import vectors.RepoBundle;
 import vectors.Vectors;
 
-/** S04 정답(expected.json.xz, files.tar.xz, repos.tar.xz)을 한 번만 읽어 두는 시험 도구. */
+/** Test helper that loads the S04 reference data (expected.json.xz, files.tar.xz, repos.tar.xz) once and caches it. */
 final class S04Vectors {
     private static Map<String, Object> root;
     private static RepoBundle files;
@@ -66,7 +66,7 @@ final class S04Vectors {
         return Files.newInputStream(filesDir().resolve(name));
     }
 
-    /** 보류 기능(packed1, changegroup 04, treemanifest, marker 를 담은 bundle 쓰기)은 합격에서 뺀다(명세 15절). */
+    /** Deferred features (packed1, changegroup 04, treemanifest, writing bundles that contain markers) are excluded from the pass criteria (spec section 15). */
     static boolean held(String ident) {
         for (String w : new String[] {"tree", "packed1", "cg04", "cg.version=04", "obsolescence=true"}) {
             if (ident.contains(w)) {

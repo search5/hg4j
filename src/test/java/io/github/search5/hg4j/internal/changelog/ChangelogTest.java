@@ -27,9 +27,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 5절(F-33): 캐시 없이 저장소 본문에서 heads 와 브랜치 heads 를 계산한다. 정답은 실제 hg 7.2 의 관찰이다:
- * {@code hg heads} 와 {@code hg branches -c} 를 정답 저장소 basic 에서 돌린 값(14 default, 11 "br anch" 열림,
- * 4 "br anch\x" 닫힘).
+ * S01 section 5 (F-33): computes heads and per-branch heads directly from the changelog without any cache. The expected values were
+ * observed from the real hg 7.2 by running {@code hg heads} and {@code hg branches -c} on the reference repository {@code basic}:
+ * revision 14 on {@code default}, revision 11 on the open branch {@code "br anch"}, and revision 4 on the closed branch
+ * {@code "br anch\x"}.
  */
 class ChangelogTest {
     @Test
@@ -38,7 +39,7 @@ class ChangelogTest {
         try {
             RepoLayout l = RepoLayout.open(dir.resolve("basic"));
             Changelog cl = new Changelog(Revlog.open(l.storeDir().resolve("00changelog.i"), l.storeDir().resolve("00changelog.d")));
-            // 위상 heads: 11 은 다른 브랜치(default)의 12 가 자식이라 위상 head 가 아니다(hg heads 는 브랜치 heads 를 보여 14, 11)
+            // Topological heads: 11 is not one, because revision 12 on another branch (default) is its child; {@code hg heads} lists branch heads instead and so shows 14 and 11
             assertThat(cl.heads()).containsExactly(4, 14);
             Map<String, Changelog.BranchHeads> bh = cl.branchHeads();
             assertThat(bh.keySet()).containsExactly("br anch", "br anch\\x", "default");

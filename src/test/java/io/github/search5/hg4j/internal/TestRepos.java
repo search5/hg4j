@@ -23,21 +23,21 @@ import java.util.stream.Stream;
 import vectors.RepoBundle;
 import vectors.Vectors;
 
-/** 정답 저장소 묶음을 시험마다 새 임시 폴더에 복사한다(share 의 {@code @ROOT@} 자리를 채운다). */
+/** Copies a reference repository bundle into a fresh temp directory per test, filling in the {@code @ROOT@} placeholder in each repo's {@code .hg/sharedpath}. */
 public final class TestRepos {
     private TestRepos() {}
 
-    /** S01 repos.tar.xz 전체의 복사본(폴더 = 저장소 이름들이 든 임시 폴더). */
+    /** Copy of the whole S01 {@code repos.tar.xz} bundle (a temp directory containing one directory per repository). */
     public static Path s01Repos() throws IOException {
         return copy("repos.tar.xz");
     }
 
-    /** S01 repos2.tar.xz 전체의 복사본. */
+    /** Copy of the whole S01 {@code repos2.tar.xz} bundle. */
     public static Path s01Repos2() throws IOException {
         return copy("repos2.tar.xz");
     }
 
-    /** S01 delta-info.tar.xz 전체의 복사본. */
+    /** Copy of the whole S01 {@code delta-info.tar.xz} bundle. */
     public static Path s01DeltaInfo() throws IOException {
         return copy("delta-info.tar.xz");
     }

@@ -36,7 +36,7 @@ import java.util.Random;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
-/** S04 E-61a(U-S04-9): HTTP stream_out 을 보내는 동안 뒤의 inline filelog 가 갈라져도 목록 시점의 내용이 간다. */
+/** S04 E-61a (U-S04-9): while HTTP {@code stream_out} is being sent, an inline filelog that is split afterwards does not change what is served; the content as of the file-list snapshot is sent. */
 class Sec2StreamOutHttpTest {
     private static void hg(Path dir, String... args) throws Exception {
         TestHg.Out o = TestHg.run(dir, args);

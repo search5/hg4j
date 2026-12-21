@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 W-1: 병합이 만드는 changeset 의 phase 는 {@code phases.new-commit}(기본 draft)과 부모 phase 의 큰 쪽이다. {@code internal-phase-2}
- * 저장소(실제 hg 가 {@code format.use-internal-phase} 로 만듦)에서도 같고, 실제 hg 가 phase 와 verify 로 읽어 확인한다.
+ * S13 W-1: the phase of a merge changeset is the higher of {@code phases.new-commit} (default draft) and the parents' phases. This also holds for an
+ * {@code internal-phase-2} repository (created by real hg with {@code format.use-internal-phase}); real hg reads the phases back and runs verify to confirm.
  */
 class MergeInternalPhaseHgTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -48,7 +48,7 @@ class MergeInternalPhaseHgTest {
         return out.strip();
     }
 
-    /** 반환: {internal-phase 저장소 경로, p1 node, p2 node}. p2 phase 는 {@code p2Phase}(--draft 나 --secret). */
+    /** Returns {internal-phase repository path, p1 node, p2 node}; p2 gets the phase {@code p2Phase} ({@code --draft} or {@code --secret}). */
     private static String[] repo(Path dir, String newCommit, String p2Phase) throws Exception {
         Path r = dir.resolve("r");
         Files.createDirectories(r);

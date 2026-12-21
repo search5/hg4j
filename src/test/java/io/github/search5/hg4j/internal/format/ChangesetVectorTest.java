@@ -33,8 +33,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S01 7.1, 8.1: 정답 저장소의 changeset 과 manifest 를 해석해 정답과 비교하고(expected 의 changeset 246줄,
- * manifest 57줄; expected2 의 changeset 318, manifest 140), 해석한 값을 뒤섞어 다시 직렬화하면 같은 글이 되는지 본다.
+ * S01 7.1, 8.1: parses the changesets and manifests of the reference repositories and compares them with the expected output (first reference: 246 changeset lines,
+ * 57 manifest lines; second reference: 318 changesets, 140 manifests), then re-serializes the parsed values and checks that the original text is reproduced.
  */
 class ChangesetVectorTest {
     private static void run(Path dir, List<Map<String, Object>> rows, int wantChangesets, int wantManifests)
@@ -110,7 +110,7 @@ class ChangesetVectorTest {
                     }
                 } else {
                     mf++;
-                    // changelog rev 의 manifest 를 찾아 해석
+                    // look up the manifest referenced by the changelog revision and parse it
                     ChangesetData d = ChangesetCodec.parse(changelog.rawText(rev));
                     int mrev = manifestLog.find(Hex.decode(d.manifest()));
                     List<ManifestEntry> got = mrev < 0 ? List.of() : ManifestCodec.parse(manifestLog.rawText(mrev));

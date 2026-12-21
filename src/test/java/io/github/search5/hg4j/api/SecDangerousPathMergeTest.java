@@ -43,9 +43,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SEC(S13 C-14 "부모에서 온 이름은 그대로 둔다", S07 R-111): 이미 위험 경로 {@code.hg/x} 가 든 저장소(손수 만든 bundle 을
- * 실제 hg 가 받은 것; 우리 받기는 거절한다)의 병합은 부모의 이름을 그대로 두고, 그 어떤 길로도 저장소의 {@code .hg} 에 그 이름의 파일을
- * 만들지 않으며, 그 병합을 다시 받는 쪽은 위험 경로를 거절한다.
+ * SEC (S13 C-14: names that come from a parent are left as they are; S07 R-111): in a repository that already holds the dangerous path
+ * {@code .hg/x} (real hg received a hand-crafted bundle; this library's receive path refuses it), a merge keeps the parent's name, never
+ * creates a file of that name in the repository's {@code .hg} by any route, and a receiver that pulls that merge again rejects the dangerous path.
  */
 class SecDangerousPathMergeTest {
     private static final byte[] ZERO = new byte[20];
@@ -54,7 +54,7 @@ class SecDangerousPathMergeTest {
 
     private record Rev(byte[] node, byte[] p1, byte[] link, byte[] text) {}
 
-    /** changeset 여럿(각각 부모 하나)을 만드는 작은 changegroup 03 작성기. */
+    /** Small changegroup 03 writer that builds several changesets, each with a single parent. */
     private static final class History {
         final List<Rev> changesets = new ArrayList<>();
         final List<Rev> manifests = new ArrayList<>();

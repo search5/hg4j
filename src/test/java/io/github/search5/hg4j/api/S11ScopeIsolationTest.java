@@ -32,14 +32,14 @@ import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
 /**
- * S11 V-1, V-6(읽기 보강 R3b3-23, 위험도 상): 같은 저장소를 기본 범위와 secret 포함 범위로 번갈아, 그리고 동시에 질의해도 두 범위는 서로 영향이
- * 없다. 기준은 secret 포함 범위를 한 번도 쓰지 않고 새로 연 핸들의 기본 범위 결과이다(정답 장면은 범위마다 새 저장소를 열어 캐시가 범위 사이에
- * 새는 것을 잡지 못한다).
+ * S11 V-1, V-6 (read hardening R3b3-23, high risk): querying one repository through the default scope and the secret-inclusive scope,
+ * alternately and concurrently, must not let the scopes affect each other. The reference is the default-scope result of a freshly opened handle
+ * that never used the secret scope (the recorded-answer scenes open a new repository per scope, so they cannot catch a cache leaking between scopes).
  */
 class S11ScopeIsolationTest {
     private static final String[] REPOS = {"basic", "rand2", "rand3", "rand4"};
 
-    /** 한 핸들의 읽기 결과를 한 글로 모은다: tip, tags, bookmarks, branches, 번호와 접두 해석, 이름 해석, manifest, 폴더 트리, 조상 목록. */
+    /** Collects one handle's read results into a single string: tip, tags, bookmarks, branches, number and prefix resolution, name resolution, manifest, folder tree and ancestor list. */
     private static String snapshot(Hg h, List<String> probes) throws Exception {
         StringBuilder sb = new StringBuilder();
         sb.append("tip=").append(h.tip().call().toHex()).append('\n');
@@ -123,7 +123,7 @@ class S11ScopeIsolationTest {
             List<String> secrets;
             String reference;
             List<String> probes = new ArrayList<>();
-            // 기준: secret 포함 범위를 한 번도 쓰지 않은 새 핸들의 기본 범위
+            // reference: the default scope of a fresh handle that never used the secret scope
             try (Hg cold = Hg.open(repo); Hg probe = Hg.open(repo)) {
                 secrets = secretNodes(probe.includingSecret(), cold);
                 for (String s : secrets) {
@@ -144,18 +144,18 @@ class S11ScopeIsolationTest {
                 Hg secretScope = h.includingSecret();
                 String secretView = snapshot(secretScope, probes);
                 assertThat(secretView).as("%s: secret 포함 범위는 secret 을 보임", name).contains(secrets.get(0));
-                // 번갈아(같은 핸들의 두 범위)
+                // alternating between the two scopes of the same handle
                 for (int i = 0; i < 8; i++) {
                     assertThat(snapshot(secretScope, probes)).as("%s: secret 범위 %d번째", name, i).isEqualTo(secretView);
                     assertThat(snapshot(h, probes)).as("%s: 기본 범위 %d번째", name, i).isEqualTo(reference);
                 }
-                // 다른 핸들(같은 저장소를 따로 연 것)의 기본 범위
+                // default scope of another handle opened separately on the same repository
                 try (Hg other = Hg.open(repo)) {
                     assertThat(snapshot(other, probes)).as("%s: 다른 핸들", name).isEqualTo(reference);
                     assertThat(snapshot(other.includingSecret(), probes)).isEqualTo(secretView);
                     assertThat(snapshot(other, probes)).as("%s: 다른 핸들, secret 범위 뒤", name).isEqualTo(reference);
                 }
-                // 한 스레드가 두 범위를 번갈아, 다른 스레드가 기본 범위만
+                // one thread alternates between both scopes while another uses only the default scope
                 AtomicReference<Throwable> failure = new AtomicReference<>();
                 Runnable inter = () -> {
                     try {

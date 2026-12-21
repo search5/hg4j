@@ -40,15 +40,20 @@ import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S11 5.1 의 트리 모양: TR-8(파일 {@code a} 와 {@code a/x} 가 한 manifest 에 있음)과 12만 파일 트리와 150만 파일 트리(TR-5)와 max 없이 전체 받기. */
+/**
+ * S11 5.1 tree shapes: TR-8 (a file {@code a} and a file {@code a/x} in the same manifest), a tree of 120,000 files, a tree of
+ * 1,500,000 files (TR-5), and reading a whole tree without a maximum entry count. Repositories are built with
+ * {@link RepoBuilder}, which runs {@code hg init}. The large cases are tagged {@code heavy}.
+ */
 class S11TreeShapesTest {
     private static OpenOptions options() {
         return OpenOptions.defaults().environment(HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
     /**
-     * 트리는 게으르게 내므로 {@code setIncludeSize} 와 {@code setIncludeLastChange} 의 읽기 오류는
-     * {@code call()} 이 아니라 항목을 받을 때 {@link io.github.search5.hg4j.errors.HgCursorException} 으로 나온다(입력 오류인 없는 폴더는 {@code call()}).
+     * The tree is produced lazily, so a read error caused by {@code setIncludeSize} or {@code setIncludeLastChange} surfaces as a
+     * {@link io.github.search5.hg4j.errors.HgCursorException} when entries are received, not from {@code call()}. A missing
+     * folder is an input error and is still reported by {@code call()}.
      */
     @Test
     void sizeAndLastChangeReadErrorsSurfaceAsCursorExceptionsWhenReceivingEntries() throws Exception {
@@ -72,6 +77,7 @@ class S11TreeShapesTest {
         }
     }
 
+    /** A file {@code a} and a folder {@code a/} coexist in one manifest and are both reported, in byte order, by tree, cat and manifest queries. */
     @Test
     void fileAndFolderWithTheSameNameAreBothReported() throws Exception {
         RepoBuilder b = new RepoBuilder();
@@ -87,9 +93,9 @@ class S11TreeShapesTest {
                         got.add((e instanceof TreeEntry.Folder ? "d " : "f ") + e.path());
                     }
                 }
-                // 파일 a 와 폴더 a 가 둘 다(바이트 순서: a, a/, a/x, b)
+                // both file a and folder a are listed (byte order: a, a/, a/x, b)
                 assertThat(got).containsExactly("f a", "d a", "f a/x", "f b");
-                // 폴더 a 의 아래는 a/x 뿐
+                // only a/x lies under folder a
                 List<String> under = new ArrayList<>();
                 try (HgCursor<TreeEntry> c = h.tree().setRevision(tip).setFolder("a").setUnlimitedDepth().call()) {
                     for (TreeEntry e : c) {
@@ -97,14 +103,14 @@ class S11TreeShapesTest {
                     }
                 }
                 assertThat(under).containsExactly("a/x");
-                // cat 은 파일 a, 폴더 경로의 cat 이 아니다
+                // cat returns the contents of the file a and of the file a/x, not of the folder
                 assertThat(new String(h.cat().setRevision(tip).setPath("a").call(), StandardCharsets.UTF_8)).isEqualTo("file a\n");
                 assertThat(new String(h.cat().setRevision(tip).setPath("a/x").call(), StandardCharsets.UTF_8)).isEqualTo("under a\n");
-                // 항목 질의는 파일로 답한다
+                // a path lookup in the manifest answers with the file
                 PathEntry one = h.manifest().setRevision(tip).setPath("a").findOne();
                 assertThat(one).isInstanceOf(PathEntry.File.class);
                 assertThat(h.manifest().setRevision(tip).setPath("a/x").findOne()).isInstanceOf(PathEntry.File.class);
-                // 목록과 크기와 마지막 변경
+                // listing with size and last change included
                 try (HgCursor<TreeEntry> c = h.tree().setRevision(tip).setUnlimitedDepth().setIncludeSize(true).setIncludeLastChange(true).call()) {
                     int n = 0;
                     for (TreeEntry e : c) {
@@ -113,7 +119,7 @@ class S11TreeShapesTest {
                     }
                     assertThat(n).isEqualTo(4);
                 }
-                // 이어 받기: 열쇠 "a"(파일) 뒤에서 폴더 a/ 부터
+                // resuming after the key "a" (the file) continues with the folder a/
                 List<String> rest = new ArrayList<>();
                 try (HgCursor<TreeEntry> c = h.tree().setRevision(tip).setUnlimitedDepth().setAfterKey("a").call()) {
                     for (TreeEntry e : c) {
@@ -121,7 +127,7 @@ class S11TreeShapesTest {
                     }
                 }
                 assertThat(rest).containsExactly("a", "a/x", "b");
-                // 깊이 1 은 파일 a 와 폴더 a 와 b
+                // depth 1 yields file a, folder a and b
                 List<String> top = new ArrayList<>();
                 try (HgCursor<TreeEntry> c = h.tree().setRevision(tip).setDepth(1).call()) {
                     for (TreeEntry e : c) {
@@ -135,7 +141,7 @@ class S11TreeShapesTest {
         }
     }
 
-    /** 파일 수만큼의 manifest 를 filelog 없이 만든다(트리는 filelog 를 읽지 않는다: TR-6). */
+    /** Writes a manifest of {@code dirs * perDir} files without any filelog, since the tree never reads filelogs (TR-6). */
     private static void bigManifest(RepoBuilder b, int dirs, int perDir) throws Exception {
         try (Transaction tx = Transaction.open(b.layout(), "commit", List.of(), 0)) {
             StoreWriter sw = new StoreWriter(tx);
@@ -163,6 +169,7 @@ class S11TreeShapesTest {
         }
     }
 
+    /** A 120,000-file tree is read in full without a maximum and in pages of 5,000 entries, with consistent counts and ordering. */
     @Test
     @Tag("heavy")
     void treeOf120000FilesStreamsAndPagesInSmallHeap() throws Exception {
@@ -171,7 +178,7 @@ class S11TreeShapesTest {
             bigManifest(b, 120, 1000);
             try (Hg h = Hg.open(b.root, options())) {
                 NodeId tip = h.tip().call();
-                // max 없이 전체: 항목 수 120000 파일 + 폴더 120*(1+10)
+                // whole tree without a maximum: 120000 files plus 120*(1+10) folders
                 long files = 0;
                 long folders = 0;
                 String prev = "";
@@ -188,7 +195,7 @@ class S11TreeShapesTest {
                 }
                 assertThat(files).isEqualTo(120_000);
                 assertThat(folders).isEqualTo(120 * 11);
-                // 나눠 받기: 5000 개씩 이은 것이 한 번에 받은 것과 같다
+                // paging: the 5000-entry pages together equal what a single read returns
                 long total = 0;
                 String after = "";
                 int pages = 0;
@@ -210,7 +217,7 @@ class S11TreeShapesTest {
                 }
                 assertThat(total).isEqualTo(files + folders);
                 assertThat(pages).isEqualTo((int) Math.ceil((files + folders) / 5000.0));
-                // 한 폴더만
+                // a single folder only
                 long one = 0;
                 try (HgCursor<TreeEntry> c = h.tree().setRevision(tip).setFolder("dir0007").setUnlimitedDepth().call()) {
                     for (TreeEntry e : c) {
@@ -225,8 +232,9 @@ class S11TreeShapesTest {
     }
 
     /**
-     * 파일 150만 개(manifest 약 85 MB)를 {@code -Xmx256m} 에서 최대 개수 없이 전부 받는다. 항목을 모아 두면(항목마다 키, 16진 글, 객체)
-     * 힙이 넘치는 크기이므로 게으르게 만들어야 통과한다(S11 TR-5, TR-6, M-3; 의 "항목 수에 비례").
+     * Reads all 1,500,000 files (a manifest of about 85 MB) without a maximum entry count under {@code -Xmx256m}. Collecting
+     * the entries (a key, a hex string and an object per entry) would overflow the heap, so the test passes only if entries are
+     * produced lazily (S11 TR-5, TR-6, M-3).
      */
     @Test
     @Tag("heavy")
@@ -265,7 +273,7 @@ class S11TreeShapesTest {
                     }
                 }
                 assertThat(n).isEqualTo(1_500_000L + 1500);
-                // 깊이 1 은 폴더 1500 개만
+                // depth 1 yields only the 1500 folders
                 long top = 0;
                 try (HgCursor<TreeEntry> c = h.tree().setRevision(tip).setDepth(1).call()) {
                     for (TreeEntry e : c) {

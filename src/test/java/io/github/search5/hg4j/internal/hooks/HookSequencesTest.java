@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Json;
 import vectors.Vectors;
 
-/** S03 8.4 동작별 훅 순서와 H-26b: 정답의 기록과 명세 문장에서. */
+/** S03 8.4 hook order per operation, and H-26b: derived from the recorded reference scenes and from the spec text. */
 class HookSequencesTest {
     private static final Set<String> NOT_TRANSACTION = Set.of("prelistkeys", "listkeys", "preoutgoing", "outgoing", "prewlock", "prelock");
 

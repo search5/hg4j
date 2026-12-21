@@ -24,12 +24,13 @@ import java.net.Socket;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 127.0.0.1 위의 시험용 TCP 중계(V27): 서버에서 클라이언트로 가는 방향을 늦추거나, 정한 바이트 뒤에 연결을 끊거나, 정한 바이트 뒤에
- * 연결을 연 채 전달을 멈춘다. 접속 하나를 중계하고 닫으면 끝난다(시험마다 새로 만든다).
+ * A TCP relay on 127.0.0.1 for tests (V27). It can slow the direction from server to client, cut the connection after a
+ * given number of bytes, or stop forwarding after a given number of bytes while keeping the connection open. It relays
+ * one connection and finishes when that is closed (create a new one per test).
  */
 final class TcpProxy implements AutoCloseable {
     final int port;
-    /** 서버에서 클라이언트로 전달한 바이트 수. */
+    /** Number of bytes forwarded from the server to the client. */
     final AtomicLong down = new AtomicLong();
     private final ServerSocket server;
     private final int target;
@@ -39,7 +40,12 @@ final class TcpProxy implements AutoCloseable {
     private volatile Socket client;
     private volatile Socket upstream;
 
-    /** @param bytesPerSecond 0 이면 늦추지 않음. @param cutAfter 음수면 끊지 않음. @param stallAfter 음수면 멈추지 않음 */
+    /**
+     * @param target the port of the real server to relay to
+     * @param bytesPerSecond 0 means no throttling
+     * @param cutAfter a negative value means never cut
+     * @param stallAfter a negative value means never stall
+     */
     TcpProxy(int target, long bytesPerSecond, long cutAfter, long stallAfter) throws IOException {
         this.target = target;
         this.bytesPerSecond = bytesPerSecond;
@@ -94,7 +100,7 @@ final class TcpProxy implements AutoCloseable {
                 out.flush();
             }
         } catch (IOException | InterruptedException e) {
-            // 한쪽이 닫힘
+            // One side has closed.
         } finally {
             if (!downstream || cutAfter < 0) {
                 closeBoth();
@@ -108,7 +114,7 @@ final class TcpProxy implements AutoCloseable {
                 try {
                     s.close();
                 } catch (IOException e) {
-                    // 무시
+                    // Ignored.
                 }
             }
         }
@@ -120,7 +126,7 @@ final class TcpProxy implements AutoCloseable {
         try {
             server.close();
         } catch (IOException e) {
-            // 무시
+            // Ignored.
         }
     }
 }

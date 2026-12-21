@@ -33,12 +33,19 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 Q-1, 18절: -Xmx256m 에서 384MiB 파일을 더하고, 7바이트를 바꾼 둘째 개정을 delta 로 저장한다. */
+/**
+ * S01 Q-1, section 18: under {@code -Xmx256m}, adds a 384 MiB file and then stores a second revision that differs by 7 bytes
+ * as a small delta. Requires {@code hg} (for {@code hg init} and {@code hg verify}); tests are skipped without it. Tagged
+ * {@code heavy}.
+ */
 @Tag("heavy")
 class StoreWriterHeavyTest {
     private static final long SIZE = 384L << 20;
 
-    /** 무작위 1MiB 블록 열여섯 개(16MiB 주기)를 되풀이하고 MiB 마다 앞 8바이트를 순번으로 바꾼 글(압축이 거의 되지 않는다). */
+    /**
+     * Writes 384 MiB built from sixteen random 1 MiB blocks repeated with a 16 MiB period, with the first 8 bytes of each MiB
+     * replaced by its index; the content barely compresses.
+     */
     private static void generate(Path f, byte[] seedBlock, boolean modified) throws IOException {
         generate(f, seedBlock, modified, false);
     }
@@ -51,10 +58,10 @@ class StoreWriterHeavyTest {
             for (long m = 0; m < 384; m++) {
                 if (m < 16) {
                     r.nextBytes(mib);
-                    // 9번째 바이트를 1 로 해서(앞 8바이트는 순번이 덮는다) 메타데이터 머리와 NUL 조각을 피한다
+                    // set the 9th byte to 1 (the first 8 bytes are overwritten by the index) to avoid a metadata header and NUL runs
                     mib[8] = 1;
                 } else {
-                    // 되풀이: 16MiB 앞의 같은 블록(작은 조각을 읽어 다시 만들 수 있게 같은 시드로 재생성)
+                    // repeat: the same block as 16 MiB earlier, regenerated from the same seed so the chunk can be recreated cheaply
                     Random rr = new Random(11);
                     for (long k = 0; k <= m % 16; k++) {
                         rr.nextBytes(mib);
@@ -63,7 +70,7 @@ class StoreWriterHeavyTest {
                 }
                 ByteBuffer.wrap(mib).putLong(0, m);
                 if (inserted && m == 200) {
-                    // 가운데에 1000바이트를 끼운다: 뒤의 모든 바이트의 위치가 밀린다
+                    // insert 1000 bytes in the middle: every later byte moves to a new offset
                     byte[] extra = new byte[1000];
                     new Random(99).nextBytes(extra);
                     out.write(extra);
@@ -103,6 +110,7 @@ class StoreWriterHeavyTest {
         return md.digest();
     }
 
+    /** A 7-byte change to a 384 MiB file is stored as a delta of limited size; both revisions read back correctly, no journal or lock remains, and {@code hg verify} passes. */
     @Test
     void addBigFileThenSmallChangeUnderSmallHeap() throws Exception {
         assumeTrue(TestHg.available());
@@ -138,7 +146,7 @@ class StoreWriterHeavyTest {
                 });
                 assertThat(md.digest()).as("개정 %d 의 내용", i).isEqualTo(sha1(i == 0 ? a : b));
             }
-            // 남는 파일이 없다
+            // no leftover transaction files
             for (String left : new String[] {"journal", "journal.backupfiles", "lock"}) {
                 assertThat(store.resolve(left)).doesNotExist();
             }
@@ -153,7 +161,7 @@ class StoreWriterHeavyTest {
         }
     }
 
-    /** S16 D-4, S01 Q-5: 가운데에 1000바이트를 끼워 뒤의 모든 바이트가 밀린 384 MiB 글도 delta 로 저장한다(-Xmx256m). */
+    /** S16 D-4, S01 Q-5: a 384 MiB text with 1000 bytes inserted in the middle, which shifts every later byte, is still stored as a delta under {@code -Xmx256m}. */
     @Test
     void insertedBytesShiftEverythingStillStoredAsDelta() throws Exception {
         assumeTrue(TestHg.available());

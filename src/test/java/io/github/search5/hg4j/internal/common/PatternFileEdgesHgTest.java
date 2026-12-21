@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 모양 파일의 BOM, 빈 {@code syntax:}, CR 의 결과가 실제 hg 7.2 의 {@code files -I include:} 와 같다. */
+/** A pattern file with a BOM, an empty {@code syntax:} line or CR line endings behaves like real hg 7.2 does for {@code files -I include:}. Needs a real hg. */
 class PatternFileEdgesHgTest {
     private static final List<String> FILES = List.of("a.txt", "b.py", "d/c.txt", "e");
 

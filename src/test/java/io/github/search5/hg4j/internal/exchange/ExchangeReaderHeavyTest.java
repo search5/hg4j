@@ -37,10 +37,10 @@ import org.junit.jupiter.api.Test;
 import vectors.Hex;
 import vectors.SafeFiles;
 
-/** 큰 입력(S04 12.3 의 big, 13절 E-66, E-70): 시험 힙 -Xmx256m 에서 입력 크기에 비례하는 메모리 없이 읽는다. */
+/** Reads large inputs (S04 12.3 "big", section 13 E-66, E-70) on a {@code -Xmx256m} test heap without memory that grows with the input size. */
 @Tag("heavy")
 class ExchangeReaderHeavyTest {
-    /** 1,157,056 바이트(약 1.1 MiB)의 조각 하나. 시험의 크기 단위이며 정확히 1 MiB 가 아니다. */
+    /** One piece of 1,157,056 bytes (about 1.1 MiB), the size unit of these tests; it is not exactly 1 MiB. */
     private static byte[] pattern(int i) {
         return String.format("%08d line of a big revision\n", i).repeat(36158).getBytes(StandardCharsets.ISO_8859_1);
     }
@@ -52,7 +52,11 @@ class ExchangeReaderHeavyTest {
         }
     }
 
-    /** 개정 하나(빈 글에서의 delta 한 조각)를 {@code pattern} 조각(1,157,056 바이트, 약 1.1 MiB) 단위로 흘려 쓴다. 따라서 sizes 의 384 는 약 424 MiB, 64 는 약 70.6 MiB 이다. 기대 rev 줄의 일부를 돌려준다. */
+    /**
+     * Writes a gzip-compressed changegroup bundle with one revision per entry of {@code sizes}. Each revision is a single delta against empty text,
+     * streamed in units of {@code pattern} pieces (1,157,056 bytes, about 1.1 MiB), so an entry of 384 is about 424 MiB and 64 is about 70.6 MiB.
+     * Returns the expected {@code rev} line fields (node, delta length, delta hash) for each revision.
+     */
     private static List<String> writeBig(Path file, int[] sizes) throws IOException {
         List<String> want = new ArrayList<>();
         try (OutputStream raw = new BufferedOutputStream(Files.newOutputStream(file), 1 << 16)) {
@@ -62,7 +66,7 @@ class ExchangeReaderHeavyTest {
                 byte[] head = new RawBundles.B().u8(11).str("CHANGEGROUP").u32(0).u8(1).u8(0).u8(7).u8(2).str("version02")
                         .done();
                 z.write(new RawBundles.B().u32(head.length).bytes(head).done());
-                frame(z, new byte[8]); // changelog, manifest 빈 조각
+                frame(z, new byte[8]); // empty changelog and manifest sections
                 frame(z, new RawBundles.B().u32(7).str("big").done());
                 for (int n = 0; n < sizes.length; n++) {
                     long length = 0;
@@ -84,8 +88,8 @@ class ExchangeReaderHeavyTest {
                     want.add(Hex.encode(node) + " " + (length + 12) + " " + Hex.encode(h.digest()));
                 }
                 frame(z, new byte[8]);
-                z.write(new byte[4]); // payload 끝
-                z.write(new byte[4]); // bundle 끝
+                z.write(new byte[4]); // end of payload
+                z.write(new byte[4]); // end of bundle
             }
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
@@ -93,7 +97,7 @@ class ExchangeReaderHeavyTest {
         return want;
     }
 
-    /** 개정 하나는 384 조각(약 424 MiB), 나머지 여덟은 64 조각(약 70.6 MiB)이다. */
+    /** One revision of 384 pieces (about 424 MiB) and eight of 64 pieces (about 70.6 MiB) are read, and the parsed revisions match the expected ones. */
     @Test
     void gzipBundleOfARevisionOf384PiecesAnd8RevisionsOf64PiecesIsReadWithBoundedHeap() throws Exception {
         Path dir = SafeFiles.newTempDir("s04-big");
@@ -120,7 +124,7 @@ class ExchangeReaderHeavyTest {
         }
     }
 
-    /** 20 MiB 의 output 파트와 끝 표시를 zstd 명령으로 창 2^wlog 한 프레임에 압축한다. */
+    /** Compresses a 20 MiB {@code output} part plus the end markers into one zstd frame with a 2^wlog window, using the {@code zstd} command. */
     private static byte[] zstdBundleBody(int wlog) throws Exception {
         ProcessBuilder pb = new ProcessBuilder("/usr/bin/zstd", "-q", "-c", "-1", "--zstd=wlog=" + wlog, "--long=" + wlog);
         Process p = pb.start();
@@ -134,10 +138,10 @@ class ExchangeReaderHeavyTest {
                 for (int i = 0; i < 20; i++) {
                     o.write(RawBundles.chunk(one));
                 }
-                o.write(new byte[4]); // payload 끝
-                o.write(new byte[4]); // bundle 끝
+                o.write(new byte[4]); // end of payload
+                o.write(new byte[4]); // end of bundle
             } catch (IOException ignored) {
-                // 상대가 끝남
+                // the zstd process has exited
             }
         });
         t.start();
@@ -164,9 +168,9 @@ class ExchangeReaderHeavyTest {
     }
 
     /**
-     * 창 128MiB 를 실제로 채우는 입력(V08, S04 13절 E-70, 18절 확인하지 못한 것 11): 무작위 100MiB 덩어리를 두 번
-     * 이어 쓰면 둘째 덩어리는 100MiB 앞을 가리키는 일치로 압축되어 해제기가 창을 거의 가득 써야 한다. 시험 힙 -Xmx256m 에서
-     * 끝까지 읽고 내용 해시가 맞으면 해제기의 창이 힙 밖에 있다는 뜻이다.
+     * Input that actually fills a 128 MiB window (V08, S04 section 13 E-70, section 18 open item 11): a random 100 MiB block written twice
+     * compresses the second copy into matches that point 100 MiB back, so the decompressor must use nearly the whole window. If the stream is read to
+     * the end on a {@code -Xmx256m} test heap and the content hash matches, the decompressor window lives outside the Java heap.
      */
     @Test
     void zstdFrameThatFillsTheWholeWindowIsReadWithBoundedHeap() throws Exception {
@@ -197,8 +201,8 @@ class ExchangeReaderHeavyTest {
                         o.write(RawBundles.chunk(b));
                     }
                 }
-                o.write(new byte[4]); // payload 끝
-                o.write(new byte[4]); // bundle 끝
+                o.write(new byte[4]); // end of payload
+                o.write(new byte[4]); // end of bundle
             }
             assertThat(p.waitFor(120, TimeUnit.SECONDS)).isTrue();
             assertThat(p.exitValue()).isZero();

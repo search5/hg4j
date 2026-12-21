@@ -33,14 +33,14 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 큰 파일이 든 원본의 bundle, unbundle, pull, fork(S08 13절): {@code -Xmx256m} 에서 160 MiB 파일 두 개정(둘째는 가운데 1 MiB 조각만 바뀜)을
- * 힙에 올리지 않고 만들고 적용하며, 끝난 뒤 임시 파일이 남지 않고 실제 hg 가 verify 로 읽는다.
+ * bundle, unbundle, pull and fork of a source holding a large file (S08 section 13): under {@code -Xmx256m}, two revisions of a 160 MiB file (the second changes only a 1 MiB piece in the middle) are
+ * built and applied without loading them onto the heap; afterwards no temporary file remains and real hg reads the result with verify.
  */
 @Tag("heavy")
 class S08HeavyTest {
     private static final int MIB = 160;
 
-    /** 압축이 거의 안 되는 1 MiB 줄 글(번호가 같으면 같은 내용). */
+    /** A 1 MiB line text that barely compresses (the same number gives the same content). */
     private static byte[] pattern(int i) {
         java.util.SplittableRandom rnd = new java.util.SplittableRandom(i);
         byte[] b = new byte[1 << 20];
@@ -118,7 +118,7 @@ class S08HeavyTest {
             assertReadable(dir, viaUnbundle);
             assertThat(leftovers(viaUnbundle)).isZero();
             Files.delete(bundle);
-            // pull(로컬 원본)
+            // pull (local source)
             Path viaPull = dir.resolve("viaPull");
             assertThat(TestHg.run(dir, "init", viaPull.toString(), "--config", "format.use-persistent-nodemap=false").rc())
                     .isZero();
@@ -127,7 +127,7 @@ class S08HeavyTest {
             }
             assertReadable(dir, viaPull);
             assertThat(leftovers(viaPull)).isZero();
-            // fork(하드 링크): 디스크가 거의 늘지 않는다
+            // fork (hard links): disk usage barely grows
             Path fork = dir.resolve("fork");
             try (Hg h = open(src)) {
                 assertThat(h.fork().setDestination(fork).call().hardLinked()).isTrue();

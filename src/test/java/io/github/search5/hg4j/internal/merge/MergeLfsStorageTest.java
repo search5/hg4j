@@ -43,8 +43,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 L-3, S09 L-54~L-56: 병합, graft 가 새로 만드는 파일 개정의 LFS 여부는 결과 tree 의 {@code .hglfs} 와 설정으로 정하고(부모가 LFS 였는지는
- * 보지 않는다) 객체를 확정 전에 놓으며 요구 {@code lfs} 를 더한다. 미리 보기는 객체도 요구도 쓰지 않는다. 실제 hg 의 verify 와 cat 으로 읽는다.
+ * S13 L-3, S09 L-54~L-56: whether a file revision newly created by merge or graft is stored as LFS is decided by the {@code .hglfs} of the result tree and the configuration
+ * (not by whether the parents were LFS); objects are placed before the commit is finalized and the {@code lfs} requirement is added. A preview writes neither objects nor requirement. Real hg verify and cat read the result.
  */
 class MergeLfsStorageTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -73,7 +73,7 @@ class MergeLfsStorageTest {
         return dir.resolve(".hg/store/lfs/objects").resolve(oid.substring(0, 2)).resolve(oid.substring(2));
     }
 
-    /** 추적 설정이 꺼진 채로 갈라진 두 head 를 만든 뒤 추적을 켠다. */
+    /** Creates two diverged heads while tracking is off, then turns tracking on. */
     private static String[] fork(Path dir, Hg hg) throws Exception {
         String base = commit(hg, null, "t.bin", BASE);
         String ours = commit(hg, base, "t.bin", OURS);
@@ -92,8 +92,8 @@ class MergeLfsStorageTest {
             try (Hg hg = Hg.init().setDirectory(dir).setOptions(options()).call()) {
                 f = fork(dir, hg);
             }
-            try (Hg hg = Hg.open(dir, options())) { // 설정은 연 때의 것을 쓰므로 추적을 켠 뒤 다시 연다
-                // 미리 보기는 객체도 요구도 쓰지 않는다(L-56)
+            try (Hg hg = Hg.open(dir, options())) { // configuration is taken when the repository is opened, so reopen after turning tracking on
+                // a preview writes neither objects nor requirement (L-56)
                 var dry = (MergeOutcome.Created) hg.merge().setP1(NodeId.fromHex(f[1])).setP2(NodeId.fromHex(f[2])).setUser(USER)
                         .setMessage("m").setDate(WHEN).setDryRun(true).call();
                 assertThat(Files.exists(object(dir, sha256(MERGED)))).isFalse();

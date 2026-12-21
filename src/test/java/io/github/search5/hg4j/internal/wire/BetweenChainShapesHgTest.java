@@ -30,8 +30,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S05 W-16 between 의 사슬 길이 경계. 20개 개정의 직선 저장소(실제 hg 7.2 로 만듦)에서 실제 hg 가 {@code hg serve} 로 낸
- * 값(사슬 길이 0~19, bottom 이 사슬 안팎, top 과 bottom 이 null)을 개정 번호 표로 옮겨 비교한다.
+ * S05 W-16: chain-length boundaries of {@code between}. On a linear 20-revision repository built with real hg 7.2,
+ * compares the values real hg returned over {@code hg serve} (chain lengths 0 to 19, bottom inside and outside the chain,
+ * null top and bottom), transcribed as a table keyed by revision number.
  */
 class BetweenChainShapesHgTest {
     private static final String NULL = "0".repeat(40);
@@ -64,7 +65,7 @@ class BetweenChainShapesHgTest {
             OpenRepo open = WireReplay.open(repo);
             WireServer server = new WireServer(open, new WireOptions());
 
-            // 실제 hg 가 낸 값(top 개정 번호 -> 줄에 적힌 개정 번호들)
+            // Observed from real hg (top revision number -> revision numbers on the line)
             String[][] observed = {
                 {"0", ""}, {"1", "0"}, {"2", "1 0"}, {"3", "2 1"}, {"4", "3 2 0"}, {"5", "4 3 1"}, {"7", "6 5 3"},
                 {"8", "7 6 4 0"}, {"10", "9 8 6 2"}, {"15", "14 13 11 7"}, {"16", "15 14 12 8 0"}, {"17", "16 15 13 9 1"},
@@ -73,7 +74,7 @@ class BetweenChainShapesHgTest {
                 String got = between(server, node.get(Integer.parseInt(row[0])) + "-" + NULL);
                 assertThat(got).as("top " + row[0]).isEqualTo(nodesOf(node, row[1]) + "\n");
             }
-            // 사슬 길이 0~19 전부: 거리 1, 2, 4, ... 가 사슬 길이보다 작은 동안
+            // Every chain length from 0 to 19: distances 1, 2, 4, ... while they stay below the chain length
             for (int top = 0; top < REVS; top++) {
                 List<String> want = new ArrayList<>();
                 for (int d = 1; d <= top; d *= 2) {
@@ -82,14 +83,14 @@ class BetweenChainShapesHgTest {
                 assertThat(between(server, node.get(top) + "-" + NULL)).as("top " + top)
                         .isEqualTo(String.join(" ", want) + "\n");
             }
-            // bottom 이 사슬 안(끝은 적지 않음), 사슬 밖(뿌리까지), 같은 개정, top 보다 위
+            // Bottom inside the chain (the end is not listed), outside the chain (down to the root), the same revision, above top
             assertThat(between(server, node.get(19) + "-" + node.get(10))).isEqualTo(nodesOf(node, "18 17 15 11") + "\n");
             assertThat(between(server, node.get(19) + "-" + node.get(18))).isEqualTo("\n");
             assertThat(between(server, node.get(19) + "-" + node.get(17))).isEqualTo(node.get(18) + "\n");
             assertThat(between(server, node.get(19) + "-" + node.get(0))).isEqualTo(nodesOf(node, "18 17 15 11 3") + "\n");
             assertThat(between(server, node.get(5) + "-" + node.get(5))).isEqualTo("\n");
             assertThat(between(server, node.get(5) + "-" + node.get(9))).isEqualTo(nodesOf(node, "4 3 1") + "\n");
-            // top 이나 bottom 이 null, 여러 pair
+            // Null top or bottom, and several pairs in one call
             assertThat(between(server, NULL + "-" + node.get(3))).isEqualTo("\n");
             assertThat(between(server, NULL + "-" + NULL)).isEqualTo("\n");
             assertThat(between(server, node.get(3) + "-" + NULL + " " + NULL + "-" + NULL))

@@ -24,7 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** S13 8절 줄 병합: 정답 {@code golden/lines.json.xz} 2400건(기준, 이쪽, 저쪽, 결과, 충돌 여부). 라벨은 Yours, Theirs. */
+/** S13 section 8 line merge: the 2400 reference cases of {@code golden/lines.json.xz} (base, ours, theirs, result, conflict flag). The labels are Yours and Theirs. */
 class LineMergeVectorTest {
     private static byte[] b64(Object o) {
         return Base64.getDecoder().decode((String) o);

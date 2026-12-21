@@ -48,12 +48,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * pull 과 unbundle 에 적용하는 받은 데이터의 검증(S08 R-51, D-10; S07 R-110, R-111). 입력은 이 시험이 changegroup 03 으로 직접 만든
- * bundle2 파일이고, 어긋나는 곳 하나만 다르다. 어긋나면 적용 전체를 취소하고 저장소는 그대로여야 한다(둘 다 같은 규칙). 받는 쪽 저장소는
- * 비어 있다. 정상 입력은 받는다(통제 사례).
+ * Validation of received data applied to pull and unbundle (S08 R-51, D-10; S07 R-110, R-111). The input is a bundle2 file this test builds directly as changegroup 03,
+ * differing from a valid one in exactly one place. Any mismatch must cancel the whole application and leave the repository unchanged (both paths follow the same rule). The receiving repository
+ * is empty. Valid input is accepted (control case).
  *
- * <p>의도한 차이(원본보다 엄격 허용): hg 의 pull 과 unbundle 은 여기서 거절하는 입력을 대부분 받고 {@code hg verify} 가 나중에 실패한다
- * (S07 R-110 의 관찰).
+ * <p>Intended difference (stricter than the original): hg's pull and unbundle accept most of the inputs rejected here, and {@code hg verify} fails later
+ * (observed in S07 R-110).
  */
 class ReceivedDataPullChecksTest {
     private static final HexFormat HEX = HexFormat.of();
@@ -70,11 +70,11 @@ class ReceivedDataPullChecksTest {
         SafeFiles.deleteTree(tmp);
     }
 
-    // ------------------------------------------------------------------ changegroup 만들기
+    // ------------------------------------------------------------------ building the changegroup
 
     private record E(byte[] node, byte[] p1, byte[] p2, byte[] link, int flags, byte[] text) {}
 
-    /** 한 changeset(manifest 하나, 파일 개정 여럿)의 changegroup. 틀리게 만들 곳만 호출이 바꾼다. */
+    /** A changegroup for one changeset (one manifest, several file revisions). Only the call that is meant to be wrong alters its part. */
     private static final class Cg {
         final Map<String, E> files = new LinkedHashMap<>();
         final Map<String, byte[]> linkOverride = new LinkedHashMap<>();
@@ -108,7 +108,7 @@ class ReceivedDataPullChecksTest {
             return this;
         }
 
-        /** 파일 개정 항목을 changegroup 에 싣지 않는다(manifest 는 그 개정을 가리킨다). */
+        /** Leaves a file revision entry out of the changegroup (the manifest still points to that revision). */
         Cg dropFile(String path) {
             order.remove(path);
             return this;
@@ -125,7 +125,7 @@ class ReceivedDataPullChecksTest {
             return sb.toString();
         }
 
-        /** changegroup 03 의 흐름. */
+        /** The changegroup 03 stream. */
         byte[] build() throws Exception {
             byte[] mt = (manifestText != null ? manifestText : autoManifest()).getBytes(StandardCharsets.ISO_8859_1);
             mnode = manifestNodeOverride != null ? manifestNodeOverride : NodeHash.of(manifestParent, ZERO, mt);
@@ -165,18 +165,18 @@ class ReceivedDataPullChecksTest {
         return NodeHash.of(ZERO, ZERO, text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    // ------------------------------------------------------------------ 받기
+    // ------------------------------------------------------------------ receiving
 
     private enum Way { UNBUNDLE, PULL }
 
-    /** {@code setVerifyReceived} 로 줄 값(S08 R-51b). 기본 true. */
+    /** The value to pass to {@code setVerifyReceived} (S08 R-51b). Defaults to true. */
     private boolean verify = true;
 
     private final java.util.concurrent.atomic.AtomicReference<byte[]> served = new java.util.concurrent.atomic.AtomicReference<>();
     private RemoteFixtures.HgServe serve;
     private TamperProxy proxy;
 
-    /** pull 의 원격: 진짜 hg serve 앞의 프록시가 getbundle 의 changegroup 파트 내용을 {@code served} 로 바꾸고 다른 파트는 뺀다. */
+    /** The pull remote: a proxy in front of a real hg serve replaces the contents of the getbundle changegroup part with {@code served} and drops the other parts. */
     private int remotePort() throws Exception {
         if (proxy == null) {
             Path srv = tmp.resolve("srv");
@@ -222,7 +222,7 @@ class ReceivedDataPullChecksTest {
                 .addressPolicy(AddressPolicy.builder().allowLocalSources(true).allow("127.0.0.1").build()).build()));
     }
 
-    /** 받는다. 성공하면 null, 거절하면 글. */
+    /** Receives the data. Returns null on success, or the error text on rejection. */
     private String receive(Path repo, byte[] changegroup, Way way) throws Exception {
         try (Hg h = open(repo)) {
             if (way == Way.UNBUNDLE) {
@@ -263,7 +263,7 @@ class ReceivedDataPullChecksTest {
         return out;
     }
 
-    /** 두 방법(unbundle, pull) 모두 거절하고 저장소가 그대로임을 확인한다. 거절 글을 돌려준다(unbundle 쪽). */
+    /** Checks that both paths (unbundle and pull) reject and the repository is unchanged. Returns the rejection text (from unbundle). */
     private String rejected(String name, Cg cg) throws Exception {
         byte[] bytes = cg.build();
         String first = null;
@@ -291,7 +291,7 @@ class ReceivedDataPullChecksTest {
         }
     }
 
-    // ------------------------------------------------------------------ 시험
+    // ------------------------------------------------------------------ tests
 
     // ------------------------------------------------------------------ setVerifyReceived(false) (S08 R-51b)
 
@@ -408,7 +408,7 @@ class ReceivedDataPullChecksTest {
     void 이미_저장소에_있는_파일_개정을_가리키면_받는다_R110_2() throws Exception {
         Cg first = new Cg().file("a", "A\n");
         byte[] b1 = first.build();
-        // 두 번째 changeset: 같은 파일 a(이미 있음, 싣지 않음)와 새 파일 b
+        // second changeset: the same file a (already present, not carried) and a new file b
         Cg second = new Cg().file("a", "A\n").file("b", "B\n").dropFile("a");
         second.changesetParent = first.cnode;
         second.manifestParent = first.mnode;
@@ -425,7 +425,7 @@ class ReceivedDataPullChecksTest {
         Cg first = new Cg().file("a", "A\n");
         byte[] b1 = first.build();
         Cg second = new Cg().file("g", "G\n");
-        second.fileLink("g", first.cnode); // 저장소에는 있지만 이 요청에는 담기지 않은 changeset
+        second.fileLink("g", first.cnode); // a changeset that is in the repository but not carried in this request
         byte[] b2 = second.build();
         for (Way way : Way.values()) {
             Path repo = emptyRepo("link-" + way);
@@ -509,7 +509,7 @@ class ReceivedDataPullChecksTest {
             String path = p.contains("‌") ? new String(p.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1) : p;
             Cg cg = new Cg();
             cg.file("ok", "A\n");
-            // 경로가 위험한 파일 개정과 그것을 가리키는 manifest 항목
+            // a file revision with a dangerous path, and the manifest entry that points to it
             byte[] t = "A\n".getBytes(StandardCharsets.ISO_8859_1);
             cg.files.put(path, new E(NodeHash.of(ZERO, ZERO, t), ZERO, ZERO, null, 0, t));
             cg.order.add(path);
@@ -523,7 +523,7 @@ class ReceivedDataPullChecksTest {
 
     @Test
     void 파일_구간의_이름이_위험해도_거절한다_R111() throws Exception {
-        // manifest 는 올바르고 파일 구간 이름만 위험하다(경로 검사는 구간 이름에도 적용)
+        // the manifest is valid and only the file-section name is dangerous (the path check also applies to section names)
         Cg cg = new Cg().file("ok", "A\n");
         byte[] t = "B\n".getBytes(StandardCharsets.ISO_8859_1);
         cg.files.put("a/.hg/x", new E(NodeHash.of(ZERO, ZERO, t), ZERO, ZERO, null, 0, t));
@@ -563,7 +563,7 @@ class ReceivedDataPullChecksTest {
         String oid = sha256(content);
         String pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize " + content.length + "\n";
         byte[] goodNode = NodeHash.of(ZERO, ZERO, content);
-        // 객체가 저장소에 있는 상태에서: 맞는 node 는 받고, 다른 node 는 거절
+        // with the object already in the repository: a matching node is accepted and a different node is rejected
         for (Way way : Way.values()) {
             Path repo = emptyRepo("lfsobj-ok-" + way);
             placeObject(repo, oid, content);
@@ -585,7 +585,7 @@ class ReceivedDataPullChecksTest {
         Files.write(f, content);
     }
 
-    /** changeset 첫 줄의 manifest 참조가 16진 40자가 아니면 거절한다. */
+    /** Rejects a changeset whose first-line manifest reference is not 40 hexadecimal characters. */
     @org.junit.jupiter.api.Test
     void aChangesetWhoseManifestReferenceIsNotHexIsRejected() throws Exception {
         int i = 0;

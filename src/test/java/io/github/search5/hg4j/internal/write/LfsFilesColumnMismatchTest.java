@@ -34,11 +34,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * changeset 의 files 칸이 manifest 와 어긋난 이력(옛 이력이나 다른 도구가 만든 것)에서
- * {@code Hg.lfsFiles()} 의 "바꾼 것" 모드는 files 칸을 믿는다. 칸에 있는 경로 가운데 그 changeset 에서 LFS 인 것만 경로의 바이트
- * 순으로 한 번씩 낸다. 칸에 없는 경로는 manifest 가 바뀌었어도 내지 않고, manifest 에 없는 경로는 오류 없이 건너뛴다(지운 것
- * 포함이면 부모가 LFS 였던 경우만). 실제 hg 는 {@code log -T "{files}"} 로 같은 칸을 그대로 읽는다. 이 모드에는 hg 의 대응 명령이 없어
- * (hg 의 {@code files "set:lfs()"} 는 manifest 전체) 규칙은 명세(S09 L-16)와 이 시험이 정한다.
+ * For a history whose changeset files column disagrees with the manifest (an old history or one made by another tool), the "changed" mode of
+ * {@code Hg.lfsFiles()} trusts the files column. Of the paths in the column, it yields only those that are LFS in that changeset, once each, in byte order
+ * of the path. A path missing from the column is not yielded even if the manifest changed, and a path missing from the manifest is skipped without error
+ * (when deleted paths are included, only if the parent was LFS). Real hg reads the same column as is with {@code log -T "{files}"}. Since hg has no
+ * corresponding command for this mode ({@code files "set:lfs()"} of hg covers the whole manifest), the rules are fixed by the specification (S09 L-16) and this test.
  */
 class LfsFilesColumnMismatchTest {
     private static final String HEAD = "version https://git-lfs.github.com/spec/v1\n";
@@ -47,7 +47,7 @@ class LfsFilesColumnMismatchTest {
         return (HEAD + "oid sha256:" + String.valueOf(oidChar).repeat(64) + "\nsize " + size + "\n").getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    /** 둘째 changeset 의 files 칸만 {@code column} 으로 바꾼 저장소에서 둘째 changeset 의 바꾼 파일 목록. */
+    /** The list of files changed by the second changeset, in a repository where only the files column of the second changeset was replaced by {@code column}. */
     private static List<String> changedBy(String name, List<String> column, boolean includeDeleted) throws Exception {
         RepoBuilder rb = new RepoBuilder("--config", "format.use-persistent-nodemap=false");
         try {
@@ -59,7 +59,7 @@ class LfsFilesColumnMismatchTest {
             c0.put("p", "plain\n".getBytes(StandardCharsets.UTF_8));
             rb.commit(c0, -1, -1, 1);
             rb.changesetPatch = text -> {
-                // files 칸(셋째 줄 뒤부터 첫 빈 줄 앞)을 글 그대로 바꾼다(부호화기는 정렬하고 중복을 없애므로 쓸 수 없다)
+                // Replace the files column (from after the third line to before the first blank line) as text (the encoder cannot be used because it sorts and removes duplicates)
                 String raw = new String(text, StandardCharsets.ISO_8859_1);
                 int third = raw.indexOf('\n', raw.indexOf('\n', raw.indexOf('\n') + 1) + 1) + 1;
                 int blank = raw.indexOf("\n\n");
@@ -71,7 +71,7 @@ class LfsFilesColumnMismatchTest {
             c1.put("c", pointer('4', 40));
             rb.commit(c1, 0, -1, 2);
             if (TestHg.available()) {
-                // 실제 hg 가 같은 changeset 의 글을 읽을 수 있고(색인 해시 검사 통과) 칸이 우리가 쓴 그대로다
+                // Real hg can read the text of the same changeset (the index hash check passes), and the column is exactly what we wrote
                 TestHg.Out o = TestHg.run(rb.root, "--config", "extensions.lfs=", "debugdata", "-c", "1");
                 assertThat(o.rc()).as(name + " hg 의 changeset 읽기").isZero();
                 String raw = o.out();
@@ -113,12 +113,12 @@ class LfsFilesColumnMismatchTest {
         want.put("empty", List.of());
         for (var e : columns.entrySet()) {
             assertThat(changedBy(e.getKey(), e.getValue(), false)).as(e.getKey()).isEqualTo(want.get(e.getKey()));
-            // 지운 것 포함: manifest 에 없는 칸의 경로는 부모에도 없으면(ghost) 건너뛴다. 새 값이 있는 경로는 그대로
+            // Including deleted files: a path in the column that is not in the manifest is skipped when it is not in the parent either (ghost). A path with a new value is kept as is
             assertThat(changedBy(e.getKey(), e.getValue(), true)).as(e.getKey() + " 지운 것 포함").isEqualTo(want.get(e.getKey()));
         }
     }
 
-    /** R3b3-12: 두 조작 모두 경로의 바이트 순이다(UTF-8 이 아닌 경로가 섞여도 글자 순이 아니다). */
+    /** R3b3-12: both operations order paths by bytes (even with non-UTF-8 paths mixed in, not by characters). */
     @Test
     void pathsAreOrderedByBytesInBothModes() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -127,8 +127,8 @@ class LfsFilesColumnMismatchTest {
             Files.writeString(rb.hgDir().resolve("store/requires"), "lfs\n", StandardCharsets.ISO_8859_1, StandardOpenOption.APPEND);
             rb.fileFlags = p -> 0x2000;
             Map<String, byte[]> c0 = new TreeMap<>();
-            // 키는 바이트 하나가 글자 하나인 ISO-8859-1 글: "\u00c3\u00a9" 는 UTF-8 로 é, "\u00e9" 는 UTF-8 이 아닌 한 바이트.
-            // U+FF01(ef bc 81)과 U+10000(f0 90 80 80)은 Java 글자 순이 바이트 순과 반대이고, 한 바이트 0xff(결과 글 ÿ)도 그렇다
+            // Keys are ISO-8859-1 text where one byte is one character: "\u00c3\u00a9" is é in UTF-8, "\u00e9" is a single non-UTF-8 byte.
+            // For U+FF01 (ef bc 81) and U+10000 (f0 90 80 80), Java character order is the opposite of byte order, and so is the single byte 0xff (resulting text ÿ)
             for (String path : new String[] {"z", "a", "\u00c3\u00a9", "\u00e9", "B", "\u00ff",
                 "\u00f0\u0090\u0080\u0080", "\u00ef\u00bc\u0081"}) {
                 c0.put(path, pointer((char) ('0' + c0.size()), 5));

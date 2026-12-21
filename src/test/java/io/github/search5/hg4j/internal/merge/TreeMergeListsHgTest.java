@@ -39,11 +39,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 P-7: tree 시험의 더하기/바꾸기 목록은 {@code hg update ours; hg merge theirs} 직후의 추적 파일(내용과 표시)을 ours 에 견준 것과
- * 같고, 충돌 파일은 그 규칙으로 두 곳에 들 수 있다. 장면마다 실제 hg 의 작업 사본과 견준다.
+ * S13 P-7: the added/changed lists of the tree merge equal the tracked files (content and flags) right after {@code hg update ours; hg merge theirs}, compared with ours,
+ * and by that rule a conflicted file can appear in both lists. Each scene is compared with the working copy of real hg.
  */
 class TreeMergeListsHgTest {
-    /** 파일 상태: {@code f}/{@code x}/{@code l} 와 글, 없으면 삭제. */
+    /** File state: {@code f}/{@code x}/{@code l} with content; absent means deleted. */
     private record State(char flag, String text) {}
 
     private static State f(String t) {
@@ -140,7 +140,7 @@ class TreeMergeListsHgTest {
                 TestHg.run(repo, "--config", "ui.merge=internal:merge", "--config", "ui.interactive=false", "merge", "-r", theirs.toHex());
                 State merged = read(repo.resolve("p"));
                 boolean content = s.name().equals("content");
-                // hg 의 결과를 ours 에 견준 목록
+                // hg's result as a list compared with ours
                 want.put(s.name(), merged != null && !merged.equals(s.ours()) ? "+" + merged.flag() + (content ? "" : merged.text())
                         : merged == null && s.ours() != null ? "-" : "");
                 try (Hg h = Hg.open(repo)) {
@@ -165,11 +165,11 @@ class TreeMergeListsHgTest {
         assertThat(got).isEqualTo(want);
     }
 
-    /** 이름 바꾸기가 낀 충돌 파일도 목록이 hg 병합 뒤 작업 사본과 같다. */
+    /** A conflicted file involving a rename also has lists equal to the working copy after an hg merge. */
     @Test
     void renameConflictListsMatchTheWorkingCopyAfterHgMerge() throws Exception {
         assumeTrue(TestHg.available(), "hg 가 없다");
-        // 누가 p 를 q 로 옮기는가, 양쪽이 첫 줄을 다르게 고치는가(내용 충돌), 지우는가(삭제 대 수정)
+        // who moves p to q, whether both sides edit the first line differently (a content conflict), and whether a side deletes (delete versus modify)
         for (String scene : List.of("ours-moves", "theirs-moves", "ours-moves-theirs-deletes", "theirs-moves-ours-deletes")) {
             Path work = SafeFiles.newTempDir("p7r-");
             try {

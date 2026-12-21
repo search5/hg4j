@@ -15,11 +15,11 @@ import jakarta.servlet.http.HttpServletResponse
 import java.io.InputStream
 import java.io.OutputStream
 
-/** 흐름 12~14: 훅 등록, HTTP, SSH 서버 처리. */
+/** Flows 12-14: registering hooks, serving HTTP and SSH. */
 object Flow05Server {
     class Session { val nodes = mutableListOf<NodeId>(); val updates = mutableListOf<Triple<String, String?, String?>>() }
 
-    /** 사후 훅은 반환값이 없다. 이름 붙은 사후 훅은 namedPost. */
+    /** Post hooks return nothing. A named post hook is registered with namedPost. */
     fun auditHooks(): HgHooks = HgHooks.builder()
         .onPostPushkey { ctx -> println(ctx.key()) }
         .namedPost("audit") { ctx -> println(ctx.point()) }

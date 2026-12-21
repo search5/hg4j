@@ -38,10 +38,10 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 
 /**
- * S06 정답 {@code scenarios} 중 HTTP(원시 요청 318단계; 기록만 하는 단계는 뺀다)를 시험용 최소 서블릿 컨테이너 위의 {@link HgHttpServer} 에 보내 견준다.
- * 비교는 명세 11절 규칙이다: 상태, media type, 압축 방식, 압축을 푼 앞 4바이트(stream), 그 밖은 본문 바이트. 거절(200 밖)의 본문은
- * 보지 않는다. 한 장면만: 환경 변수 {@code S06_ONLY=<이름 일부>}. LFS batch 와 객체 PUT 의 단계(lfs-batch-readonly#0, pretx-deny#3)도 S09 서빙이
- * 이어받아 이제 보류 없이 재생한다.
+ * Sends the HTTP part of the S06 reference {@code scenarios} (318 raw request steps, excluding record-only steps) to {@link HgHttpServer} on the minimal test servlet container and compares the results.
+ * The comparison follows specification section 11: status, media type, compression, the first 4 bytes after decompression (stream), and otherwise the body bytes. The body of a refusal (any status other than 200)
+ * is not examined. To run a single scene, set the environment variable {@code S06_ONLY=<part of the name>}. The LFS batch and object PUT steps (lfs-batch-readonly#0, pretx-deny#3) are served by S09 serving
+ * and replayed like all other steps.
  */
 class S06HttpVectorTest {
     @Test
@@ -107,14 +107,14 @@ class S06HttpVectorTest {
         return s.length() > 90 ? s.substring(0, 90) + "..." : s;
     }
 
-    /** 명세 11절 opts 를 서버 설정으로 옮기고 요청마다 {@code isWriteRequest} 를 먼저 불러 머리로 싣는 서블릿. */
+    /** Servlet that maps the section 11 opts of the specification to server configuration and, for each request, first calls {@code isWriteRequest} and reports the result in a header. */
     static MiniContainer.Servlet servletFor(Hg hg, Map<String, Object> opts) {
         HgHttpServer server = buildServer(hg, opts);
         return (req, res) -> {
             try {
                 res.setHeader("X-Test-Write", server.isWriteRequest(req) ? "1" : "0");
             } catch (IOException | RuntimeException e) {
-                // isWriteRequest 가 예외면 머리 없음
+                // if isWriteRequest throws, no header is set
             }
             server.service(req, res);
         };
@@ -153,7 +153,7 @@ class S06HttpVectorTest {
         return opts.get(key) == null ? 0 : Json.num(opts.get(key));
     }
 
-    // ------------------------------------------------------------------ 한 단계
+    // ------------------------------------------------------------------ one step
 
     static String checkStep(int port, Map<String, Object> step) throws Exception {
         List<String[]> headers = new ArrayList<>();

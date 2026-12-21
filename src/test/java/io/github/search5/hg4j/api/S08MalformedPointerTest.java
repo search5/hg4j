@@ -35,8 +35,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 모양이 틀린 LFS 포인터를 가진 개정은 fork 가 성공하고(R-90: 객체 하나의 실패는 작업을 취소하지 않는다), 그 객체는 이름(id)이 없는 못 받은
- * 항목으로 알린다. pull 은 모양이 틀린 포인터를 거절하고 저장소를 바꾸지 않는다(R-51, GAP-E). 대리 내용을 객체 자리에 넣지 않는다.
+ * A revision with a malformed LFS pointer: fork succeeds (R-90: the failure of one object does not cancel the job), and that object is reported as an unreceived
+ * entry without a name (id). Pull rejects a malformed pointer and leaves the repository unchanged (R-51, GAP-E). No stand-in content is placed in the object location.
  */
 class S08MalformedPointerTest {
     private Path tmp;
@@ -59,9 +59,9 @@ class S08MalformedPointerTest {
     }
 
     /**
-     * 변경(S08 R-51, D-10 확정; GAP-E): 모양이 틀린 LFS 포인터가 든 개정은 pull 이 적용 전체를 취소한다(S07 R-110 5; hg 는 받는다:
-     * 원본보다 엄격 허용). 전에는 pull 이 성공하고 id 없는 못 받은 항목으로 알렸다. 이미 저장소에 든 틀린 포인터를 목록에서 거르는 읽기
-     * 쪽 동작(V196)은 그대로이고 fork 는 복사라 아래 시험대로 성공한다.
+     * S08 R-51, D-10 settled; GAP-E: for a revision holding a malformed LFS pointer, pull cancels the whole application (S07 R-110 5; hg accepts it:
+     * stricter than the original). Pull does not succeed while reporting an unreceived entry without an id. The read-side behavior (V196) of filtering a malformed pointer already in the repository out of the list
+     * is unchanged, and fork copies, so it succeeds as the tests below show.
      */
     @Test
     void pullRejectsTheMalformedPointerAndLeavesTheRepositoryUnchanged() throws Exception {
@@ -90,16 +90,16 @@ class S08MalformedPointerTest {
     }
 
     /**
-     * R3b2-13(위험도 상): 포인터로 읽을 수 없는 여러 모양의 LFS 개정은 pull 이 거절하고 저장소를 바꾸지 않는다. 읽을 수 있는 모양이면 받고, 못 받은
-     * 목록의 항목은 id 가 64자 소문자 16진 oid 이다(읽은 값을 그대로 경로나 주소에 쓰지 않음). 객체는 만들어지지 않는다.
+     * R3b2-13 (high risk): for LFS revisions of several shapes that cannot be read as a pointer, pull rejects and leaves the repository unchanged. For readable shapes it accepts, and the entry in the
+     * unreceived list has an id that is a 64-character lowercase hexadecimal oid (the value read is never used as-is in a path or address). No object is created.
      */
     @Test
     void oddPointerShapesNeverFailThePullOrLeakAnUnvalidatedId() throws Exception {
         String hex = "ab".repeat(32);
         String v = "version https://git-lfs.github.com/spec/v1\n";
         String[] shapes = {
-            v + "oid sha256:" + hex + "\n", // size 없음
-            v + "size 5\n", // oid 없음
+            v + "oid sha256:" + hex + "\n", // no size
+            v + "size 5\n", // no oid
             v + "oid sha256:" + hex.toUpperCase() + "\nsize 5\n",
             v + "oid sha256:" + hex.substring(1) + "\nsize 5\n",
             v + "oid sha256:" + hex + "\nsize -1\n",
@@ -119,8 +119,8 @@ class S08MalformedPointerTest {
             Hg.init().setDirectory(dst).call().close();
             var env = HgEnvironment.builder().addressPolicy(AddressPolicy.builder().allowLocalSources(true).build()).build();
             try (Hg h = Hg.open(dst, OpenOptions.defaults().environment(env))) {
-                // GAP-E(S08 R-51): 포인터로 읽을 수 없는 모양은 pull 이 취소한다(저장소 불변). 읽는 모양이면 받고 못 받은 항목의 id 는
-                // 64자 소문자 16진이다. 어느 쪽이든 검증하지 않은 id 를 경로나 주소에 쓰지 않는다
+                // GAP-E (S08 R-51): a shape that cannot be read as a pointer makes pull cancel (repository unchanged). A readable shape is accepted and the id of the unreceived entry is
+                // 64 lowercase hexadecimal characters. Either way, an unvalidated id is never used in a path or address
                 PullResult r = null;
                 try {
                     r = h.pull().setSource(src.toString()).call();

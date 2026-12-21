@@ -40,7 +40,10 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S06 7 절 SSH 서버의 재감사(2차) ② 공백 메우기: T-54c(흐름 도중 서버 쪽 읽기 실패), T-69(느린 클라이언트와 잠금). */
+/**
+ * Fills gaps in the S06 section 7 SSH server tests: T-54c (a server-side read failure in the middle of a streamed
+ * response) and T-69 (a slow client and the repository locks).
+ */
 class S06SshGapTest {
     private static final String Z = "0".repeat(40);
 
@@ -60,7 +63,8 @@ class S06SshGapTest {
         return sb.toString();
     }
 
-    // ---- S06 T-54c: 흐름 응답 도중 서버 쪽 읽기가 실패하면 세션을 끝내고 다음 명령을 읽지 않는다(오류 채널에 abort 줄)
+    // ---- S06 T-54c: if a server-side read fails in the middle of a streamed response, the session ends and the next
+    // command is not read (an abort line goes to the error channel).
     @Test
     void t54cAServerSideReadFailureMidStreamEndsTheSessionWithoutAnsweringTheNextCommand() throws Exception {
         Path work = SafeFiles.newTempDir("s06ssh-");
@@ -68,7 +72,7 @@ class S06SshGapTest {
             Path repo = copyOf("W1-linear", work);
             try (Stream<Path> s = Files.walk(repo.resolve(".hg/store/data"))) {
                 for (Path p : s.filter(Files::isRegularFile).toList()) {
-                    Files.write(p, new byte[0]); // 파일 개정을 읽다가 실패하게 한다
+                    Files.write(p, new byte[0]); // make reading a file revision fail
                 }
             }
             try (Hg hg = Hg.open(repo, OpenOptions.defaults())) {
@@ -79,7 +83,8 @@ class S06SshGapTest {
                 server.handle(new ByteArrayInputStream(in.getBytes(StandardCharsets.ISO_8859_1)), out, err, false);
                 String errText = err.toString(StandardCharsets.UTF_8);
                 assertThat(errText).startsWith("abort: ").doesNotContain(work.toString()).doesNotContain("Exception");
-                // 두 번째 명령 heads 의 답(40 자리 16진 node 와 줄바꿈)이 나가지 않았다: 틀이 어긋난 채 계속하지 않는다
+                // The answer to the second command, heads (a 40-digit hex node plus a newline), was not sent: the
+                // server does not carry on with a stream that is out of frame.
                 String sent = out.toString(StandardCharsets.ISO_8859_1);
                 assertThat(sent).doesNotContain("bad81ee0f28c44af83e0a2de782d0e667afbcfd7\n");
             }
@@ -88,7 +93,8 @@ class S06SshGapTest {
         }
     }
 
-    // ---- S03 C-24d: 서버를 연 뒤에 생긴 불러올 수 없는 필수 확장. hg 의 SSH 세션은 첫 명령 전에 abort 한다
+    // ---- S03 C-24d: a required extension that cannot be loaded and appears after the server was opened. An hg SSH
+    // session aborts before the first command.
     @Test
     void c24dARequiredExtensionAddedAfterOpenOverSsh() throws Exception {
         Path work = SafeFiles.newTempDir("s06ssh-");
@@ -116,7 +122,7 @@ class S06SshGapTest {
         }
     }
 
-    // ---- S06 T-69: 느린 클라이언트가 읽기 요청으로 저장소 잠금을 붙들지 않는다
+    // ---- S06 T-69: a slow client does not hold the repository locks through a read request.
     @Test
     void t69ASlowReaderDoesNotHoldTheRepositoryLocks() throws Exception {
         Path work = SafeFiles.newTempDir("s06ssh-");
@@ -153,7 +159,8 @@ class S06SshGapTest {
                 return null;
             });
             assertThat(blockedInWrite.await(30, TimeUnit.SECONDS)).as(in).isTrue();
-            // 읽는 쪽이 쓰다 막혀 있는 동안 저장소 잠금과 작업 잠금을 곧바로 얻을 수 있다
+            // While the reader is blocked writing, the store lock and the working-directory lock can still be acquired
+            // immediately.
             try (RepoLock store = RepoLock.acquire(repo.resolve(".hg/store/lock"), 0);
                     RepoLock wlock = RepoLock.acquire(repo.resolve(".hg/wlock"), 0)) {
                 assertThat(store).isNotNull();
@@ -167,7 +174,7 @@ class S06SshGapTest {
         }
     }
 
-    // ---- S06 7절: 오류 채널 쓰기가 실패해도 요청 처리는 계속한다
+    // ---- S06 section 7: request handling continues even if writing to the error channel fails.
     @Test
     void anErrorChannelThatFailsOnWriteDoesNotStopTheSession() throws Exception {
         Path work = SafeFiles.newTempDir("s06ssh-");
@@ -175,7 +182,8 @@ class S06SshGapTest {
             Path repo = copyOf("W1-linear", work);
             try (Hg hg = Hg.open(repo, OpenOptions.defaults())) {
                 HgSshServer server = HgSshServer.builder(hg, HgServerPolicy.defaults()).build();
-                // lookup 의 모르는 이름은 오류 채널에 글을 쓰게 하는 요청이다. 그 뒤의 heads 도 답해야 한다
+                // An unknown name for {@code lookup} is a request that makes the server write to the error channel; the
+                // following {@code heads} must still be answered.
                 String in = frame("lookup", "key", "no-such-name-at-all") + frame("heads");
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 OutputStream brokenErr = new OutputStream() {

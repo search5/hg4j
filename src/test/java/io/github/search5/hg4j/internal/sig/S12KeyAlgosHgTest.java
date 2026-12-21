@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * S12 V-6, V-7, D-15, R3b3-30, R3b3-32: gpg 가 만든 여러 알고리즘 키(Ed448 과 v5 포함), 만료 경계, user id 선택을 실제 gpg 와 hg 에
- * 견준다. 정답이 없는 항목이라 hg 의 결과를 정답으로 삼고, v5 키와 Ed448 은 D-15(변경 2026-12-06)대로 유효로 본다.
+ * S12 V-6, V-7, D-15, R3b3-30, R3b3-32: compares keys of several algorithms made by gpg (including Ed448 and v5), the expiry boundaries and user id selection against real gpg and hg.
+ * There is no expected answer, so hg's result is taken as correct, and v5 keys and Ed448 are treated as valid per D-15.
  */
 @Tag("serial")
 class S12KeyAlgosHgTest {
@@ -77,12 +77,12 @@ class S12KeyAlgosHgTest {
                 var hg = lab.hgSigs(r, home);
                 List<SignatureEntry> mine = lab.lib(r, Instant.now(), List.of(pub));
                 boolean v5 = fpr.length() == 64;
-                // 실제 gpg 와 hg 는 v5 키(Ed448 포함)의 서명을 유효로 본다. 이 라이브러리도 같다(D-15 변경 2026-12-06: 이전에는
-                // v5 키를 UNSUPPORTED 로 고정했던 곳이다).
+                // Real gpg and hg treat signatures by v5 keys (including Ed448) as valid, and so does this library (D-15);
+                // v5 keys are not reported as UNSUPPORTED.
                 assertThat(hg.valid()).as(e.getKey() + " hg").isEqualTo(1);
                 assertThat(mine).as(e.getKey()).hasSize(1);
                 assertThat(mine.get(0).status().name()).as(e.getKey()).isEqualTo("GOOD");
-                if (v5) { // v5 키의 글 모드 서명(종류 0x01, 줄 끝을 CRLF 로 바꿔 해시)도 같은 판정
+                if (v5) { // a text-mode signature by a v5 key (type 0x01, hashed with line endings converted to CRLF) gets the same verdict
                     String[] textExtra = java.util.stream.Stream.concat(java.util.Arrays.stream(extra), java.util.stream.Stream.of("--textmode"))
                             .toArray(String[]::new);
                     byte[] tsig = lab.detachSign(home, fpr, lab.node0, false, textExtra);
@@ -129,7 +129,7 @@ class S12KeyAlgosHgTest {
         return "GOOD";
     }
 
-    /** R3b3-30: 만료와 판정 시각의 경계(키 만료는 그 초까지 유효, 서명 만료는 그 초부터 만료, 키 생성 전의 now 는 받지 않음). */
+    /** R3b3-30: boundaries of expiry and the verdict time (a key is valid through its expiry second, a signature expires from its expiry second, and a now before key creation is not accepted). */
     @Test
     void expiryBoundariesAgainstGpgAndHg() throws Exception {
         assumeThat(tools()).isTrue();
@@ -162,7 +162,7 @@ class S12KeyAlgosHgTest {
         }
     }
 
-    /** R3b3-32: 주 user id 선택(여러 개, primary 표시, 폐기된 uid)을 gpg 가 hg 에 보이는 uid 와 견준다. */
+    /** R3b3-32: compares primary user id selection (several ids, the primary flag, a revoked uid) with the uid gpg shows to hg. */
     @Test
     void primaryUserIdSelectionAgainstGpgAndHg() throws Exception {
         assumeThat(tools()).isTrue();

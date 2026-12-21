@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S10 공개 API 쓰기: {@code hg.phase()}, {@code hg.bookmark()}. 실제 hg 를 블랙박스로 실행해 우리가 쓴 것을 읽어 본다. */
+/** S10 public API writes: {@code hg.phase()} and {@code hg.bookmark()}. Real hg is run as a black box to read back what we wrote. */
 class S10PublicWriteApiTest {
     private static NodeId rev(Hg hg, int r) throws Exception {
         return hg.includingSecret().resolve().setSelector(new RevisionSelector.Rev(r)).call();
@@ -75,12 +75,12 @@ class S10PublicWriteApiTest {
         withLine((repo, hg) -> {
             assertThat(phases(repo)).isEqualTo("0:public 1:public 2:public 3:public 4:public 5:public");
             PhaseResult notMoved = hg.phase().setRevisions(List.of(rev(hg, 3))).setPhase(Phase.DRAFT).call();
-            assertThat(notMoved).isEqualTo(new PhaseResult(0, 1)); // 올리기는 force 가 있어야 한다(B-11)
+            assertThat(notMoved).isEqualTo(new PhaseResult(0, 1)); // raising requires force (B-11)
             PhaseResult raised = hg.phase().setRevisions(List.of(rev(hg, 3))).setPhase(Phase.DRAFT).setForce(true).call();
             assertThat(raised).isEqualTo(new PhaseResult(3, 0)); // 3, 4, 5
             assertThat(phases(repo)).isEqualTo("0:public 1:public 2:public 3:draft 4:draft 5:draft");
             PhaseResult lowered = hg.phase().setRevisions(List.of(rev(hg, 4))).setPhase(Phase.PUBLIC).call();
-            assertThat(lowered).isEqualTo(new PhaseResult(2, 0)); // 3, 4: 조상으로 번진다(B-10)
+            assertThat(lowered).isEqualTo(new PhaseResult(2, 0)); // 3 and 4: the change spreads to ancestors (B-10)
             assertThat(phases(repo)).isEqualTo("0:public 1:public 2:public 3:public 4:public 5:draft");
             assertThat(hgOut(repo, "verify", "-q")).doesNotContain("abandoned");
         });
@@ -92,11 +92,11 @@ class S10PublicWriteApiTest {
             NodeId five = rev(hg, 5);
             hg.phase().setRevisions(List.of(five)).setPhase(Phase.SECRET).setForce(true).call();
             assertThat(phases(repo)).endsWith("5:secret");
-            // 기본 핸들은 secret 대상을 없는 것으로 본다
+            // the default handle treats secret targets as nonexistent
             assertThatThrownBy(() -> hg.phase().setRevisions(List.of(five)).setPhase(Phase.DRAFT).call())
                     .isInstanceOf(HgLookupException.class);
             assertThat(hg.includingSecret().phase().setRevisions(List.of(five)).setPhase(Phase.DRAFT).call().changed()).isEqualTo(1);
-            // obsolete 가 된 draft 는 hidden: 로컬 phase 연산은 항상 거절한다(B-14)
+            // an obsolete draft is hidden: local phase operations always reject it (B-14)
             byte[] marker = obsPrune(five);
             Path obs = repo.resolve(".hg/store/obsstore");
             Files.write(obs, marker);
@@ -115,7 +115,7 @@ class S10PublicWriteApiTest {
         return java.util.HexFormat.of().formatHex(Files.readAllBytes(p));
     }
 
-    /** 판 1 의 marker 하나: node 를 successor 없이 버린다(prune). */
+    /** One marker of version 1: discards a node without a successor (prune). */
     private static byte[] obsPrune(NodeId n) {
         java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(1 + 39);
         b.put((byte) 1).putInt(39).putDouble(5.0).putShort((short) 0).putShort((short) 0).put((byte) 0).put((byte) 3).put((byte) 0);
@@ -180,7 +180,7 @@ class S10PublicWriteApiTest {
             assertThat(made.moves().get(0).oldNode()).isNull();
             assertThat(made.moves().get(0).newNode()).isEqualTo(two);
             assertThat(hgOut(repo, "bookmarks").trim()).isEqualTo("m1                        2:" + two.toString().substring(0, 12));
-            hg.bookmark().setName("m1").setTarget(five).call(); // 앞으로 옮기기는 force 없이
+            hg.bookmark().setName("m1").setTarget(five).call(); // moving forward needs no force
             assertThatThrownBy(() -> hg.bookmark().setName("m1").setTarget(two).call())
                     .isInstanceOfSatisfying(HgRejectedException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.BOOKMARK));
             hg.bookmark().setName("m1").setTarget(two).setForce(true).call();
@@ -224,12 +224,12 @@ class S10PublicWriteApiTest {
             NodeId five = rev(hg, 5);
             hg.phase().setRevisions(List.of(five)).setPhase(Phase.SECRET).setForce(true).call();
             assertThatThrownBy(() -> hg.bookmark().setName("s").setTarget(five).call()).isInstanceOf(HgLookupException.class);
-            hg.includingSecret().bookmark().setName("s").setTarget(five).call(); // secret 을 가리키는 이름표(B-47)
+            hg.includingSecret().bookmark().setName("s").setTarget(five).call(); // a bookmark pointing at a secret changeset (B-47)
             hg.includingSecret().phase().setRevisions(List.of(five)).setPhase(Phase.DRAFT).call();
             Files.write(repo.resolve(".hg/store/obsstore"), obsPrune(five));
             String before = HexOf(repo.resolve(".hg/bookmarks"));
             try (Hg fresh = Hg.open(repo)) {
-                // 북마크가 가리키므로 pin 되어 hidden 이 아니다. 지운 뒤에 hidden 이 된다
+                // the bookmark points at it, so it is pinned and not hidden; it becomes hidden after the bookmark is deleted
                 fresh.bookmark().setName("s").setDelete(true).call();
             }
             try (Hg fresh = Hg.open(repo)) {

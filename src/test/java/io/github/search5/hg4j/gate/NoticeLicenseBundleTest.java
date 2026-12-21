@@ -32,8 +32,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * 배포 jar 가 LICENSE, NOTICE, 의존 라이선스 전문(licenses/)을 META-INF 에 함께 싣는지,
- * 그리고 NOTICE 의 색인이 licenses/ 의 파일과 빠짐없이 맞는지 검사한다.
+ * Checks that the distribution jar carries LICENSE, NOTICE and the full text of the dependency licenses (licenses/) in META-INF, and
+ * that the index in NOTICE matches the files in licenses/ with none missing.
  */
 class NoticeLicenseBundleTest {
     private static final Path PROJECT = Path.of(System.getProperty("hg4j.notice.file")).getParent();

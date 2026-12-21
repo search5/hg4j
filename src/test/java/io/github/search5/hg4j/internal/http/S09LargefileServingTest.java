@@ -32,7 +32,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S09 10.2 의 largefiles 명령(statlfile, getlfile, putlfile)의 구현 시험 항목: 손상 복구, 크기 상한, 사용자 캐시(HTTP 와 SSH). */
+/** Implementation tests for the S09 10.2 largefiles commands ({@code statlfile}, {@code getlfile}, {@code putlfile}) over HTTP and SSH: corruption recovery, size limits and the user cache. */
 class S09LargefileServingTest {
     private static final String RC = "[web]\nallow-push = *\npush_ssl = false\n[extensions]\nlargefiles =\n[format]\nuse-persistent-nodemap = false\n"
             + "[storage]\nrevlog.persistent-nodemap.slow-path = allow\n";
@@ -87,7 +87,7 @@ class S09LargefileServingTest {
         }
     }
 
-    /** 올리는 쪽이 중간에 끊긴 putlfile 은 객체도 임시 파일도 남기지 않고 서버는 계속 답한다. */
+    /** A {@code putlfile} whose sender drops midway leaves neither an object nor a temporary file, and the server keeps answering. */
     @Test
     void anUploadCutInTheMiddleLeavesNothing() throws Exception {
         try (S09Fx fx = S09Fx.start("large", RC)) {
@@ -102,7 +102,7 @@ class S09LargefileServingTest {
                 out.flush();
                 socket.shutdownOutput();
                 socket.setSoTimeout(30_000);
-                socket.getInputStream().readAllBytes(); // 서버가 처리를 마치고 닫을 때까지
+                socket.getInputStream().readAllBytes(); // blocks until the server finishes processing and closes the connection
             }
             Path store = fx.repo.resolve(".hg/largefiles");
             assertThat(Files.exists(store.resolve(sha))).isFalse();
@@ -139,7 +139,7 @@ class S09LargefileServingTest {
             byte[] over = ssh(repo, lim, putSession(sha, big));
             assertThat(new String(over, StandardCharsets.ISO_8859_1)).as("해시가 틀린 때와 같은 실패 모양").isEqualTo(new String(wrongHash, StandardCharsets.ISO_8859_1));
             assertThat(Files.exists(repo.resolve(".hg/largefiles").resolve(sha))).isFalse();
-            // 조각의 합이 상한을 넘는 경우(조각 둘)
+            // The chunks together exceed the limit (two chunks)
             String two = "6\n012345" + "5\n67890";
             byte[] chunks = ssh(repo, lim, "putlfile\nsha 40\n" + sha + two + "0\n");
             assertThat(new String(chunks, StandardCharsets.ISO_8859_1)).isEqualTo(new String(wrongHash, StandardCharsets.ISO_8859_1));

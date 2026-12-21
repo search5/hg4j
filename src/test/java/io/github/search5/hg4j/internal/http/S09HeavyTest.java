@@ -38,9 +38,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 큰 객체(384 MiB)의 서빙과 메모리(S09 Q-1, 12절; JVM {@code -Xmx256m}): LFS 객체의 PUT, batch 확인, GET, largefile 의 putlfile,
- * statlfile, getlfile(HTTP 와 SSH)이 객체를 힙에 모으지 않고 흘려 성공한다. 상한을 넘는 chunked PUT 은 읽는 도중 멈추고 임시 파일을
- * 남기지 않는다. 객체 내용은 의사 난수열로 만들어 보내므로 시험 자신도 힙에 모으지 않는다.
+ * Heavy test of serving a large object (384 MiB) within a small heap (S09 Q-1, section 12; JVM {@code -Xmx256m}).
+ * LFS object PUT, batch check and GET, and largefile {@code putlfile}, {@code statlfile} and {@code getlfile} (over HTTP
+ * and SSH) must all succeed by streaming, without collecting the object on the heap.
+ *
+ * <p>A chunked PUT that exceeds the size limit is cut off while still being read and leaves no temporary file. Object
+ * content is generated as a pseudo-random sequence, so the test itself never holds it on the heap either.
  */
 @Tag("heavy")
 class S09HeavyTest {
@@ -48,7 +51,7 @@ class S09HeavyTest {
     private static final String RC = "[web]\nallow-push = *\npush_ssl = false\n[extensions]\nlfs =\nlargefiles =\n[format]\nuse-persistent-nodemap = false\n"
             + "[storage]\nrevlog.persistent-nodemap.slow-path = allow\n";
 
-    /** 의사 난수 바이트를 {@code size} 만큼 내는 입력(같은 시드면 같은 바이트). */
+    /** Input stream producing {@code size} pseudo-random bytes; the same seed yields the same bytes. */
     static final class Gen extends InputStream {
         private final long size;
         private long sent;
@@ -58,7 +61,7 @@ class S09HeavyTest {
             this.size = size;
         }
 
-        /** 시드가 다르면 바이트가 다르다(0 이 아닌 xorshift 상태). */
+        /** Seeded variant: different seeds give different bytes (the xorshift state is never zero). */
         Gen(long size, long seed) {
             this.size = size;
             this.x = 88172645463325252L ^ (seed * 0x9E3779B97F4A7C15L | 1L);
@@ -99,7 +102,7 @@ class S09HeavyTest {
 
     record Reply(int status, long length, String sha256, String sha1, String head) {}
 
-    /** 본문을 흘려 보내고(chunked 면 조각으로) 응답 본문을 해시하며 읽는다. */
+    /** Streams the request body (as chunks when {@code chunked}) and reads the response body while hashing it. */
     static Reply request(int port, String method, String path, String extraHeaders, InputStream body, long length, boolean chunked,
             boolean parseBody) throws Exception {
         try (Socket s = new Socket(InetAddress.getLoopbackAddress(), port)) {
@@ -131,7 +134,7 @@ class S09HeavyTest {
                 }
                 out.flush();
             } catch (IOException e) {
-                // 서버가 먼저 답하고 끊었다(413): 받은 답을 읽는다
+                // The server answered first and closed the connection (413): fall through and read that answer
             }
             InputStream in = new java.io.BufferedInputStream(s.getInputStream(), 1 << 16);
             ByteArrayOutputStream h = new ByteArrayOutputStream();
@@ -166,7 +169,7 @@ class S09HeavyTest {
         }
     }
 
-    /** chunked 응답 몸통을 푼다. */
+    /** Decodes a chunked response body. */
     private static final class Dechunk extends InputStream {
         private final InputStream in;
         private long left;
@@ -277,7 +280,7 @@ class S09HeavyTest {
             assertThat(get.length()).isEqualTo((SIZE + "\n").length() + SIZE);
             Files.delete(file);
 
-            // SSH: putlfile 를 조각(1 MiB)으로 보내고 getlfile 로 읽는다
+            // SSH: send the object with putlfile in 1 MiB chunks and read it back with getlfile
             InputStream session = new SshPut(sha, SIZE);
             long[] back = new long[1];
             OutputStream sink = new OutputStream() {
@@ -307,7 +310,7 @@ class S09HeavyTest {
         }
     }
 
-    /** SSH putlfile 세션: 명령 줄, 조각들(1 MiB), 끝 표지. */
+    /** An SSH {@code putlfile} session stream: the command lines, the 1 MiB chunks, then the terminating marker. */
     private static final class SshPut extends InputStream {
         private final InputStream head;
         private final Gen data;
@@ -362,7 +365,7 @@ class S09HeavyTest {
         }
     }
 
-    /** {@code <길이>\n} 머리 뒤의 바이트를 SHA-1 로 해시하는 출력. */
+    /** Output sink that SHA-1 hashes the bytes following the leading {@code <length>\n} header line. */
     private static final class Sha1Sink extends OutputStream {
         private final MessageDigest md;
         private boolean body;

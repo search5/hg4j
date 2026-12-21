@@ -25,7 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-/** P1: 바뀐 줄만 검사하는 증분 검사가 처음부터 끝까지 검사하는 것과 같은 결과와 같은 오류를 낸다. */
+/** P1: the incremental check, which examines only changed lines, gives the same result and the same error as a full check of the whole manifest. */
 class ManifestCheckTest {
     private static final String HEX40 = "0123456789abcdef0123456789abcdef01234567";
 
@@ -40,7 +40,7 @@ class ManifestCheckTest {
         return out.toByteArray();
     }
 
-    /** 처음부터 검사한 결과: null 이면 통과, 아니면 모양이 틀렸는지. */
+    /** Result of a full check: {@code null} if the manifest passes, otherwise whether the failure is a malformed manifest. */
     private static Boolean full(byte[] text) {
         try {
             new ManifestCheck().checkFully(text);
@@ -78,7 +78,7 @@ class ManifestCheckTest {
         byte[] bad = manifest("a", ".hg/x", "c");
         byte[] cut = new byte[bad.length + 5];
         System.arraycopy(bad, 0, cut, 0, bad.length);
-        System.arraycopy("zz\0yy\n".getBytes(StandardCharsets.ISO_8859_1), 0, cut, bad.length, 5); // 짧은 줄
+        System.arraycopy("zz\0yy\n".getBytes(StandardCharsets.ISO_8859_1), 0, cut, bad.length, 5); // a short, malformed line
         byte[] d = DeltaCodec.make(m0, cut, true);
         assertThat(full(cut)).isEqualTo(true);
         assertThat(incremental(c, cut, m0, d)).isEqualTo(true);
@@ -89,7 +89,7 @@ class ManifestCheckTest {
         byte[] other = manifest(".hg/evil");
         byte[] text = manifest(".hg/evil", "ok");
         ManifestCheck c = new ManifestCheck();
-        // 바탕이 검사를 통과한 글이 아니면 바뀌지 않은 줄도 검사한다
+        // if the base text has not itself passed the check, unchanged lines are checked too
         assertThatThrownBy(() -> c.check(text, other, new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}))
                 .isInstanceOf(ManifestCheck.Problem.class);
     }
@@ -117,12 +117,12 @@ class ManifestCheckTest {
                     default -> { }
                 }
                 byte[] text = manifest(edited);
-                if (r.nextInt(6) == 0) { // 줄 중간을 바꾸어 줄 경계에 걸친 조각을 만든다
+                if (r.nextInt(6) == 0) { // corrupt a byte in the middle of a line so that a delta piece straddles a line boundary
                     text = text.clone();
                     int at = r.nextInt(text.length);
                     text[at] = (byte) (r.nextBoolean() ? 0 : '\n');
                 }
-                byte[] d = DeltaCodec.make(base, text, false); // 줄 경계에 맞지 않을 수 있는 delta
+                byte[] d = DeltaCodec.make(base, text, false); // a delta whose pieces need not align with line boundaries
                 Boolean want = full(text);
                 assertThat(incremental(c, text, base, d)).as("round %d step %d", round, step).isEqualTo(want);
                 if (want == null) {

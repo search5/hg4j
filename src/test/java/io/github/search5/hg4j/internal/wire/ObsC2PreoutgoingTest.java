@@ -22,9 +22,9 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 /**
- * 감사 OBS-C2(2026-12-09, hg 7.2 와 Rust 7.2.4 재관찰): {@code bundlecaps} 에 {@code HG20} 이 있어도 {@code bundle2=} 의 값이
- * 비면(캡이 하나도 없으면) hg 는 changegroup 파트를 만들지 않으므로 {@code preoutgoing} 훅을 부르지 않고 빈 bundle2 로 답한다
- * (S06 T-24a, T-55).
+ * Audit OBS-C2 (re-observed on hg 7.2 and Rust 7.2.4): even when {@code bundlecaps} contains {@code HG20}, if the value of
+ * {@code bundle2=} is empty (no capabilities at all), hg builds no changegroup part, so it does not call the {@code preoutgoing}
+ * hook and answers with an empty bundle2 (S06 T-24a, T-55).
  */
 class ObsC2PreoutgoingTest {
 

@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S09 10.2(U-S09-5): largefiles 저장소의 {@code batch} 는 {@code heads} 가 어느 자리에 있든 거절하고 나머지 조합은 답한다. */
+/** S09 10.2 (U-S09-5): on a largefiles repository {@code batch} is rejected wherever {@code heads} appears among the arguments, and the remaining argument combinations are answered. */
 class S09LargefileBatchVariantsTest {
     private static final String RC = "[web]\nallow-push = *\npush_ssl = false\n[extensions]\nlargefiles =\n"
             + "[format]\nuse-persistent-nodemap = false\n[storage]\nrevlog.persistent-nodemap.slow-path = allow\n";

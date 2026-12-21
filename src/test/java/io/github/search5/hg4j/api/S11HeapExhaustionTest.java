@@ -38,8 +38,9 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S11 DF-33 의 조회 쪽(후속, 227번): 힙이 실제로 모자라도 {@code OutOfMemoryError} 가 응용에 나가지 않고 자원 오류(RESOURCE)로
- * 끝난다. 힙 부족은 {@link HeapInjection} 으로 주입한다. 전역 주입이라 직렬 묶음에서만 돈다.
+ * S11 DF-33, query side: even when the heap really runs short, {@code OutOfMemoryError} does not reach the application and the call
+ * ends with a resource error (RESOURCE). The heap shortage is injected with {@link HeapInjection}. The injection is global, so the test
+ * runs only in the serial group.
  */
 @Tag("serial")
 class S11HeapExhaustionTest {
@@ -111,7 +112,7 @@ class S11HeapExhaustionTest {
     @Test
     void archiveToAStreamDoesNotCloseTheListing() throws Exception {
         with((hg, work) -> {
-            // 세 번째 구성원에서 힙이 모자란 것으로 한다: 앞의 두 구성원(메타 파일 제외)만 나가고 zip 의 끝 목록, tar 의 끝 표시는 없다(C-8)
+            // treat the heap as exhausted at the third member: only the first two members (not counting the meta file) are written, and there is neither the zip central directory nor the tar end marker (C-8)
             int[] seen = {0};
             HeapInjection.at = p -> p.equals("archive.member") && ++seen[0] == 3;
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -126,7 +127,7 @@ class S11HeapExhaustionTest {
             assertThatThrownBy(() -> hg.archive().setRevision(new RevisionSelector.Node(NODE)).setFormat(ArchiveFormat.TAR).setOutput(tar).call())
                     .isInstanceOf(HgLimitException.class);
             byte[] t = tar.toByteArray();
-            // tar 의 끝 표시는 영 블록 둘(1024 바이트): 마지막 1024 바이트가 모두 0 이 아니다
+            // the tar end marker is two zero blocks (1024 bytes): the last 1024 bytes are not all zero
             boolean allZero = t.length >= 1024;
             for (int i = Math.max(0, t.length - 1024); i < t.length; i++) {
                 allZero &= t[i] == 0;

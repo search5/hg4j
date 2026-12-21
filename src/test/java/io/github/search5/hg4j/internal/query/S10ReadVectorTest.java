@@ -29,7 +29,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S10 정답 {@code read.json.xz}(422건): 유효 phase, 보이는 개정(visible, served), bookmark, marker 해석. */
+/** S10 reference vectors {@code read.json.xz} (422 cases): effective phases, visible revisions (visible, served), bookmarks and marker interpretation. */
 class S10ReadVectorTest {
     private static final HexFormat HEX = HexFormat.of();
 
@@ -123,8 +123,9 @@ class S10ReadVectorTest {
 
     @Test
     void immutableViewIsTheServedViewWithoutDraft() throws Exception {
-        // 정답 view_immutable 은 served 의 것에서 draft 를 뺀 것(보류 기능 server.view=immutable 의 정의: S10 6.2)이고, view_served.hidden 은
-        // hidden 계산을 하지 않은 served(phase 0, 1)다. 서버는 immutable 을 쓰지 않고 항상 served 를 쓴다
+        // The vector's view_immutable is the served set minus drafts (the definition of the not yet supported server.view=immutable: S10 6.2),
+        // and view_served.hidden is the served set computed without the hidden calculation (phases 0 and 1). The server never uses
+        // immutable and always uses served
         assertNoFailures(run((st, e, row) -> {
             List<Integer> immutable = new ArrayList<>();
             for (int r : st.visibleRevs(io.github.search5.hg4j.HgScope.VISIBLE)) {

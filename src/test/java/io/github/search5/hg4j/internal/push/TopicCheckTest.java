@@ -37,7 +37,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S17 U7: {@code check:updated-heads} 와 {@code check:heads} 의 판정(RT-30). 서버 {r, a1(topic A), nb(topic B)} 에서 시작한다. */
+/**
+ * S17 U7: verdicts of {@code check:updated-heads} and {@code check:heads} (RT-30). The server starts with the changesets r,
+ * a1 (topic A) and nb (topic B). Requires a real {@code hg}; skipped without it.
+ */
 class TopicCheckTest {
     private Path work;
     private TopicRepo repo;
@@ -56,7 +59,7 @@ class TopicCheckTest {
         SafeFiles.deleteTree(work);
     }
 
-    /** 요청이 pushraced 로 거절되면 true. */
+    /** Returns true when the request is rejected with {@code pushraced}. */
     private boolean raced(boolean topics, String kind, String... names) throws Exception {
         ByteArrayOutputStream nodes = new ByteArrayOutputStream();
         for (String n : names) {

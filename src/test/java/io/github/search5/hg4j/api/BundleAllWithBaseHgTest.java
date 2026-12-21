@@ -31,7 +31,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S08 R-66a: {@code all} 은 base 를 무시하고 목적지와 함께 줄 수 없다(hg 7.2 의 {@code bundle -a}). */
+/** S08 R-66a: {@code all} ignores the base and cannot be combined with a destination (like {@code bundle -a} of hg 7.2). */
 class BundleAllWithBaseHgTest {
     @Test
     void allIgnoresTheBaseAndRefusesADestination(@TempDir Path dir) throws Exception {

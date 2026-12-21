@@ -26,7 +26,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** configure(S15 11.2): 줄과 주석 보존, 제자리 바꾸기, 같은 값은 바뀐 것이 아님, 금지 키, 원자적 쓰기. */
+/** {@code Configure} (S15 11.2): preserves comments and other sections, replaces keys in place, treats an identical value as unchanged, rejects forbidden keys and multi-line values, and writes atomically. */
 class ConfigureRulesTest {
     @Test
     void 주석과_다른_절을_보존하고_키_줄만_바꾼다() throws Exception {

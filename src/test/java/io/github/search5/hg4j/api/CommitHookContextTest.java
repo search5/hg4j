@@ -41,7 +41,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S03 J-15, J-3 / S14 H-8: 커밋 계열의 응용 Java 훅(PRE_COMMIT_CHANGESET)이 받는 문맥과 닫기 전 저장소 보기. */
+/** S03 J-15, J-3 / S14 H-8: the context received by an application Java hook (PRE_COMMIT_CHANGESET) of commit-like commands, and the view of the repository before it is closed. */
 class CommitHookContextTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);

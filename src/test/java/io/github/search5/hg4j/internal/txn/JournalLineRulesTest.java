@@ -31,13 +31,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 A-24, A-40 / R3-09: {@code journal} 줄의 모양. 실제 hg 7.2(표준판과 Rust 판 모두) 관찰:
- * 길이 칸은 파이썬 정수 읽기라 앞 0({@code 00064}), 앞뒤 공백, 앞 {@code +}, 숫자 사이 밑줄을 받는다. 같은 파일이 두 줄이면 <b>나중 줄</b>이
- * 이긴다(명세 A-24 의 "먼저 것"과 다르다: 정정 후보). 숫자 아님, NUL 없음, NUL 셋 이상, 빈 줄은 hg 가 "couldn't read journal entry" 로 그
- * 줄만 건너뛰고 나머지를 되돌린 뒤 journal 을 지우지만(건너뛴 줄의 파일은 그대로 남는다), 이 라이브러리는 아무것도 바꾸지 않고
- * {@code CORRUPT} 로 거절하고 journal 을 남긴다(원본보다 엄격: 되돌림이 반쯤 된 채 journal 이 사라지는 것을 막는다). 음수, 2의 63제곱
- * 이상, 파일보다 긴 길이는 hg 도 abort 하고 journal 을 남긴다. 경로가 {@code ..} 이면 hg 는 store 밖 파일을 그대로 자르려 하지만 우리는
- * 거절한다.
+ * S02 A-24, A-40 / R3-09: shapes of {@code journal} lines. Observed with real hg 7.2 (both the standard and the Rust implementation):
+ * the length column is read as a Python integer, so leading zeros ({@code 00064}), surrounding whitespace, a leading {@code +} and underscores between digits are accepted. When the same file
+ * appears on two lines, the <b>later line</b> wins (this differs from the "first one" in spec A-24: a correction candidate). For a non-number, a missing NUL, three or more NULs, or an empty line,
+ * hg skips only that line with "couldn't read journal entry", rolls back the rest and deletes the journal (the skipped line's file stays as it is), whereas this library
+ * changes nothing, rejects with {@code CORRUPT} and keeps the journal (stricter than the original: it avoids a half-done rollback with the journal gone). A negative length, 2 to the 63rd power
+ * or more, and a length longer than the file make hg abort and keep the journal as well. For a {@code ..} path hg would truncate a file outside the store as is, but we
+ * reject it.
  */
 class JournalLineRulesTest {
     private Path root;
@@ -50,7 +50,7 @@ class JournalLineRulesTest {
         Files.createDirectories(store.resolve("data"));
         Files.writeString(root.resolve(".hg/requires"), "dotencode\nfncache\ngeneraldelta\nrevlogv1\nstore\n");
         Files.writeString(store.resolve("requires"), "");
-        Files.write(store.resolve("data/a.i"), "0123456789".repeat(14).getBytes(StandardCharsets.ISO_8859_1)); // 140 바이트
+        Files.write(store.resolve("data/a.i"), "0123456789".repeat(14).getBytes(StandardCharsets.ISO_8859_1)); // 140 bytes
     }
 
     @AfterEach
@@ -119,7 +119,7 @@ class JournalLineRulesTest {
             for (String[] c : cases) {
                 byte[] orig = Files.readAllBytes(idx);
                 Files.writeString(repo.resolve(".hg/store/journal"), c[0], StandardCharsets.ISO_8859_1);
-                // 첫 줄의 50 은 파일(약 64)보다 짧아 되돌리기가 되고 마지막 줄이 이긴다
+                // 50 on the first line is shorter than the file (about 64), so it is a rollback, and the last line wins
                 assertThat(TestHg.run(repo, "recover").rc()).isZero();
                 assertThat(Files.size(idx)).isEqualTo(Long.parseLong(c[1]));
                 Files.write(idx, orig);

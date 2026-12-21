@@ -22,7 +22,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S02 A-85a: 사본 복원은 자료를 새로 쓰지 않는다(가득 찬 디스크에서도 되돌린다). */
+/** S02 A-85a: restoring a copy writes no new data (it rolls back even on a full disk). */
 class RestoreWithoutCopyTest {
     @TempDir
     Path dir;
@@ -43,7 +43,7 @@ class RestoreWithoutCopyTest {
 
         assertThat(target).hasContent("old");
         assertThat(inode(target)).isEqualTo(original);
-        // 바꾸기 전에 죽은 모양: 대상과 사본이 이미 같은 파일
+        // shape of dying before the swap: the target and the copy are already the same file
         FileOps.restoreFrom(backup, target);
         assertThat(target).hasContent("old");
         assertThat(dir.toFile().list()).containsExactlyInAnyOrder("f", "bck");

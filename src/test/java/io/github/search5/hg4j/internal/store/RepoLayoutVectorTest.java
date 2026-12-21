@@ -29,7 +29,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S01 1절, 15절: 정답 저장소를 열어 요구 목록과 store 폴더를 비교한다(open 10 + 38 건). */
+/** S01 sections 1 and 15: opens the reference repositories and compares the requirement list and store directory (10 open cases plus 38). */
 class RepoLayoutVectorTest {
     @Test
     void 기본_저장소_열기는_요구_목록이_정답과_같다() throws Exception {
@@ -44,7 +44,7 @@ class RepoLayoutVectorTest {
                 n++;
                 String name = Json.str(r.get("repo"));
                 if (name.equals("tree")) {
-                    continue; // 보류 형식(treemanifest): 아래 시험에서 거절을 본다
+                    continue; // deferred format (treemanifest): the rejection is checked in the test below
                 }
                 List<String> want = Json.list(r.get("requires")).stream().map(Json::str).toList();
                 try {

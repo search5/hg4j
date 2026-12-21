@@ -34,12 +34,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3-14 의 남은 부분(S04 10.4, E-51): v1 stream(stream_out 모양)에서 디렉터리 성분의 {@code.hg}
- * 덧붙임을 뗀 뒤 이름이 겹치는 경우와 대소문자만 다른 이름. 실제 hg 7.2 는 {@code hg debugapplystreamclonebundle} 로 v1 파일
- * ({@code HGS1UN})을 빈 저장소에 적용해 관찰하고(표준판과 Rust 판), 같은 항목을 우리 {@code StreamStage.receiveV1} 에 준다.
- * 관찰: hg 는 저장소 안 파일 이름을 저장소 인코딩(대문자는 {@code _소문자}, 디렉터리 성분의 {@code .i} 와 {@code .d} 는
- * {@code .hg} 덧붙임)으로 써서 대소문자만 다른 이름도 서로 다른 파일이 되므로 대소문자 무시 파일 시스템에서도 겹치지 않는다. 대소문자
- * 무시 파일 시스템은 이 환경에 없어 직접 관찰하지 못했다(우리도 같은 인코딩으로 쓴다: 설치 경로 {@code StreamInstall}).
+ * The remaining part of read-rule candidate R3-14 (S04 10.4, E-51): in a v1 stream (the stream_out shape), names that collide after the {@code .hg}
+ * suffix is stripped from directory components, and names that differ only in case. Real hg 7.2 is observed by applying a v1 file
+ * ({@code HGS1UN}) to an empty repository with {@code hg debugapplystreamclonebundle} (the standard and the Rust builds), and the same entries are given to our {@code StreamStage.receiveV1}.
+ * Observation: hg writes file names inside the repository in the repository encoding (an uppercase letter becomes {@code _} plus lowercase, and {@code .i} and {@code .d}
+ * in directory components get the {@code .hg} suffix), so names that differ only in case are distinct files and do not collide even on a case-insensitive file system. No
+ * case-insensitive file system is available here, so that was not observed directly (we write with the same encoding; see the install path {@code StreamInstall}).
  */
 class StreamV1EntryShapesHgTest {
     private static final String REQ = "generaldelta,revlog-compression-zstd,revlogv1,sparserevlog";
@@ -73,7 +73,7 @@ class StreamV1EntryShapesHgTest {
         return m;
     }
 
-    /** 우리가 hg 보다 엄격하거나 다르게 가기로 한 모양과 이유. */
+    /** Shapes where we are stricter than hg or deliberately differ, with the reason. */
     private static final Map<String, String> STRICTER = Map.of(
             "decoded-collision", "hg 는 .hg 를 뗀 뒤 같아진 이름을 덮어쓰며 받음: 앞 내용이 사라지므로 거절(E-11 과 같은 이유)",
             "decoded-collision-reversed", "hg 는 .hg 를 뗀 뒤 같아진 이름을 덮어쓰며 받음: 앞 내용이 사라지므로 거절",
@@ -149,7 +149,7 @@ class StreamV1EntryShapesHgTest {
                 for (String bin : bins) {
                     boolean h = hgAccepts(bin, dir, c.getKey() + (bin.equals("/usr/bin/hg") ? "-std" : "-rust"), c.getValue());
                     if (STRICTER.containsKey(c.getKey())) {
-                        // 우리가 거절하는 것이 기본: hg 가 받든 말든 우리는 거절
+                        // by default we reject, whether or not hg accepts
                         assertThat(o).as(c.getKey() + " (의도한 차이: " + STRICTER.get(c.getKey()) + ")").isFalse();
                     } else if (o != h) {
                         diffs.append(c.getKey()).append(' ').append(bin).append(" hg=").append(h).append(" ours=").append(o).append('\n');

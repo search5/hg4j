@@ -54,9 +54,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 7.x 의 txn-pause 와 서버 작업별 rollback: 트랜잭션이 닫히기 직전(훅이 도는 중, pending 파일이 있는 상태)에서 멈춰 세 가지로 끝낸다.
- * 닫기(저장소에 보임), 중단(작업 전 바이트로 돌아감), 갑자기 죽음({@code Runtime.halt}, 다른 JVM): 죽으면 journal 이 남아 쓰기는 거절되고
- * 읽기는 작업 전 모습이며 {@code recover} 가 작업 전 바이트로 되돌린다(실제 hg 의 {@code recover}, {@code verify} 도 같은 결과).
+ * S02 7.x txn-pause and per-operation server rollback: stops just before the transaction closes (while hooks run, with the pending file present) and ends it in three ways:
+ * close (visible in the repository), abort (back to the pre-operation bytes), and a sudden death ({@code Runtime.halt}, in another JVM): after a death the journal remains, writes are rejected,
+ * reads show the pre-operation state and {@code recover} restores the pre-operation bytes (real hg {@code recover} and {@code verify} give the same result).
  */
 class TxnPauseHaltTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -91,7 +91,7 @@ class TxnPauseHaltTest {
         SafeFiles.deleteTree(root);
     }
 
-    /** {@code .hg} 아래 모든 파일의 내용 해시(잠금 링크는 뺀다). */
+    /** Content hashes of all files under {@code .hg} (lock links excluded). */
     static Map<String, String> snapshot(Path repoRoot) throws Exception {
         Map<String, String> m = new TreeMap<>();
         Path hg = repoRoot.resolve(".hg");
@@ -179,7 +179,7 @@ class TxnPauseHaltTest {
         pausedCommit(false, () -> { });
         assertThat(snapshot(repo)).as("중단하면 작업 전 바이트").isEqualTo(before);
         assertThat(repo.resolve(".hg/store/lock")).doesNotExist();
-        // 닫은 뒤의 rollback 도 작업 전(undo 와 bookmarks 는 작업 전의 것으로 돌아온다: 닫은 작업의 undo 는 지워진다)
+        // a rollback after close also returns to before the operation (undo and bookmarks come back as before the operation: the closed operation's undo is deleted)
         Map<String, String> beforeClose = snapshot(repo);
         pausedCommit(true, () -> { });
         Rollback.Result r = Rollback.rollback(RepoLayout.open(repo), 0, false);
@@ -194,7 +194,7 @@ class TxnPauseHaltTest {
         assertThat(afterRollback.keySet().stream().filter(k -> k.startsWith("store/data/sub"))).isEmpty();
     }
 
-    /** 다른 JVM 에서 훅 안에서 {@code Runtime.halt}: 트랜잭션이 열린 채 프로세스가 죽는다. */
+    /** {@code Runtime.halt} inside a hook in another JVM: the process dies with the transaction open. */
     @Test
     void haltWhilePausedLeavesAJournalThatRecoverRollsBackToTheExactBytes() throws Exception {
         Map<String, String> before = snapshot(repo);
@@ -208,7 +208,7 @@ class TxnPauseHaltTest {
         assertThat(store.resolve("journal")).exists();
         assertThat(Files.isSymbolicLink(store.resolve("lock"))).isTrue();
         assertThat(RepoLock.isStale(Files.readSymbolicLink(store.resolve("lock")).toString())).as("죽은 프로세스를 가리키는 잠금").isTrue();
-        // 읽기는 작업 전 모습, 쓰기는 거절
+        // reads show the pre-operation state, writes are rejected
         try (Hg hg = Hg.open(repo, options())) {
             assertThat(hg.tip().call()).isEqualTo(base);
             try {
@@ -218,7 +218,7 @@ class TxnPauseHaltTest {
                 assertThat(e.kind()).isEqualTo(HgErrorKind.ABANDONED);
             }
         }
-        // 실제 hg 가 같은 죽은 저장소를 되돌려도 작업 전 바이트이고 verify 가 깨끗하다
+        // even when real hg rolls back the same dead repository the bytes equal the pre-operation ones and verify is clean
         if (TestHg.available()) {
             Path copy = root.resolve("copy");
             copyTree(repo, copy);
@@ -226,7 +226,7 @@ class TxnPauseHaltTest {
             assertThat(TestHg.run(copy, "verify", "-q").rc()).isZero();
             assertStoreBytes(snapshot(copy), before);
         }
-        // 라이브러리의 recover
+        // the library's recover
         assertThat(Recovery.recover(RepoLayout.open(repo), 0)).isEqualTo(Recovery.Outcome.ROLLED);
         assertStoreBytes(snapshot(repo), before);
         assertThat(store.resolve("journal")).doesNotExist();
@@ -265,7 +265,7 @@ class TxnPauseHaltTest {
         }
     }
 
-    /** 다른 JVM 의 진입점: 닫기 직전의 훅 안에서 정리 없이 죽는다. */
+    /** Entry point of the other JVM: dies without cleanup inside a hook just before close. */
     public static final class Child {
         private Child() {}
 

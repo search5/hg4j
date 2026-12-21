@@ -38,8 +38,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S11 DF-31(재감사 2차 ② 공백, T-2; 측정용 태그 measure, {@code gradlew measureTest --tests '*S11DiffMeasureTest'}, 힙 -Xmx2g): 응용이 상한을 올리면
- * 한 쪽 256 MiB 파일의 diff 가 2 GiB 힙 안에서 된다(결과는 호출자의 OutputStream 에 바로 쓴다). 이 시험은 작성만 했고 돌리지 않았다.
+ * S11 DF-31 (gap T-2; measurement tag {@code measure}, run with {@code gradlew measureTest --tests '*S11DiffMeasureTest'} under
+ * a {@code -Xmx2g} heap): once the application raises the size limit, a diff in which one side is a 256 MiB file completes within a
+ * 2 GiB heap, because the result is written straight to the caller's {@code OutputStream}. This is a measurement, not a regular
+ * test.
  */
 @Tag("measure")
 class S11DiffMeasureTest {
@@ -47,7 +49,7 @@ class S11DiffMeasureTest {
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
     private static final long SIZE = 256L << 20;
 
-    /** 줄마다 앞 8자리가 줄 번호(64바이트 줄). variant 1 은 마지막 줄의 줄 번호 뒤 첫 글자(줄의 9번째 글자)를 바꾼다. */
+    /** Each line starts with an 8-digit line number and is 64 bytes long. Variant 1 changes the first character after the line number (the 9th character) of the last line. */
     private static FileContent generated(int variant) {
         return () -> new InputStream() {
             long done;

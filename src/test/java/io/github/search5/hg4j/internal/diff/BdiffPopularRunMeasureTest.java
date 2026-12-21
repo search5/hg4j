@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 인기 줄이 길게 이어진 바로 뒤에 인기 아닌 후보가 많은 입력. 후보마다 이어진 길이를 거슬러 세더라도 대각선의 칸은 한 번씩만
- * 세므로 비용이 "행 수 * 인기 한도"를 넘지 않는다. 시간과 취소 확인 사이의 가장 긴 간격을 본다.
+ * An input with a long run of popular lines immediately followed by many non-popular candidates. Even if each candidate counts back along its run, every cell of a diagonal is counted only once,
+ * so the cost does not exceed "number of rows times the popular limit". The test looks at the longest gap between time and cancellation checks.
  */
 @Tag("heavy")
 class BdiffPopularRunMeasureTest {

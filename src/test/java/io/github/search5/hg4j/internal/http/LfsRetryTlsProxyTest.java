@@ -48,7 +48,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 L-64 (3)의 되풀이 판정이 TLS 위의 재설정과 proxy 를 거친 재설정에도 같은지. 가짜 서버를 쓴다. */
+/** Checks that the retry decision of S09 L-64 (3) is the same for resets over TLS and for resets through a proxy. Uses a fake server. */
 class LfsRetryTlsProxyTest {
     private static final byte[] BODY = "hello lfs".getBytes(StandardCharsets.UTF_8);
 
@@ -96,7 +96,7 @@ class LfsRetryTlsProxyTest {
     void aResetBodyThroughAProxyIsRepeated() throws Exception {
         AtomicInteger gets = start(null, 2);
         String proxy = "127.0.0.1:" + server.getLocalPort();
-        // 요청이 proxy 로 간다면 대상 주소(닫힌 포트 1)에는 붙지 않는다
+        // if the request goes through the proxy, it never connects to the target address (closed port 1)
         ObjectFetch.Result r = fetch("[http_proxy]\nhost = " + proxy + "\nalways = true\n[lfs]\nretry = 2\n", "http://127.0.0.1:1");
         assertThat(r.failures()).isEmpty();
         assertThat(gets.get()).isEqualTo(3);
@@ -124,7 +124,7 @@ class LfsRetryTlsProxyTest {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(BODY));
     }
 
-    /** 처음 {@code failures} 번의 객체 요청은 본문 첫 바이트 뒤에 TCP 재설정을 한다. 돌려주는 값은 객체 요청 횟수. */
+    /** The first {@code failures} object requests are reset at the TCP level after the first body byte. Returns the number of object requests. */
     private AtomicInteger start(SSLContext tls, int failures) throws Exception {
         AtomicInteger gets = new AtomicInteger();
         server = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
@@ -177,14 +177,14 @@ class LfsRetryTlsProxyTest {
             } else {
                 reply(out, BODY.length, new byte[] {'h'});
                 Thread.sleep(100);
-                // TLS 종료 알림 없이 TCP 를 바로 끊는다
+                // drop the TCP connection without a TLS close_notify
                 raw.setSoLinger(true, 0);
                 raw.close();
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
-            // 클라이언트가 먼저 끊음
+            // the client hung up first
         }
     }
 

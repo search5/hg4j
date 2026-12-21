@@ -39,8 +39,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * branch 캐시(S01 F-33a BC-5): 쓰기 경로의 증분 갱신과 열쇠가 맞는 파일이 처음부터 계산한 값과 같아야 한다. 무작위 이력(branch
- * 이름 바꿔 가며 갈라지고 닫음; 다른 branch 를 거쳐 조상이 되는 head 포함)에서 단계마다 비교한다.
+ * Branch cache (S01 F-33a BC-5): the incremental update done on the write path, and a cache file whose key matches, must equal the
+ * value computed from scratch. The comparison runs after every step of a random history that forks across changing branch names
+ * and closes branches, including heads that become ancestors through a different branch.
  */
 class BranchCacheUpdateTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -70,7 +71,7 @@ class BranchCacheUpdateTest {
     }
 
 
-    /** 무작위 이력 생성기: 규칙(같은 이름의 branch 를 다시 만들 수 없음, 닫기는 branch head 만)을 지킨다. */
+    /** Random history generator that obeys the rules: a branch name cannot be created again, and only a branch head can be closed. */
     private static final class History {
         final Hg hg;
         final Random rnd;
@@ -91,7 +92,7 @@ class BranchCacheUpdateTest {
         void step() throws Exception {
             int p = rnd.nextInt(3) == 0 ? rnd.nextInt(nodes.size()) : nodes.size() - 1;
             if (rnd.nextInt(9) == 0) {
-                // 서로 다른 두 head 의 병합
+                // merge of two different heads
                 int q = rnd.nextInt(nodes.size());
                 if (q != p) {
                     try {
@@ -102,7 +103,7 @@ class BranchCacheUpdateTest {
                             return;
                         }
                     } catch (io.github.search5.hg4j.errors.HgException e) {
-                        // 병합할 수 없는 짝은 건너뛴다
+                        // skip a pair that cannot be merged
                     }
                 }
             }
@@ -174,9 +175,10 @@ class BranchCacheUpdateTest {
     }
 
     /**
-     * {@code removeAncestors} 를 증분 경로가 거치는 결정적 시나리오. default 의 head c1 은 직접 부모가 아니라 다른
-     * branch(feat)의 c2 를 거쳐서만 병합 m(default)의 조상이다. 새 개정의 부모만 빼는 규칙({@code remove})으로는 지워지지 않으므로,
-     * 결과에서 c1 이 빠진 것은 후보 가운데 조상을 지우는 단계가 증분 경로에서 실제로 돌았다는 뜻이다.
+     * A deterministic scenario that sends the incremental path through {@code removeAncestors}. The default head c1 is not a direct
+     * parent of the merge m (default); it is an ancestor only through c2 on another branch (feat). A rule that only removes the new
+     * revision's parents ({@code remove}) would not drop it, so c1 being absent from the result shows that the step removing
+     * ancestors among the candidates really ran on the incremental path.
      */
     @Test
     void aHeadReachedOnlyThroughAnotherBranchIsRemovedByTheIncrementalPath() throws Exception {
@@ -184,9 +186,9 @@ class BranchCacheUpdateTest {
         Path repo = root.resolve("r");
         try (Hg hg = Hg.init().setDirectory(repo).setOptions(opts()).call()) {
             NodeId c0 = commit(hg, null, "default", false, "x".repeat(300_000), 0); // rev 0
-            NodeId c1 = commit(hg, c0, "default", false, "c1", 1); // rev 1: default 의 head
-            NodeId c1b = commit(hg, c0, "default", false, "c1b", 2); // rev 2: default 의 다른 head
-            NodeId c2 = commit(hg, c1, "feat", false, "c2", 3); // rev 3: feat, 부모는 c1
+            NodeId c1 = commit(hg, c0, "default", false, "c1", 1); // rev 1: a head of default
+            NodeId c1b = commit(hg, c0, "default", false, "c1b", 2); // rev 2: another head of default
+            NodeId c2 = commit(hg, c1, "feat", false, "c2", 3); // rev 3: on feat, with c1 as parent
             OpenRepo open = OpenRepo.open(repo, HgEnvironment.builder().build());
             BranchCache.Data before = BranchCache.compute(RepoState.of(open));
             assertThat(headRevs(before, "default")).as("병합 전: default 의 head 는 c1, c1b").containsExactly(1, 2);
@@ -227,7 +229,7 @@ class BranchCacheUpdateTest {
             OpenRepo open = OpenRepo.open(repo, HgEnvironment.builder().build());
             BranchCache.Data one = BranchCache.compute(RepoState.of(open));
             commit(hg, a, "default", false, "c1", 1);
-            // 앞 개정의 node 를 바꾼 값(다른 이력에서 만든 캐시)은 증분에 쓰지 않는다
+            // A cache whose earlier revision's node was changed (built from a different history) is not used for an incremental update
             byte[] wrong = new byte[20];
             wrong[0] = 9;
             BranchCache.Data forged = new BranchCache.Data(one.count(), one.nonVisible(), one.obsolete(),

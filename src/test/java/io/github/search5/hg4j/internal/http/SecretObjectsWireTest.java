@@ -39,8 +39,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * secret changeset 만 가리키는 객체는 실제 HTTP 요청({@code statlfile}, {@code batch}, {@code getlfile},
- * LFS batch 와 GET)의 끝에서도 없는 것으로 답한다.
+ * An object referenced only by a secret changeset is answered as nonexistent even at the end of a real HTTP request
+ * ({@code statlfile}, {@code batch}, {@code getlfile}, and LFS batch and GET).
  */
 class SecretObjectsWireTest {
     private static final String PUBLIC = "public body\n";

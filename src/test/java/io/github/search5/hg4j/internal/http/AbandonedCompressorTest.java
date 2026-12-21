@@ -26,8 +26,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * S06 T-29d: 응답을 끊을 때 압축기를 닫는다. 닫지 않은 zstd 흐름은 finalizer 가 나중에 남은 조각을 (컨테이너가 다시 쓰는) 응답에 쓴다.
- * 그러면서도 끊은 응답에는 더 나가지 않아 정상 끝으로 보이지 않는다.
+ * S06 T-29d: the compressor is closed when a response is abandoned. An unclosed zstd stream would let its finalizer later write leftover bytes into a response object that the container reuses.
+ * The abandoned response must also receive no further bytes, so it never looks like a normally completed response.
  */
 class AbandonedCompressorTest {
     @ParameterizedTest

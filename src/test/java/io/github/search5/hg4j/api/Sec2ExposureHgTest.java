@@ -33,7 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** SEC-2: bundle base 의 secret(S08 R-64a), fork 의 marker(R-98a), Windows 에서 저장소 밖이 되는 이름의 받기(S16 P-1d). */
+/** SEC-2: secret revisions named by a bundle base (S08 R-64a), markers carried by a fork (R-98a), and receiving names that would fall outside the repository on Windows (S16 P-1d). */
 class Sec2ExposureHgTest {
     private static final String EV = "experimental.evolution=all";
 
@@ -81,7 +81,7 @@ class Sec2ExposureHgTest {
                     } else {
                         cmd.setAll(true);
                     }
-                    // all 은 base 를 무시하므로(R-66a) root 도 담는다. secret 은 어느 쪽에도 없다
+                    // all ignores base (R-66a), so root is included too; the secret revisions are in neither bundle
                     assertThat(cmd.call().changesetCount()).isEqualTo(pick ? 1 : 2);
                     assertThat(Files.readString(out, StandardCharsets.ISO_8859_1)).doesNotContain("SECRET", "hidden");
                     String listed = hg(src, "debugbundle", out.toString());
@@ -113,7 +113,7 @@ class Sec2ExposureHgTest {
             try (Hg h = Hg.open(src)) {
                 h.fork().setDestination(dst).call();
             }
-            // hg 는 옮기는 개정(root)을 부모로 적은 prune marker 도 옮긴다. secret 을 prune 한 것은 옮기지 않는다(R-98a)
+            // hg also carries prune markers that record the carried revision (root) as parent, but not the ones that prune a secret revision (R-98a)
             List<String> hgMarkers = hg(expected, "--config", EV, "debugobsolete").lines().toList();
             assertThat(hgMarkers).anyMatch(l -> l.startsWith(lone));
             assertThat(hg(dst, "--config", EV, "debugobsolete").lines())
@@ -149,8 +149,8 @@ class Sec2ExposureHgTest {
     }
 
     /**
-     * 12104: 웹 커밋은 P-1d 의 이름을 새로 만들지 않는다. graft 와 squash 는 이미 이력에 든 이름을 그대로 옮긴다(S13 C-14: "부모에서 온
-     * 이름은 그대로 둔다"; 현재 동작을 고정).
+     * The commit API never creates the names of P-1d, whereas graft and squash carry over names already present in the history (S13 C-14: names
+     * that come from a parent are left as they are); this pins that behavior.
      */
     @Test
     void 저장소_밖이_되는_이름은_웹_커밋이_거절하고_graft_와_squash_는_있던_것을_옮긴다() throws Exception {
@@ -204,7 +204,7 @@ class Sec2ExposureHgTest {
         }
     }
 
-    /** 옮기는 개정을 부모로 적은 prune marker 는 hg 처럼 옮기고 그 prune 의 사슬도 따라간다(S08 R-98a). secret 을 prune 한 것만 뺀다. */
+    /** A prune marker that records a carried revision as its parent is carried like hg does, and the chain of that prune is followed (S08 R-98a); only prunes of secret revisions are dropped. */
     @Test
     void fork_는_옮기는_개정을_부모로_적은_prune_marker_를_옮긴다() throws Exception {
         for (String version : new String[] {"1", "0"}) {
@@ -220,7 +220,7 @@ class Sec2ExposureHgTest {
             for (String pruned : new String[] {p, q, hidden}) {
                 hg(src, "--config", EV, "--config", format, "debugobsolete", "--record-parents", pruned);
             }
-            // 후계가 옮기는 집합 밖인 다시 쓰기는 부모를 적어도 옮기지 않는다
+            // a rewrite whose successor lies outside the carried set is not carried, even if parents are recorded
             hg(src, "--config", EV, "--config", format, "debugobsolete", "--record-parents", r, y);
             hg(src, "update", "-q", "-C", "-r", root);
             Path expected = work.resolve("phg" + version);
@@ -237,7 +237,7 @@ class Sec2ExposureHgTest {
         }
     }
 
-    /** 32바이트 node 를 쓴 marker(flag 2)가 있어도 fork 는 성공하고 outgoing 훅은 한 번 돌며 그 marker 는 옮기지 않는다. */
+    /** A marker written with 32-byte nodes (flag 2) does not stop the fork from succeeding: the outgoing hook runs once and that marker is not carried. */
     @Test
     void fork_의_32바이트_node_marker_와_outgoing_훅() throws Exception {
         Path src = work.resolve("sha256");

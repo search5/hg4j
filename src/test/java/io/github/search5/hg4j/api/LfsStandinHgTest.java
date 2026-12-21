@@ -44,7 +44,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 G-16~G-19: largefiles 의 standin 이 LFS 개정인 저장소의 cat, archive, fork, pull, 커밋, 병합. */
+/** S09 G-16 to G-19: cat, archive, fork, pull, commit and merge on a repository whose largefiles standin is an LFS revision. */
 class LfsStandinHgTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);

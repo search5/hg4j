@@ -45,7 +45,7 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 정답이 없는 S15 init 규칙(I-9, I-10, I-14, I-15). */
+/** S15 {@code init} rules that have no reference vectors (I-9, I-10, I-14, I-15): concurrent init, cleanup after failure, half-built {@code .hg} directories, relocatable repositories, and hg readability of every format choice. */
 class InitRulesTest {
     private static OpenOptions options() {
         return OpenOptions.defaults().environment(HgEnvironment.builder()
@@ -154,7 +154,7 @@ class InitRulesTest {
         }
     }
 
-    /** init 의 형식 선택마다 커밋을 올리고 실제 hg 가 verify 와 log 로 읽어 같은 node 를 보는지 본다(블랙박스). */
+    /** For each format choice of {@code init}, commits twice and has the real hg read the result with {@code verify} and {@code log}, which must report the same node (black box). Skipped without hg. */
     @Test
     void 형식마다_커밋한_저장소를_실제_hg_가_읽는다() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(io.github.search5.hg4j.internal.TestHg.available());

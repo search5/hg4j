@@ -30,8 +30,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 C-15a: 설정 읽기 한도 5종(파일 16 MiB, 합 64 MiB, 개수 10000, 줄 1 MiB, 값 4 MiB)과 include 깊이 한도 상수 200. 넘으면 {@code CONFIG}
- * 이고 글에 {@code limit} 이 든다. 이전 시험은 한도보다 훨씬 큰 입력의 거절만 단언했다.
+ * S03 C-15a: the five config reading limits (file 16 MiB, total 64 MiB, count 10000, line 1 MiB, value 4 MiB) and the include depth limit constant 200. Exceeding one gives {@code CONFIG}
+ * with {@code limit} in the message. The earlier tests only asserted rejection of inputs far above a limit; these sit right at the boundary.
  */
 class ConfigLimitBoundaryTest {
     private Path d;
@@ -57,7 +57,7 @@ class ConfigLimitBoundaryTest {
     }
 
     private static byte[] commentFile(long size) {
-        // 1000 글자 이하의 주석 줄로 정확히 size 바이트(마지막 줄 끝 \n 포함)
+        // comment lines of at most 1000 characters that make exactly size bytes (including the final newline)
         StringBuilder sb = new StringBuilder();
         String line = "#" + "x".repeat(998) + "\n";
         long left = size;
@@ -80,15 +80,15 @@ class ConfigLimitBoundaryTest {
     }
 
     /**
-     * {@code ConfigFileReader.read} 는 지금 읽는 파일의 포함 사슬(자기 자신 제외)이 {@code MAX_INCLUDE_DEPTH} 개 이상이면 거절한다.
-     * 저장소 설정 파일이 사슬의 첫 파일이므로, 파일 200개짜리 사슬(포함 199단계)은 받고 201개짜리는 거절한다.
+     * {@code ConfigFileReader.read} rejects a file when the include chain of the file being read (not counting itself) has {@code MAX_INCLUDE_DEPTH} or more files.
+     * The repository config file is the first file of the chain, so a chain of 200 files (199 include levels) is accepted and one of 201 files is rejected.
      */
     @Test
     void S03_C_15a_include_사슬은_파일_200개까지_받고_201개째에서_거절한다() throws IOException {
         assertThat(ConfigFileReader.MAX_INCLUDE_DEPTH).isEqualTo(200);
         int limit = ConfigFileReader.MAX_INCLUDE_DEPTH;
         for (int files : new int[] {limit, limit + 1}) {
-            // 파일 1 은 저장소 설정 파일, 파일 i(2 이상)는 chain/f{i}; 마지막 파일에만 값이 있다
+            // file 1 is the repository config file, file i (2 or more) is chain/f{i}; only the last file holds a value
             for (int i = 2; i <= files; i++) {
                 Files.createDirectories(d.resolve("chain"));
                 Files.writeString(d.resolve("chain/f" + i), i == files ? "[leaf]\nk=1\n" : "%include f" + (i + 1) + "\n");
@@ -173,7 +173,7 @@ class ConfigLimitBoundaryTest {
             three.append("%include ").append(big).append('\n');
         }
         Files.writeString(rc, three.toString());
-        assertThat(load()).isNotNull(); // 48 MiB + 본문
+        assertThat(load()).isNotNull(); // 48 MiB plus the body
         StringBuilder five = new StringBuilder();
         for (int i = 0; i < 5; i++) {
             five.append("%include ").append(big).append('\n');

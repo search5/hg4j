@@ -36,7 +36,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** V21: 표시 라벨 검사(R3-28), 그 밖의 S13 큰 글과 구조 규칙. */
+/** V21: conflict-marker label validation (R3-28) plus the remaining S13 rules for large content and structure. */
 class MergeV21RulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -54,7 +54,7 @@ class MergeV21RulesTest {
                 .addChange(new FileChange.Put(path, FileContent.of(text.getBytes()), null)).call().node().toHex();
     }
 
-    /** 같은 줄을 서로 다르게 바꾼 두 head(내용 충돌). */
+    /** Two heads that change the same line differently (a content conflict). */
     private static String[] conflictingHeads(Hg hg) throws Exception {
         String base = commit(hg, new ParentSpec.Root(), "base", "a", "1\n2\n3\n");
         String ours = commit(hg, new ParentSpec.Node(NodeId.fromHex(base)), "ours", "a", "1\nO\n3\n");
@@ -62,7 +62,7 @@ class MergeV21RulesTest {
         return new String[] {ours, theirs};
     }
 
-    /** R3-28: 표시 라벨에 개행, 캐리지 리턴, NUL 이 있으면 표시 줄 구조를 깨므로 거절한다(설정 값 오류). 저장소와 결과는 그대로. */
+    /** R3-28: a conflict-marker label containing a newline, carriage return or NUL would break the marker-line structure, so it is rejected (a configuration error); the repository and result stay unchanged. */
     @Test
     void 개행과_NUL_이_든_표시_라벨은_거절한다() throws Exception {
         Path work = SafeFiles.newTempDir("v21lb");
@@ -84,7 +84,7 @@ class MergeV21RulesTest {
                 }
             }
             assertThat(MergePublicApiTest.snapshot(work.resolve("r"))).isEqualTo(before);
-            // 줄바꿈 없는 라벨(공백, 탭, 비ASCII 포함)은 그대로 표시에 들어간다
+            // a label without line breaks (including spaces, tabs and non-ASCII) goes into the marker unchanged
             var r = hg.treeMerge().setOurs(NodeId.fromHex(h[0])).setTheirs(NodeId.fromHex(h[1])).setMarkerLabels("우리 \t쪽", "their side").call();
             assertThat(r.conflicts()).hasSize(1);
             MergeOutcome out = hg.merge().setP1(NodeId.fromHex(h[0])).setP2(NodeId.fromHex(h[1])).setUser(USER).setMessage("m").setDate(WHEN)
@@ -95,8 +95,8 @@ class MergeV21RulesTest {
     }
 
     /**
-     * X-12: 파일 하나의 줄 병합 도중에도 취소에 응한다. 112 MiB 글 셋(64바이트 줄)의 병합은 끝까지 몇 초 걸리는데, 시작 0.3초 뒤에 취소하면 파일이 끝나기를
-     * 기다리지 않고 곧 {@code CANCELLED} 로 끝난다(시험 기준 5초 안, 여기서는 전체 시간의 절반 안). 저장소는 그대로다.
+     * X-12: cancellation is honored even in the middle of a line merge of one file. Merging three 112 MiB files (64-byte lines) takes several seconds to finish; cancelling 0.3 seconds after the start
+     * ends promptly with {@code CANCELLED} without waiting for the file to finish (the spec limit is 5 seconds; here it must be within half of the total time). The repository is unchanged.
      */
     @Test
     @org.junit.jupiter.api.Tag("slow")
@@ -138,8 +138,8 @@ class MergeV21RulesTest {
     }
 
     /**
-     * M-5a: 힙 부족은 병합뿐 아니라 graft, squash, tree 시험, 미리 보기에서도 {@code RESOURCE} 거절이다(저장소 불변, journal 과 잠금이 남지 않음, JVM 은
-     * 산다). 주입을 끄면 같은 요청이 성공한다.
+     * M-5a: a heap shortage is rejected as {@code RESOURCE} not only for merge but also for graft, squash, tree merge and previews (repository unchanged, no journal or lock left behind, the JVM
+     * stays alive). With injection turned off the same request succeeds.
      */
     @Test
     void 힙_부족_주입은_graft_squash_tree_미리_보기에서도_resource_거절이다() throws Exception {
@@ -172,7 +172,7 @@ class MergeV21RulesTest {
                     assertThat(MergePublicApiTest.snapshot(repo)).as(op.name() + " " + stage + " 저장소 불변").isEqualTo(before);
                 }
             }
-            // 주입을 끄면 같은 요청이 성공한다(잠금이 남지 않았다)
+            // with injection off the same request succeeds (no lock was left behind)
             assertThat(hg.graft().setDestination(NodeId.fromHex(dest)).setSources(java.util.List.of(NodeId.fromHex(src))).call())
                     .isInstanceOf(io.github.search5.hg4j.model.GraftOutcome.Applied.class);
         }
@@ -188,8 +188,8 @@ class MergeV21RulesTest {
     }
 
     /**
-     * R3b2-37, M-5: 크기 판정은 filelog 에 적힌 크기를 쓰는데 그 크기는 복사 기록 머리를 포함한다(실제 hg 의 {@code debugdata} 가 머리를 포함해 보임). 한도
-     * 정확히 N 바이트인 내용은 머리가 있어도 보장 크기 안이고(병합이 이어져 내용 충돌이 된다), N+1 바이트는 머리가 있든 없든 toolarge 다.
+     * R3b2-37, M-5: the size check uses the size recorded in the filelog, which includes the copy-metadata header (real hg's {@code debugdata} shows the header as part of the data). Content of
+     * exactly N bytes (the limit) is within the guaranteed size even with a header (the merge proceeds and becomes a content conflict), while N+1 bytes is toolarge with or without a header.
      */
     @Test
     void 복사_기록_머리가_있어도_정확히_한도_바이트의_내용은_보장_크기_안이다() throws Exception {

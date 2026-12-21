@@ -1,4 +1,4 @@
-# 리비전집합과 템플릿(코어 hg 7.2). 기본 범위와 --hidden 비교.
+# Revsets and templates (core hg 7.2): default scope compared with --hidden.
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; fresh
 echo "# revset 과 템플릿 (저장소 r; 코어 hg 7.2)" >> $OUT
 R='{rev} '

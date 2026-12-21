@@ -1,4 +1,4 @@
-# archived 인 branch head 만 가진 branch(저장소 r7: r 에 branch hb 의 개정 33 을 더하고 phaseroots 로 archived).
+# A branch whose only head is archived (repository r7: r plus revision 33 on branch hb, archived through phaseroots).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; rm -rf $B/r7; cp -r $B/r.pristine $B/r7; cd $B/r7
 H update -q 1; H branch -q hb >/dev/null; echo hb > hb; H add hb; H commit -q -d "1033 0" -m hb33; N33=$(H log -r 33 -T '{node}'); H update -q 32
 printf '32 %s\n' $N33 >> .hg/store/phaseroots

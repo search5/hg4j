@@ -42,10 +42,11 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 실제 gpg 와 실제 hg 와의 교차 확인(블랙박스, 임시 GNUPGHOME): (1) gpg 가 만든 서명을 서명 수단으로 받아 서명 커밋을 만들면 실제 hg 의
- * {@code sigcheck} 와 {@code sigs} 가 읽는다. (2) 같은 서명을 우리 판정기가 {@code gpg --export} 한 공개키로 검증한다.
+ * Cross-check against real gpg and real hg (black box, temporary GNUPGHOME). (1) A signature produced by gpg is supplied as the signing
+ * callback and used to create a sign commit, which real hg reads through {@code sigcheck} and {@code sigs}. (2) The same signature is verified
+ * by this library's verifier using the public key exported with {@code gpg --export}.
  */
-// 직렬 전용: gpg-agent 데몬을 띄우고 gpgconf 로 끄는 시험(docs BUILD.md)
+// serial only: the test starts a gpg-agent daemon and shuts it down with gpgconf (see BUILD.md)
 @Tag("serial")
 class S12GpgCrossCheckTest {
     private static String run(Path cwd, Map<String, String> env, long timeoutSec, byte[] stdin, String... cmd) throws Exception {
@@ -62,7 +63,7 @@ class S12GpgCrossCheckTest {
             try {
                 p.getErrorStream().readAllBytes();
             } catch (IOException e) {
-                // 오류 출력은 버린다
+                // stderr is drained and discarded
             }
         });
         err.start();
@@ -94,7 +95,7 @@ class S12GpgCrossCheckTest {
                     .filter(l -> l.startsWith("fpr:")).findFirst().orElseThrow().split(":")[9];
             byte[] pub = runBytes(root, env, 60, null, "gpg", "--batch", "--export", fpr);
             assertThat(pub).isNotEmpty();
-            // 서명 대상이 있는 저장소: 벡터 저장소 하나를 복사한다
+            // a repository that contains the signing target: a copy of one recorded repository
             Path repos = Vectors.bundle("S12", "repos.tar.xz").freshCopy("sign-first");
             Path repo = repos.resolve("sign-first");
             try (Hg hg = Hg.open(repo)) {
@@ -105,12 +106,12 @@ class S12GpgCrossCheckTest {
                         .setSigner(text -> runBytes(root, env, 60, text, "gpg", "--batch", "--detach-sign", "--local-user", fpr, "-o", "-"))
                         .call();
                 assertThat(r.node()).isNotNull();
-                // 실제 hg 가 읽는다
+                // real hg reads the signed commit
                 String check = run(repo, env, 60, null, "/usr/bin/hg", "--config", "extensions.gpg=", "sigcheck", target.substring(0, 12));
                 assertThat(check).contains("is signed by").contains("cross <cross@example.test>");
                 String sigs = run(repo, env, 60, null, "/usr/bin/hg", "--config", "extensions.gpg=", "sigs");
                 assertThat(sigs).contains("cross <cross@example.test>").contains(target);
-                // 우리 판정기가 gpg 의 공개키로 검증한다(head 읽기)
+                // this library's verifier checks it with gpg's public key (reading from the heads)
                 try (var c = hg.signatures().setKeys(List.of(pub)).setNow(Instant.now()).setTarget(NodeId.fromHex(target)).call()) {
                     List<SignatureEntry> got = new ArrayList<>();
                     c.forEach(got::add);

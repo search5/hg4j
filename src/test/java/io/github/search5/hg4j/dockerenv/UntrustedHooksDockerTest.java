@@ -39,11 +39,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * S03 H-22, H-22a: 다른 사용자가 소유한(믿지 않는) {@code.hg/hgrc} 의 {@code [hooks]} 는 돌지 않는다. 같은
- * 저장소를 호스트의 hg 7.2 와 이 라이브러리가 쓰게 해 견준다. hg 7.2 는 돌지 않는 훅이 사전 종류이면 동작을 {@code abort: untrusted
- * hook <이름> not executed} 로 중단하고 사후 종류이면 {@code warning: untrusted hook <이름> not executed} 만 내며 성공한다(2026-12-11
- * 관찰, {@code ui.report_untrusted=false} 도 같음). {@code [trusted] users} 에 소유자를 올리면 훅이 돈다. 파일 소유자는 컨테이너의
- * {@code --user 12345} 가 만든다({@link TrustOtherUserDockerTest} 와 같은 방법).
+ * S03 H-22, H-22a: the {@code [hooks]} of an untrusted {@code .hg/hgrc} owned by another user do not run. The same repository is
+ * written by the host's hg 7.2 and by this library and the results are compared. When the hook that does not run is a pre-kind, hg 7.2
+ * aborts the operation with {@code abort: untrusted hook <name> not executed}; for a post-kind it only prints {@code warning:
+ * untrusted hook <name> not executed} and succeeds (observed, also with {@code ui.report_untrusted=false}). Adding the owner to {@code
+ * [trusted] users} makes the hook run. The file owner is created by the container's {@code --user 12345} (the same method as {@link
+ * TrustOtherUserDockerTest}).
  */
 @Tag("serial")
 class UntrustedHooksDockerTest {
@@ -80,7 +81,7 @@ class UntrustedHooksDockerTest {
         return Files.exists(log) ? Files.readString(log).strip() : "";
     }
 
-    /** 호스트 hg 로 한 커밋. 돌려주는 값은 종료 코드와 표준 오류. */
+    /** A commit made with the host's hg. Returns the exit code and standard error. */
     private DockerEnv.Run hgCommit(String hgrcPath) throws Exception {
         Files.writeString(repo.resolve("a"), "change " + System.nanoTime() + "\n", StandardOpenOption.APPEND);
         return DockerEnv.hgRc(work, hgrcPath, "-R", repo.toString(), "commit", "-m", "by hg");

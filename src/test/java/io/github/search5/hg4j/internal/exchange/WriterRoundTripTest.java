@@ -30,7 +30,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** bundle2 쓰기와 changegroup 쓰기: 읽기 층으로 되읽어 확인한다(S04 3절, 7절, E-11, E-12, E-17, E-17a). */
+/** Verifies bundle2 and changegroup writing by reading the output back through the reader layer (S04 sections 3 and 7, E-11, E-12, E-17, E-17a). */
 class WriterRoundTripTest {
     private static byte[] bytes(String s) {
         return s.getBytes(StandardCharsets.ISO_8859_1);
@@ -110,16 +110,16 @@ class WriterRoundTripTest {
             assertThat(e.reason()).isEqualTo(Reason.REMOTE_ABORT);
             assertThat(e.detail()).isEqualTo("read failed");
         });
-        // 끝 표시 없이 끝난다: 마지막 8바이트는 끼어든 파트와 원래 파트의 payload 끝이고 bundle 끝 표시는 없다.
-        // 바로 앞 1바이트는 오류 파트의 payload 바이트가 아니라 파트 머리의 마지막 파라미터(hint) 값 끝이다
+        // The stream ends without the bundle end marker: the last 8 bytes are the end-of-payload markers of the interrupting part and the original part.
+        // The byte before them is not payload of the error part but the end of the last parameter (hint) in the part header.
         assertThat(Arrays.copyOfRange(out, out.length - 8, out.length)).isEqualTo(new byte[8]);
         assertThat(Arrays.copyOfRange(out, out.length - 9, out.length - 8)).isNotEqualTo(new byte[1]);
     }
 
     /**
-     * 실제 hg 7.2 와 Rust 7.2.4 가 getbundle 응답 중 filelog 읽기가 실패했을 때 보낸 바이트(V08 관찰, 2026-12-03,
-     * ssh 흐름을 tee 로 받음): 끼어들기 표시(-1), 소문자 {@code error:abort} 파트(id 0, 필수 파라미터 {@code message} 하나),
-     * 그 파트의 payload 끝(0), 끼어들린 원래 파트의 payload 끝(0)이고 bundle 끝 표시는 없다.
+     * The bytes that a real hg 7.2 and the Rust implementation 7.2.4 send when reading a filelog fails during a getbundle response (V08 observation,
+     * captured by teeing the ssh stream): the interrupt marker (-1), a lowercase {@code error:abort} part (id 0, one mandatory parameter {@code message}),
+     * the end of that part's payload (0), and the end of the interrupted part's payload (0), with no bundle end marker.
      */
     @Test
     void interruptBytesMatchRealHgObservation() throws IOException {
@@ -161,7 +161,7 @@ class WriterRoundTripTest {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         try (Bundle2Writer w = Bundle2Writer.create(bo, Compression.NONE)) {
             w.writePart("output", List.of(), bytes("x"));
-            // finish 를 부르지 않고 닫는다(예외로 빠져나온 경우)
+            // closed without calling finish, as happens when an exception leaves the block
         }
         BundleReader r = read(bo.toByteArray());
         r.nextPart();
@@ -169,7 +169,7 @@ class WriterRoundTripTest {
                 e -> assertThat(e.reason()).isEqualTo(Reason.TRUNCATED));
     }
 
-    // ---- changegroup 쓰기 ----
+    // ---- changegroup writing ----
 
     private static byte[] n(int v) {
         byte[] b = new byte[20];
@@ -205,7 +205,7 @@ class WriterRoundTripTest {
                         }
                     });
             String f = version == 3 ? "8192" : "0";
-            // 판 01 의 base 는 읽을 때 정해진다(앞 항목 또는 p1)
+            // in version 01 the delta base is implicit and determined when reading (the previous entry, or p1)
             assertThat(seen).containsExactly("CHANGELOG:", "1/" + (version == 1 ? "0" : "0") + "/1/0/d1",
                     "2/" + (version == 1 ? "1" : "1") + "/2/0/", "MANIFEST:", "3/0/1/0/m1", "FILE:a/b.txt", "4/0/1/" + f + "/hello");
         }
@@ -215,7 +215,7 @@ class WriterRoundTripTest {
     void version03WritesTheEmptyTreeSectionAndFinishFillsMissingGroups() throws IOException {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         ChangegroupWriter w = new ChangegroupWriter(bo, 3);
-        w.finish(); // changelog, manifest, tree 끝, 파일 끝
+        w.finish(); // ends the changelog, manifest, tree and file sections (4 bytes each)
         assertThat(bo.toByteArray()).isEqualTo(new byte[16]);
         ByteArrayOutputStream bo2 = new ByteArrayOutputStream();
         ChangegroupWriter w2 = new ChangegroupWriter(bo2, 2);

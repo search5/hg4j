@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Hex;
 import vectors.SafeFiles;
 
-/** S01 1절, 15절 규칙 가운데 정답이 없는 구현 시험 항목(F-3, F-4, F-6, F-7, F-9a, F-86, F-88, F-89, F-1b). */
+/** Implementation-only checks for the S01 section 1 and 15 rules that have no recorded reference (F-3, F-4, F-6, F-7, F-9a, F-86, F-88, F-89, F-1b). */
 class RepoLayoutRulesTest {
     private Path dir;
 
@@ -86,14 +86,14 @@ class RepoLayoutRulesTest {
         Files.writeString(hg.resolve("requires"), "");
         RepoLayout empty = RepoLayout.open(dir.resolve("chain-a-S"));
         assertThat(empty.requirements()).isEmpty();
-        assertThat(empty.storeDir()).isEqualTo(hg); // store 요구가 없으면 .hg 바로 아래(F-65)
+        assertThat(empty.storeDir()).isEqualTo(hg); // without the store requirement the store is directly under .hg (F-65)
         for (String bad : new String[] {"\n", "store\n\nfncache\n", " store\n", "-store\n", "store\n\n"}) {
             Files.writeString(hg.resolve("requires"), bad);
             RepoFormatException e = rejects(dir.resolve("chain-a-S"));
             assertThat(e.kind()).isEqualTo(HgErrorKind.CORRUPT);
             assertThat(e.getMessage()).isEqualTo(".hg/requires file is corrupt");
         }
-        // 줄 끝의 공백은 이름의 일부(F-3)
+        // trailing whitespace on a line is part of the name (F-3)
         Files.writeString(hg.resolve("requires"), "store \n");
         assertThat(rejects(dir.resolve("chain-a-S")).getMessage()).endsWith(": store ");
     }
@@ -117,50 +117,50 @@ class RepoLayoutRulesTest {
     void F7_requires_가_없을_때() throws Exception {
         Path hg = dir.resolve("chain-a-S/.hg");
         Files.delete(hg.resolve("requires"));
-        // 00changelog.i 가 있으면(내용은 보지 않는다) 판 0 의 빈 요구로 연다
+        // a 00changelog.i makes it open with an empty requirement set at version 0 (its content is not inspected)
         assertThat(Files.exists(hg.resolve("00changelog.i"))).isTrue();
         RepoLayout l = RepoLayout.open(dir.resolve("chain-a-S"));
         assertThat(l.requirements()).isEmpty();
         assertThat(l.storeDir()).isEqualTo(hg);
-        // 둘 다 없으면 거절(반쯤 만들어진 .hg)
+        // rejected when neither exists (a half-created .hg)
         Files.delete(hg.resolve("00changelog.i"));
         RepoFormatException e = rejects(dir.resolve("chain-a-S"));
         assertThat(e.kind()).isEqualTo(HgErrorKind.NOT_A_REPOSITORY);
-        // .hg 가 없거나 파일
+        // .hg missing or a regular file
         assertThat(rejects(dir.resolve("없는-저장소")).kind()).isEqualTo(HgErrorKind.NOT_A_REPOSITORY);
         Files.writeString(dir.resolve("file-not-dir"), "x");
         assertThat(rejects(dir.resolve("file-not-dir")).kind()).isEqualTo(HgErrorKind.NOT_A_REPOSITORY);
-        // 빈 .hg
+        // empty .hg
         Files.createDirectories(dir.resolve("empty/.hg"));
         assertThat(rejects(dir.resolve("empty")).kind()).isEqualTo(HgErrorKind.NOT_A_REPOSITORY);
-        // 길이 0 인 .hg/00changelog.i 만 있으면 판 0 의 빈 저장소로 열린다
+        // with only a zero-length .hg/00changelog.i the repository opens as an empty version-0 repository
         Files.write(dir.resolve("empty/.hg/00changelog.i"), new byte[0]);
         assertThat(RepoLayout.open(dir.resolve("empty")).requirements()).isEmpty();
     }
 
     @Test
     void F85_F86_sharedpath_해석() throws Exception {
-        // relshared 는 자기 .hg 기준(정답 저장소 share-rel-S 는 ../../share-src-S/.hg)
+        // relshared is resolved against the share's own .hg (the reference repository share-rel-S points to ../../share-src-S/.hg)
         RepoLayout rel = RepoLayout.open(dir.resolve("share-rel-S"));
         assertThat(rel.storeDir().normalize()).isEqualTo(dir.resolve("share-src-S/.hg/store"));
         assertThat(rel.hgDir()).isEqualTo(dir.resolve("share-rel-S/.hg"));
-        // 끝 줄바꿈 하나는 받는다
+        // a single trailing line feed is accepted
         Path sp = dir.resolve("share-abs-S/.hg/sharedpath");
         Files.writeString(sp, Files.readString(sp) + "\n");
         assertThat(RepoLayout.open(dir.resolve("share-abs-S")).storeDir()).isEqualTo(dir.resolve("share-src-S/.hg/store"));
-        // shared 만 있고 상대 경로면 오류(서버 결정 D-S1)
+        // with only shared and a relative path the open fails (server decision D-S1)
         Files.writeString(sp, "../../share-src-S/.hg");
         RepoFormatException e = rejects(dir.resolve("share-abs-S"));
         assertThat(e.getMessage()).doesNotContain(dir.toString());
-        // 폴더가 아닌 곳
+        // a path that is not a directory
         Files.writeString(sp, dir.resolve("share-src-S/.hg/requires").toString());
         e = rejects(dir.resolve("share-abs-S"));
         assertThat(e.getMessage()).isEqualTo(".hg/sharedpath points to nonexistent directory");
         assertThat(e.getMessage()).doesNotContain(dir.toString());
-        // sharedpath 가 없음
+        // sharedpath absent
         Files.delete(sp);
         rejects(dir.resolve("share-abs-S"));
-        // shared 와 relshared 둘 다 있고 절대 경로(F-87)
+        // both shared and relshared present with an absolute path (F-87)
         Files.writeString(sp, dir.resolve("share-src-S/.hg").toString());
         setRequires("share-abs-S", "relshared\nshared\nshare-safe\n", null);
         assertThat(RepoLayout.open(dir.resolve("share-abs-S")).isShared()).isTrue();
@@ -168,33 +168,33 @@ class RepoLayoutRulesTest {
 
     @Test
     void F88_share_의_share_는_원본을_직접_가리키고_한_번만_따른다() throws Exception {
-        // 정답 share-of-share-S 는 처음 원본을 직접 가리킨다
+        // the reference share-of-share-S points straight at the original source
         assertThat(RepoLayout.open(dir.resolve("share-of-share-S")).storeDir())
                 .isEqualTo(dir.resolve("share-src-S/.hg/store"));
-        // clone 한 저장소의 share 는 그 clone 을 가리킨다
+        // a share of a cloned repository points at that clone
         assertThat(RepoLayout.open(dir.resolve("share-of-clone-S")).storeDir())
                 .isEqualTo(dir.resolve("clone-of-share-S/.hg/store"));
-        // share 가 다시 share 를 가리키면(sharedpath 를 중간 share 로 고침) 오류
+        // when a share points at another share (sharedpath rewritten to the intermediate share) the open fails
         Files.writeString(dir.resolve("share-of-share-S/.hg/sharedpath"), dir.resolve("share-abs-S/.hg").toString());
         rejects(dir.resolve("share-of-share-S"));
     }
 
     @Test
     void F89_share_safe_불일치_두_오류() throws Exception {
-        // 원본은 share-safe 인데 share 는 아님
+        // the source is share-safe but the share is not
         setRequires("share-abs-S", "shared\n" + "dotencode\nfncache\ngeneraldelta\nrevlogv1\nsparserevlog\nstore\n", null);
         RepoFormatException e = rejects(dir.resolve("share-abs-S"));
         assertThat(e.kind()).isEqualTo(HgErrorKind.UNSUPPORTED_REQUIREMENT);
         assertThat(e.getMessage()).isEqualTo(
                 "version mismatch: source uses share-safe functionality while the current share does not");
-        // 반대: share 는 share-safe 인데 원본은 아님
+        // the reverse: the share is share-safe but the source is not
         tearDown();
         setUp();
         Path srcReq = dir.resolve("share-src-S/.hg/requires");
         Files.writeString(srcReq, "dotencode\nfncache\ngeneraldelta\nrevlogv1\nsparserevlog\nstore\n");
         e = rejects(dir.resolve("share-abs-S"));
         assertThat(e.getMessage()).isEqualTo("share source does not support share-safe requirement");
-        // 둘 다 share-safe 가 아니면 share 의 requires 가 전부를 갖는다
+        // when neither is share-safe the share's own requires holds every requirement
         setRequires("share-abs-S", "shared\ndotencode\nfncache\ngeneraldelta\nrevlogv1\nsparserevlog\nstore\n", null);
         assertThat(RepoLayout.open(dir.resolve("share-abs-S")).requirements()).contains("shared", "store", "fncache");
     }
@@ -224,7 +224,7 @@ class RepoLayoutRulesTest {
 
     @Test
     void F9a_열고_읽는_것만으로_저장소의_어떤_파일도_바뀌지_않는다() throws Exception {
-        // 형식 올리기 설정이 켜져 있어도 requires 를 바꾸지 않는다
+        // requires is left alone even when the automatic format-upgrade settings are enabled
         Path hg = dir.resolve("chain-a-S/.hg");
         Files.writeString(hg.resolve("requires"), "dotencode\nfncache\ngeneraldelta\nrevlogv1\nsparserevlog\nstore\n");
         Files.writeString(hg.resolve("hgrc"), "[format]\nuse-share-safe.automatic-upgrade-of-mismatching-repositories = true\n"
@@ -258,7 +258,7 @@ class RepoLayoutRulesTest {
         for (int r = 0; r < cl.count(); r++) {
             cl.rawText(r);
         }
-        // 읽는 쪽에 옛 절대 경로가 필요하지 않다: .hg 안의 어떤 파일에도 옛 경로가 없다(만든 쪽의 책임, 정답 저장소 점검)
+        // the reader needs no old absolute path: no file under .hg contains it (the creating side is responsible; verified on the reference repositories)
         try (Stream<Path> s = Files.walk(moved.resolve(".hg"))) {
             for (Path p : (Iterable<Path>) s::iterator) {
                 if (Files.isRegularFile(p)) {

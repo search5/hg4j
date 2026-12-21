@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S13 O-11b(가): a malformed pattern in repository settings is a CONFIG refusal of the commit, never INTERNAL. */
+/** S13 O-11b (a): a malformed pattern in repository settings is a CONFIG refusal of the commit, never INTERNAL. */
 class CommitConfigPatternErrorsTest {
     private static OpenOptions options() {
         return OpenOptions.defaults().environment(HgEnvironment.builder()

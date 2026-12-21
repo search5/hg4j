@@ -34,10 +34,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SSH 훅의 {@code HG_URL} 에 들어가는 주소의 모양(읽기 규칙 빈틈 R3b1-01; V09, S03 H-10, S06 T-66). 기대값은 실제 hg 7.2 와 Rust 7.2.4 의
- * {@code serve --stdio} 에 {@code SSH_CLIENT} 환경 변수를 바꿔 주고 {@code pretxnchangegroup} 훅이 {@code $HG_URL} 을 찍게 해 관찰한 것이다
- * (2026-12-04): 첫 공백 앞 낱말을 그대로(줄바꿈, 탭, 비 ASCII, 퍼센트, 5000자도 인코딩 없이), 앞 공백이면 빈 값, 없으면 빈 값. 값에 NUL 이 있으면
- * 환경 변수에 담을 수 없어(D-24, H-6a) 거절 종류의 훅이라 push 가 깨끗이 거절된다.
+ * Shapes of the address that goes into {@code HG_URL} for SSH hooks (read-rule gap R3b1-01; V09, S03 H-10, S06 T-66).
+ * The expected values were observed by passing different {@code SSH_CLIENT} environment values to {@code serve --stdio}
+ * of real hg 7.2 and Rust 7.2.4 and having a {@code pretxnchangegroup} hook print {@code $HG_URL}: the first
+ * space-separated word is used as is (newline, tab, non-ASCII, percent and even 5000 characters are not encoded); a
+ * leading space gives an empty value; a missing value gives an empty value. A value containing NUL cannot be put into
+ * an environment variable (D-24, H-6a), and because that is a rejecting kind of hook the push is rejected cleanly.
  */
 class SshHookUrlShapesTest {
     private static byte[] bundle1() throws Exception {

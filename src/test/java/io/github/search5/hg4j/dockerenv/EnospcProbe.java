@@ -38,9 +38,10 @@ import java.util.Random;
 import java.util.TreeMap;
 
 /**
- * 컨테이너의 작은 tmpfs({@code /small}) 위에서 쓰기 하나를 남은 공간 0 쪽부터 한 쪽(4 KiB)씩 늘려 가며 되풀이한다(시험 전용).
- * 실패한 시도마다 저장소가 요청 전과 같은지(남은 journal 은 recover 뒤), 같은 핸들의 다시 하기가 되는지 본다.
- * 인자: {@code <동작> <씨앗 저장소> <p1> <p2> <옆 저장소 또는 bundle>}.
+ * Test-only helper. On a small tmpfs in the container ({@code /small}), repeats one write while growing the free space one page (4
+ * KiB) at a time, starting from zero. For each failed attempt it checks that the repository equals its state before the request (a
+ * leftover journal counts after recover) and that a retry on the same handle works. Arguments: {@code <action> <seed repository> <p1>
+ * <p2> <side repository or bundle>}.
  */
 public final class EnospcProbe {
     private EnospcProbe() {}
@@ -51,7 +52,7 @@ public final class EnospcProbe {
     private static final Path REPO = SMALL.resolve("r");
     private static final Path FILLER = SMALL.resolve("filler");
     private static final Path INODES = SMALL.resolve("inodes");
-    /** 동작 이름이 {@code inode-} 로 시작하면 자료 쪽 대신 남은 inode 를 하나씩 늘린다. */
+    /** If the action name starts with {@code inode-}, the free inodes are increased one at a time instead of the data space. */
     private static boolean byInode;
 
     interface Op {
@@ -171,7 +172,7 @@ public final class EnospcProbe {
                     made++;
                 }
             } catch (IOException full) {
-                // inode 가 다 찼다
+                // inodes are exhausted
             }
             for (int i = 0; i < pages && i < made; i++) {
                 Files.delete(INODES.resolve("i" + i));
@@ -219,7 +220,7 @@ public final class EnospcProbe {
         });
     }
 
-    /** 저장소의 파일 내용(이전 {@code undo} 포함, A-41). */
+    /** File contents of the repository (including a previous {@code undo}, A-41). */
     private static Map<String, String> snapshot() throws IOException {
         Map<String, String> m = new TreeMap<>();
         Files.walkFileTree(REPO, new SimpleFileVisitor<>() {
@@ -232,7 +233,7 @@ public final class EnospcProbe {
             @Override
             public FileVisitResult visitFile(Path f, BasicFileAttributes a) throws IOException {
                 String n = f.getFileName().toString();
-                // A-41, A-79: journal.desc 는 남아도 된다. A-76: 빈 bookmarks 는 없는 것과 같다
+                // A-41, A-79: journal.desc may remain. A-76: an empty bookmarks file is the same as none
                 if (!n.equals("journal.desc") && !(n.equals("bookmarks") && a.size() == 0)) {
                     try {
                         m.put(REPO.relativize(f).toString(), HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(f))));

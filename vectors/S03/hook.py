@@ -1,4 +1,4 @@
-"""셸 훅이 부르는 기록기. 인자: <작업 폴더> <관찰에 쓸 hg>."""
+"""Recorder invoked by the shell hooks. Arguments: <work folder> <hg used for observation>."""
 import json, os, subprocess, sys
 
 work, hg = sys.argv[1], sys.argv[2]

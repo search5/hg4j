@@ -38,7 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S05 10a clone bundle 자동 생성의 재감사(2차) ② 공백 메우기: G-7, G-10, G-11, G-12, G-13, G-16, D-19. */
+/** Gap-filling checks for S05 10a clone bundle autogeneration: G-7, G-10, G-11, G-12, G-13, G-16, D-19. */
 class S05CloneBundleGapTest {
     private Path work;
     private Path repo;
@@ -89,7 +89,7 @@ class S05CloneBundleGapTest {
         return Files.exists(m) ? Files.readString(m) : "";
     }
 
-    // ---- S05 G-13: serve-inline=true 이면 콜백이 있어도 inline 이다
+    // ---- S05 G-13: with serve-inline=true the bundle is inline even when a callback exists
     @Test
     void g13ServeInlineTrueServesInlineEvenWithACallback() throws Exception {
         config("auto-generate.serve-inline=true\n");
@@ -100,7 +100,7 @@ class S05CloneBundleGapTest {
         assertThat(manifest()).contains("peer-bundle-cache://").contains("BUNDLESPEC=gzip-v2").doesNotContain("cdn.example");
     }
 
-    // ---- S05 G-10: 목록은 자동 생성이 소유한다(사람이 적은 줄은 사라지고 bundle-cache 의 다른 파일은 그대로)
+    // ---- S05 G-10: the list is owned by autogeneration (hand-written lines disappear, other files in bundle-cache are left alone)
     @Test
     void g10ManifestIsOwnedByAutoGenerationAndForeignFilesStay() throws Exception {
         config("");
@@ -113,7 +113,7 @@ class S05CloneBundleGapTest {
         assertThat(Files.readString(cache.resolve("mine.txt"))).isEqualTo("human file\n");
     }
 
-    // ---- S05 G-11: 파일 이름의 모양, 임시 파일을 남기지 않음, 파일이 완성된 뒤 목록 갱신
+    // ---- S05 G-11: the shape of the file name, no temporary file left behind, the list is updated after the file is complete
     @Test
     void g11FileNameShapeAndNoTemporaryLeftovers() throws Exception {
         config("");
@@ -125,13 +125,13 @@ class S05CloneBundleGapTest {
         try (var s = Files.list(repo.resolve(".hg/bundle-cache"))) {
             assertThat(s.map(p -> p.getFileName().toString()).toList()).containsExactly(name);
         }
-        // 같은 형식이라도 담은 changeset 수가 다르면 다른 이름
+        // the same format with a different number of contained changesets gets a different name
         commits(2);
         List<PublishedBundle> second = new ArrayList<>();
         refresh(CloneBundlePublisher.of(second::add, b -> { }));
         assertThat(second).hasSize(1);
         assertThat(second.get(0).fileName()).isNotEqualTo(name).contains("5_revs");
-        // 만들다 실패하면 임시 파일을 남기지 않는다: 콜백이 실패해도 남는 것은 완성된 .hg 파일뿐
+        // a failed build leaves no temporary file: even if the callback fails, only completed .hg files remain
         commits(2);
         refresh(CloneBundlePublisher.of(b -> {
             throw new IllegalStateException("upload failed");
@@ -141,7 +141,7 @@ class S05CloneBundleGapTest {
         }
     }
 
-    // ---- S05 G-12, D-19: upload-command, delete-command 는 읽지 않고 무시한다(외부 프로그램을 실행하지 않는다)
+    // ---- S05 G-12, D-19: upload-command and delete-command are ignored without being read (no external program runs)
     @Test
     void g12ShellUploadAndDeleteCommandsAreIgnoredNotExecuted() throws Exception {
         Path marker = work.resolve("MARKER-RAN");
@@ -154,7 +154,7 @@ class S05CloneBundleGapTest {
         assertThat(manifest()).contains("cdn.example");
     }
 
-    // ---- S05 G-16: 콜백 안에서 같은 저장소에 쓰기를 불러도 막히지 않고, 점검은 겹쳐 돌지 않고, 파일은 콜백이 끝나기 전에 지워지지 않는다
+    // ---- S05 G-16: writing to the same repository from inside the callback does not block, checks do not overlap, and the file is not deleted before the callback finishes
     @Test
     void g16CallbackDoesNotHoldTheRepositoryAndOverlappingChecksAreSkipped() throws Exception {
         config("");
@@ -192,7 +192,7 @@ class S05CloneBundleGapTest {
         assertThat(S08VectorTest.hg(work, S08VectorTest.repoArgs(repo, "verify", "-q")).rc()).isZero();
     }
 
-    // ---- S05 G-7: 만드는 동안 저장소 잠금을 쥐지 않는다(읽기만): 다른 쪽이 저장소와 작업 잠금을 쥐고 있어도 점검이 만들고 끝난다
+    // ---- S05 G-7: no repository lock is held while building (read only): the check builds and finishes even when another party holds the repository and work locks
     @Test
     void g7CreatingTheBundleNeedsNoRepositoryLock() throws Exception {
         config("");

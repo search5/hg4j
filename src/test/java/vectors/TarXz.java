@@ -32,25 +32,28 @@ import java.util.Set;
 import org.tukaani.xz.XZInputStream;
 
 /**
- * {@code .tar.xz} 를 폴더로 푸는 시험 도구(JDK 에 xz 가 없어 org.tukaani:xz 로 해제하고 tar 는 직접 읽는다).
+ * Test tool that extracts a {@code .tar.xz} archive into a folder. The JDK has no xz decoder, so org.tukaani:xz decompresses the
+ * stream and the tar format is parsed here directly.
  *
- * <p>지원: 일반 파일, 폴더, 하드 링크(1), 심볼릭 링크(2), pax 확장 머리(경로, 링크 경로, 크기), GNU 긴 이름.
- * 안전: 절대 경로, ".." 가 든 경로, 이미 있는 심볼릭 링크를 지나가는 쓰기는 {@link IOException} 으로 거절한다.
- * 심볼릭 링크의 대상 글은 그대로 만든다(끊어진 링크도 정답에 있다). 파일은 스트림으로 쓰므로 큰 항목도 메모리에 올리지 않는다.
+ * <p>Supported: regular files, directories, hard links (type 1), symbolic links (type 2), pax extended headers (path, link
+ * path, size) and GNU long names. Safety: absolute paths, paths containing {@code ..}, and writes that pass through or onto an
+ * existing symbolic link are rejected with an {@link IOException}. The target text of a symbolic link is created as given
+ * (the reference archives contain dangling links too). File contents are streamed to disk, so large entries are never held in
+ * memory.
  */
 public final class TarXz {
     private static final int BLOCK = 512;
 
     private TarXz() {}
 
-    /** 풀린 항목 수를 돌려준다. {@code dest} 는 이미 있는 폴더여야 한다. */
+    /** Extracts the archive into {@code dest}, which must be an existing folder, and returns the number of extracted entries. */
     public static int extract(Path archive, Path dest) throws IOException {
         try (InputStream in = new BufferedInputStream(new XZInputStream(Files.newInputStream(archive)), 1 << 16)) {
             return extract(in, dest);
         }
     }
 
-    /** 이미 xz 가 풀린 tar 바이트 스트림을 푼다. */
+    /** Extracts a tar byte stream whose xz layer is already decoded, and returns the number of extracted entries. */
     public static int extract(InputStream tar, Path dest) throws IOException {
         Path base = dest.toRealPath();
         byte[] header = new byte[BLOCK];
@@ -151,7 +154,7 @@ public final class TarXz {
         }
     }
 
-    /** 이름이 {@code base} 안을 가리키는지 확인하고 전체 경로를 만든다. 이미 있는 링크를 지나가면 거절. */
+    /** Checks that {@code name} stays inside {@code base} and returns the full path; passing through an existing link is rejected. */
     private static Path safeTarget(Path base, String name) throws IOException {
         if (name.startsWith("/") || name.isEmpty()) {
             throw new IOException("절대 경로나 빈 이름은 풀지 않음: '" + name + "'");
@@ -175,7 +178,7 @@ public final class TarXz {
         if (cur.equals(base)) {
             return cur;
         }
-        // 마지막 조각 앞까지 모두 링크가 아니어야 한다(마지막 조각이 이미 링크인 경우의 덮어쓰기도 거절)
+        // every component before the last must not be a link (overwriting a link at the last component is rejected too)
         if (Files.exists(cur, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(cur)) {
             throw new IOException("이미 있는 심볼릭 링크 위에는 쓰지 않음: " + name);
         }
@@ -194,7 +197,7 @@ public final class TarXz {
                 perms.add(all[i]);
             }
         }
-        // 시험이 복사하고 지울 수 있게 소유자 읽기, 쓰기(폴더는 실행도)는 항상 둔다
+        // always keep owner read and write (and execute for directories) so tests can copy and delete the files
         perms.add(PosixFilePermission.OWNER_READ);
         perms.add(PosixFilePermission.OWNER_WRITE);
         if (dir) {

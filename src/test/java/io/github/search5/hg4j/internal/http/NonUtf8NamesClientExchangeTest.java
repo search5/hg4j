@@ -32,10 +32,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 실제 hg 클라이언트(표준 7.2; 환경 변수 {@code S09_HG=<hg 실행 파일>} 로 Rust 판)가 UTF-8 아닌 파일 이름과 UTF-8 bookmark 이름이 든 changeset 을
- * 우리 서버(HTTP: {@code MiniContainer}, SSH: {@code SshBridge})에 push 하고 clone, pull 로 내려받는 교환 시험(S16 E-1, E-6). 서버 저장소와
- * 받은 저장소의 파일 목록이 바이트까지 같고 실제 hg {@code verify} 를 통과한다. UTF-8 아닌 bookmark 이름은 hg 클라이언트가 보내지 못해
- * ({@code decoding near} 으로 거절) 이 시험에 없다(그 길은 {@code NonUtf8BookmarkNamesBundle2Test}).
+ * Exchange test (S16 E-1, E-6): a real hg client (standard 7.2, or the Rust build selected with the environment variable {@code S09_HG=<hg executable>}) pushes a changeset containing non-UTF-8 file names and UTF-8 bookmark names to
+ * our server (HTTP: {@code MiniContainer}, SSH: {@code SshBridge}) and fetches it back with clone and pull. The file listings of the server repository and of
+ * the received repository are identical down to the bytes and pass a real hg {@code verify}. Non-UTF-8 bookmark names are not covered here because the hg client cannot send them
+ * (it refuses with {@code decoding near}); that path is covered by {@code NonUtf8BookmarkNamesBundle2Test}.
  */
 class NonUtf8NamesClientExchangeTest {
     private static final String SERVER_RC = "[web]\nallow-push = *\npush_ssl = false\n[format]\nuse-persistent-nodemap = false\n"
@@ -55,7 +55,7 @@ class NonUtf8NamesClientExchangeTest {
         return r;
     }
 
-    /** 파이썬으로 바이트 이름의 파일을 만든다(자바 인자로는 UTF-8 아닌 바이트를 줄 수 없다). */
+    /** Creates files with byte names through Python (Java arguments cannot carry non-UTF-8 bytes). */
     private static void writeRaw(Path dir, String hexName, String content) throws Exception {
         Process p = new ProcessBuilder("python3", "-I", "-c",
                 "import os,sys; d=os.fsencode(sys.argv[1]); n=bytes.fromhex(sys.argv[2]); open(os.path.join(d,n),'wb').write(sys.argv[3].encode())",

@@ -27,9 +27,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 깨진 bookmark 이름을 hg 클라이언트가 HTTP push 로 올릴 때 서버의 거절이 클라이언트 화면에 어떤 글로 나오는지를
- * 실제 hg 로 확인한다(종료 코드 255, 화면 글은 아래 단정). 이름 앞 공백과 tip 은 클라이언트가 .hg/bookmarks 에서 읽어 그대로 올린다.
- * 콜론 이름과 점 이름은 클라이언트가 먼저 이름을 개정으로 풀어 서버에 닿지 않아 관찰 대상이 아니다.
+ * Uses a real hg to check what text the client prints when it pushes a broken bookmark name over HTTP and the server rejects it (exit code 255; the expected output is asserted below).
+ * Names with leading whitespace and the name tip are read by the client from .hg/bookmarks and sent as they are.
+ * Names containing a colon or a dot are not observable here: the client first resolves the name as a revision, so the push never reaches the server.
  */
 class BrokenBookmarkNamePushHgTest {
     private Path tmp;
@@ -61,7 +61,7 @@ class BrokenBookmarkNamePushHgTest {
                 for (String name : new String[] {" lead", "tip"}) {
                     Files.writeString(src.resolve(".hg/bookmarks"), node + " " + name + "\n");
                     var out = TestHg.run(src, "push", "-B", name, "http://127.0.0.1:" + c.port() + "/");
-                    // 실제 hg 7.2 클라이언트의 화면(2026-12-11 관찰): changeset 을 보낸 뒤 서버의 거절 글과 중단 글이 나온다
+                    // Output of a real hg 7.2 client (observed 2026-12-11): after sending the changesets it prints the server rejection text followed by the abort text
                     assertThat(out.rc()).as(name).isEqualTo(255);
                     assertThat(out.out()).as(name).contains("remote: transaction abort!", "remote: rollback completed",
                             "remote: invalid bookmark name", "abort: push failed on remote");

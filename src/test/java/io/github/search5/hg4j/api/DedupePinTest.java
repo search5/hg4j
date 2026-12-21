@@ -40,7 +40,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 중복 코드를 합치기 전의 동작 고정: phaseroots 를 쓰는 길마다의 바이트, 서명 대상 검사의 순서와 오류. */
+/** Pins behavior that must survive merging duplicated code: the bytes written to phaseroots on each path that writes it, and the order and errors of signature target validation. */
 class DedupePinTest {
     private static final HgUser USER = new HgUser("a <a@example.com>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
@@ -76,24 +76,24 @@ class DedupePinTest {
                 NodeId d1 = commit(hg, new ParentSpec.Node(base), Phase.DRAFT, "d1");
                 NodeId s1 = commit(hg, new ParentSpec.Node(base), Phase.SECRET, "s1");
                 NodeId d2 = commit(hg, new ParentSpec.Node(base), Phase.DRAFT, "d2");
-                // 커밋의 phaseroots 는 최소 root 만 번호 순(S10 B-7)
+                // a commit writes only the minimal roots in phaseroots, in numeric order (S10 B-7)
                 assertThat(roots(src)).isEqualTo("1 " + base + "\n2 " + s1 + "\n");
-                // 로컬 phase 이동은 통째로 다시 만든다
+                // a local phase move rewrites the whole file
                 hg.phase().setRevisions(List.of(base)).setPhase(Phase.PUBLIC).call();
                 assertThat(roots(src)).isEqualTo("1 " + d1 + "\n1 " + d2 + "\n2 " + s1 + "\n");
-                // 받기(changegroup 적용)
+                // receiving (applying a changegroup)
                 try (Hg other = Hg.open(dst, options())) {
                     other.pull().setSource(src.toString()).call();
                 }
                 assertThat(roots(dst)).isEqualTo("1 " + d1 + "\n1 " + d2 + "\n");
-                // graft 착지
+                // graft landing
                 Files.writeString(src.resolve(".hg/hgrc"), "[phases]\npublish = false\nnew-commit = secret\n");
                 try (Hg again = Hg.open(src, options())) {
                     again.includingSecret().graft().setDestination(d2).setSources(List.of(d1)).setUser(USER).setDate(WHEN).call();
                 }
                 String after = roots(src);
                 assertThat(after).startsWith("1 " + d1 + "\n1 " + d2 + "\n2 " + s1 + "\n2 ").hasLineCount(4);
-                // 커밋은 phaseroots 를 통째로 다시 쓴다: 최소 root 만, 번호 순(S10 B-7). 불필요한 줄은 남지 않는다
+                // A commit rewrites phaseroots entirely: minimal roots only, in numeric order (S10 B-7); redundant lines do not survive
                 String redundant = after + "1 " + d1 + "\n";
                 Files.writeString(src.resolve(".hg/store/phaseroots"), redundant);
                 NodeId s2 = commit(hg, new ParentSpec.Node(d1), Phase.SECRET, "s2");
@@ -119,7 +119,7 @@ class DedupePinTest {
                 assertSign(hg, calls, List.of(zero, missing), HgErrorKind.NULL, "cannot sign the null revision");
                 assertSign(hg, calls, List.of(missing, zero), HgErrorKind.UNKNOWN, null);
                 assertThat(calls).isEmpty();
-                // 미리 만든 서명: 대상 검사가 서명 모양 검사보다 먼저, 서명 줄은 잠금 전에 만든다
+                // Pre-built signatures: target validation runs before signature shape validation, and the signature lines are built before the lock is taken
                 assertThatThrownBy(() -> hg.sign().setLocal(true).setTargets(List.of(base, zero))
                         .setSignatures(List.of(new byte[0], FAKE_SIGNATURE)).call())
                         .isInstanceOfSatisfying(HgException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.NULL));

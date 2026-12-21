@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 응용의 설정 덮어쓰기({@code HgEnvironment.configOverride}; S03 C-8)가 실제 hg 의 {@code --config} 와 같게
- * 셸 훅에 작용한다. 같은 저장소 설정에 같은 덮어쓰기를 주고 bookmark 하나를 만들 때 도는 {@code pretxnclose} 훅의 순서를 견준다.
+ * An application's configuration override ({@code HgEnvironment.configOverride}; S03 C-8) affects shell hooks the same way as {@code --config} of a real hg.
+ * The same override is applied to the same repository configuration, and the order of the {@code pretxnclose} hooks that run while a bookmark is created is compared.
  */
 class ConfigOverrideHooksDifferentialTest {
     private static String run(Path work, String name, List<String[]> overrides, boolean real) throws Exception {

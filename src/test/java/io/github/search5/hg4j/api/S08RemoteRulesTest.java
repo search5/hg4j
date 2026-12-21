@@ -52,8 +52,9 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S08 원격 pull 의 구현 시험 항목(정답 없음, 명세 문장에서 만든 시험): R-115(마감, 취소, 읽기 제한), R-116(끝없는 응답), R-30, R-31,
- * R-31a(주소 검사와 redirect), R-23, R-24(자격). 가짜 원격은 JDK 서버로 시험 안에서 만든다.
+ * Implementation tests for S08 remote pull, derived from the specification sentences (no reference answers): R-115 (deadline,
+ * cancellation, per-read limit), R-116 (unbounded responses), R-30, R-31, R-31a (address checks and redirects), R-23 and
+ * R-24 (credentials). The fake remote is a JDK HTTP server created inside each test.
  */
 class S08RemoteRulesTest {
     private static RepoBundle repos;
@@ -94,7 +95,7 @@ class S08RemoteRulesTest {
             try {
                 handler.handle(h, cmd);
             } catch (IOException e) {
-                // 클라이언트가 끊음
+                // the client closed the connection
             } finally {
                 h.close();
             }
@@ -140,7 +141,7 @@ class S08RemoteRulesTest {
         }
     }
 
-    // ---- R-116: 끝없는 응답에는 상한이 있다
+    // ---- R-116: an unbounded response is capped
     @Test
     void anEndlessAnswerStopsAtTheResponseLimit() throws Exception {
         HttpServer s = serve((h, cmd) -> {
@@ -149,7 +150,7 @@ class S08RemoteRulesTest {
                 return;
             }
             h.getResponseHeaders().add("Content-Type", "application/mercurial-0.1");
-            h.sendResponseHeaders(200, 0); // 길이를 모르는 흐름
+            h.sendResponseHeaders(200, 0); // length unknown: chunked stream
             OutputStream o = h.getResponseBody();
             byte[] chunk = "0000000000000000000000000000000000000000 ".repeat(1000).getBytes(StandardCharsets.ISO_8859_1);
             while (true) {
@@ -165,7 +166,7 @@ class S08RemoteRulesTest {
         assertUntouched();
     }
 
-    // ---- R-30, R-87: 원격이 정한 clone bundle 주소도 검사한다
+    // ---- R-30, R-87: a clone bundle URL chosen by the remote is checked as well
     @Test
     void aCloneBundleUrlToAMetadataAddressIsRefused() throws Exception {
         AtomicInteger bundleRequests = new AtomicInteger();
@@ -202,13 +203,13 @@ class S08RemoteRulesTest {
             try {
                 h.pull().setSource(url(s)).setUseCloneBundles(false).call();
             } catch (Exception expected) {
-                // 이어지는 요청에는 이 가짜 서버가 답하지 못한다
+                // this fake server cannot answer follow-up requests
             }
         }
         assertThat(seen).doesNotContain("clonebundles_manifest");
     }
 
-    // ---- R-114: 응용이 받는 총 바이트 상한을 줄 수 있다
+    // ---- R-114: the caller can cap the total number of bytes received
     @Test
     void theTotalReceiveLimitStopsTheTransfer() throws Exception {
         HttpServer s = serve((h, cmd) -> {
@@ -232,7 +233,7 @@ class S08RemoteRulesTest {
         assertUntouched();
     }
 
-    // ---- HgLimits.receiveMaxBytes 는 명령의 setMaxReceiveBytes 를 안 줬을 때의 기본이다
+    // ---- HgLimits.receiveMaxBytes is the default when the command does not set setMaxReceiveBytes
     @Test
     void theEnvironmentReceiveLimitIsTheDefaultAndTheCommandSetterWins() throws Exception {
         HttpServer s = serve((h, cmd) -> {
@@ -246,35 +247,35 @@ class S08RemoteRulesTest {
             byte[] chunk = new byte[8192];
             java.util.Arrays.fill(chunk, (byte) '0');
             try {
-                for (int i = 0; i < 400; i++) { // 약 3 MB 에서 끝난다
+                for (int i = 0; i < 400; i++) { // ends at about 3 MB
                     o.write(chunk);
                 }
             } catch (IOException closed) {
-                // 받는 쪽이 끊었다
+                // the receiving side closed the connection
             }
         });
         HgLimits limits = HgLimits.builder().receiveMaxBytes(100_000L).build();
         try (Hg h = open(allowLoopback(), limits)) {
             assertThatThrownBy(() -> h.pull().setSource(url(s)).call()).isInstanceOf(HgLimitException.class);
-            // 명령에 준 값이 환경의 값을 이긴다: 넉넉히 주면 한도 예외가 아니다
+            // a value on the command wins over the environment value: with a generous cap there is no limit exception
             try {
                 h.pull().setSource(url(s)).setMaxReceiveBytes(1L << 30).call();
             } catch (HgLimitException tooSmall) {
                 throw new AssertionError("명령의 값이 환경의 값을 이겨야 한다", tooSmall);
             } catch (Exception other) {
-                // 가짜 서버의 본문은 형식이 아니므로 다른 오류로 끝나도 된다
+                // the fake server body is not a valid format, so ending with a different error is acceptable
             }
         }
         assertUntouched();
     }
 
-    // ---- HgLimits.connectTimeout 은 연결이 안 되는 원격을 그 시간 안에 끝낸다
+    // ---- HgLimits.connectTimeout ends an unreachable remote within that time
     @Test
     void theConnectTimeoutEndsAConnectionThatNeverCompletes() throws Exception {
         try (java.net.ServerSocket full = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
             List<java.net.Socket> fillers = new java.util.ArrayList<>();
             try {
-                // 받는 줄(backlog)을 채워 다음 연결이 SYN 단계에서 멈추게 한다
+                // fill the accept backlog so the next connection stalls in the SYN phase
                 for (int i = 0; i < 4; i++) {
                     java.net.Socket f = new java.net.Socket();
                     try {
@@ -301,7 +302,7 @@ class S08RemoteRulesTest {
         }
     }
 
-    // ---- R-116 (D-25): 원격의 오류 글(application/hg-error)은 상한(기본 64 MiB)까지 전부 읽어 글에 담는다(hg 는 200 KB 를 끝까지 출력함)
+    // ---- R-116 (D-25): the remote error text (application/hg-error) is read in full up to the cap (default 64 MiB) and put into the message (hg prints all of 200 KB)
     @Test
     void aLargeRemoteErrorTextIsReadInFullUpToTheLimit() throws Exception {
         HttpServer s = serve((h, cmd) -> {
@@ -328,7 +329,7 @@ class S08RemoteRulesTest {
             try (OutputStream o = h.getResponseBody()) {
                 o.write(big);
             } catch (IOException closed) {
-                // 받는 쪽이 일부만 읽고 끊었다
+                // the receiving side read only part of it and closed the connection
             }
         });
         HgLimits limits = HgLimits.builder().remoteResponseBufferMaxBytes(64 * 1024).build();
@@ -339,7 +340,7 @@ class S08RemoteRulesTest {
         assertUntouched();
     }
 
-    // ---- R-115: 조금씩 보내는 원격은 작업 전체의 마감 시간으로 끝낸다
+    // ---- R-115: a remote that trickles data ends at the deadline for the whole operation
     @Test
     void aTrickleIsEndedByTheDeadline() throws Exception {
         AtomicBoolean stop = new AtomicBoolean();
@@ -348,7 +349,7 @@ class S08RemoteRulesTest {
             h.sendResponseHeaders(200, 0);
             OutputStream o = h.getResponseBody();
             while (!stop.get()) {
-                o.write('x'); // 한 바이트씩
+                o.write('x'); // one byte at a time
                 o.flush();
                 try {
                     Thread.sleep(100);
@@ -369,7 +370,7 @@ class S08RemoteRulesTest {
         assertUntouched();
     }
 
-    // ---- R-115: 읽기 하나의 제한(연결은 되나 답이 없음)
+    // ---- R-115: a limit on a single read (connected, but no answer arrives)
     @Test
     void aStalledReadHitsTheReadTimeout() throws Exception {
         AtomicBoolean stop = new AtomicBoolean();
@@ -395,7 +396,7 @@ class S08RemoteRulesTest {
         assertThat(Duration.ofNanos(System.nanoTime() - t0)).isLessThan(Duration.ofSeconds(15));
     }
 
-    // ---- R-16a: 시간 제한 0 이나 음수는 무한이 아니라 거절, 아주 짧은 값은 곧 실패
+    // ---- R-16a: a time limit of 0 or a negative value is rejected rather than meaning infinite; a very short value fails promptly
     @Test
     void zeroOrNegativeTimeoutsAreRejectedBeforeConnecting() throws Exception {
         AtomicBoolean asked = new AtomicBoolean();
@@ -436,7 +437,7 @@ class S08RemoteRulesTest {
         assertUntouched();
     }
 
-    // ---- R-115: 취소는 읽기에 막혀 있는 중에도 듣는다
+    // ---- R-115: cancellation is honored even while blocked in a read
     @Test
     void cancellationIsHeardWhileBlockedOnARead() throws Exception {
         AtomicBoolean stop = new AtomicBoolean();
@@ -475,7 +476,7 @@ class S08RemoteRulesTest {
         assertUntouched();
     }
 
-    // ---- R-30: 응용이 아무 설정도 하지 않으면 loopback 에 접속하지 않는다
+    // ---- R-30: with no configuration by the application, loopback is not contacted
     @Test
     void loopbackIsNotContactedByDefault() throws Exception {
         AtomicInteger hits = new AtomicInteger();
@@ -489,7 +490,7 @@ class S08RemoteRulesTest {
         assertThat(hits.get()).isZero();
     }
 
-    // ---- R-30, R-31: 허용한 첫 주소에서 거절 대상으로 가는 redirect 도 막는다
+    // ---- R-30, R-31: a redirect from an allowed first address to a rejected target is blocked too
     @Test
     void aRedirectToAMetadataAddressIsRefusedBeforeConnecting() throws Exception {
         HttpServer s = serve((h, cmd) -> {
@@ -547,7 +548,7 @@ class S08RemoteRulesTest {
         assertThat(second.get()).isZero();
     }
 
-    // ---- R-24: 다른 origin 으로 자격을 옮기지 않는다
+    // ---- R-24: credentials are not carried over to a different origin
     @Test
     void credentialsAreNotSentToAnotherOrigin() throws Exception {
         List<String> seenAtB = new CopyOnWriteArrayList<>();
@@ -573,7 +574,7 @@ class S08RemoteRulesTest {
         assertThat(seenAtB).isNotEmpty().allMatch(v -> v.equals("null"));
     }
 
-    // ---- R3b2-04: 실제 hg 7.2 는 301, 302, 303, 307, 308 만 따르고 300, 304, 305, 306 은 HTTP 오류로 끝낸다(2026-12-04 관찰)
+    // ---- R3b2-04: real hg 7.2 follows only 301, 302, 303, 307 and 308 and ends 300, 304, 305 and 306 with an HTTP error (observed 2026-12-04)
     @Test
     void onlyTheFiveRedirectCodesAreFollowedLikeHg() throws Exception {
         for (int code : new int[] {300, 301, 302, 303, 304, 305, 306, 307, 308}) {
@@ -594,7 +595,7 @@ class S08RemoteRulesTest {
         }
     }
 
-    // ---- R3b2-04, 05: Location 의 모양. 여럿이면 첫째, 비어 있으면 같은 주소 고리, 없으면 오류, 대문자 scheme 은 같은 origin
+    // ---- R3b2-04, 05: shape of Location. With several values the first is used, an empty one loops to the same URL, a missing one is an error, and an upper-case scheme is the same origin
     @Test
     void locationShapesFollowHgOrStopSafely() throws Exception {
         AtomicInteger first = new AtomicInteger();
@@ -634,7 +635,7 @@ class S08RemoteRulesTest {
         assertThat(loop.get()).isBetween(2, 12);
     }
 
-    // ---- R3b2-03: 응답 content-type 과 상태 코드의 분류(실제 hg 7.2 관찰, 2026-12-04)
+    // ---- R3b2-03: classification of the response content-type and status code (observed with real hg 7.2, 2026-12-04)
     @Test
     void contentTypeAndStatusAreClassifiedLikeHg() throws Exception {
         String[][] cases = {
@@ -663,7 +664,7 @@ class S08RemoteRulesTest {
                 assertThatThrownBy(() -> h.pull().setSource(url(s)).call()).as(c[0]).hasMessageContaining(c[1]);
             }
         }
-        // 2xx 는 모두 성공으로 보고(본문이 틀려 다른 오류로 끝남), 3xx 와 4xx 와 5xx 는 HTTP 오류
+        // every 2xx counts as success (the invalid body then ends with a different error); 3xx, 4xx and 5xx are HTTP errors
         for (int code : new int[] {201, 204, 206}) {
             HttpServer s = serve((h, cmd) -> {
                 h.getResponseHeaders().add("Content-Type", "application/mercurial-0.1");
@@ -686,7 +687,7 @@ class S08RemoteRulesTest {
         assertUntouched();
     }
 
-    // ---- [auth] 설정의 자격은 401 뒤에 붙고, 조건이 안 맞으면 붙지 않는다(실제 hg 7.2 관찰과 같은 규칙)
+    // ---- credentials from the [auth] configuration are attached after a 401 and not attached when the conditions do not match (same rules as observed with real hg 7.2)
     @Test
     void theAuthSectionSuppliesCredentialsAfterA401OnlyWhenTheEntryApplies() throws Exception {
         String basic = "Basic " + java.util.Base64.getEncoder().encodeToString("cu:cpw-Zq1".getBytes(StandardCharsets.UTF_8));
@@ -703,14 +704,14 @@ class S08RemoteRulesTest {
         });
         int port = s.getAddress().getPort();
         String[][] cases = {
-            // 항목, 쓰이는가
+            // entry, is it used
             {"http://127.0.0.1:" + port, "yes"},
             {"127.0.0.1:" + port + "|http", "yes"},
-            {"127.0.0.1:" + port, "no"}, // schemes 의 기본은 https
+            {"127.0.0.1:" + port, "no"}, // the default of schemes is https
             {"127.0.0.1:" + port + "|https", "no"},
             {"*|http", "yes"},
             {"*", "no"},
-            {"http://127.0.0.1", "no"}, // scheme 이 있으면 host 와 port 가 같아야 한다
+            {"http://127.0.0.1", "no"}, // with a scheme, host and port must match
             {"http://127.0.0.1:" + (port + 1), "no"},
         };
         for (String[] c : cases) {
@@ -729,7 +730,7 @@ class S08RemoteRulesTest {
                     assertThat(seen).as(c[0]).allMatch(v -> v.equals("null"));
                     continue;
                 } catch (Exception other) {
-                    // 인증 뒤에 이 가짜 서버가 못 답함
+                    // this fake server cannot answer after authentication
                 }
                 assertThat(c[1]).as(c[0]).isEqualTo("yes");
                 assertThat(seen).as(c[0]).contains(basic);
@@ -737,7 +738,7 @@ class S08RemoteRulesTest {
         }
     }
 
-    // ---- CredentialsProvider 는 401 뒤에만 불리고 응용이 준 자격이 있으면 부르지 않는다
+    // ---- CredentialsProvider is called only after a 401, and not when the application supplied credentials
     @Test
     void theCredentialsProviderIsAskedOnlyAfterA401AndNotWhenCredentialsAreGiven() throws Exception {
         String basic = "Basic " + java.util.Base64.getEncoder().encodeToString("pu:ppw".getBytes(StandardCharsets.UTF_8));
@@ -760,7 +761,7 @@ class S08RemoteRulesTest {
                     return Credentials.password("pu", "ppw".toCharArray());
                 }).call();
             } catch (Exception afterAuth) {
-                // 인증 뒤에 이 가짜 서버가 못 답함
+                // this fake server cannot answer after authentication
             }
             assertThat(asked).isNotEmpty();
             assertThat(asked.get(0).host()).isEqualTo("127.0.0.1");
@@ -768,14 +769,14 @@ class S08RemoteRulesTest {
             assertThat(asked.get(0).scheme()).isEqualTo("http");
             assertThat(seen.get(0)).as("첫 요청은 인증 없이").isEqualTo("null");
             assertThat(seen).contains(basic);
-            // 공급자가 null 을 주면 인증 실패
+            // if the provider returns null, authentication fails
             asked.clear();
             assertThatThrownBy(() -> h.pull().setSource(url(s)).setCredentialsProvider(addr -> {
                 asked.add(addr);
                 return null;
             }).call()).isInstanceOf(HgAuthException.class);
             assertThat(asked).isNotEmpty();
-            // 고정 자격이 있으면 공급자는 부르지 않는다
+            // with fixed credentials the provider is not called
             asked.clear();
             try {
                 h.pull().setSource(url(s)).setCredentials(Credentials.password("pu", "ppw".toCharArray()))
@@ -784,13 +785,13 @@ class S08RemoteRulesTest {
                             return Credentials.password("other", "x".toCharArray());
                         }).call();
             } catch (Exception afterAuth) {
-                // 인증 뒤에 이 가짜 서버가 못 답함
+                // this fake server cannot answer after authentication
             }
             assertThat(asked).isEmpty();
         }
     }
 
-    // ---- [auth] username 의 환경 변수는 HgEnvironment 의 환경 맵으로 펼친다(password 는 펼치지 않는다; 실제 hg 7.2 관찰)
+    // ---- environment variables in [auth] username are expanded from the HgEnvironment map (password is not expanded; observed with real hg 7.2)
     @Test
     void theAuthUsernameExpandsVariablesFromTheEnvironmentMap() throws Exception {
         String basic = "Basic " + java.util.Base64.getEncoder().encodeToString("env-user:$AUTHPW".getBytes(StandardCharsets.UTF_8));
@@ -813,13 +814,13 @@ class S08RemoteRulesTest {
             try {
                 h.pull().setSource(url(s)).call();
             } catch (Exception afterAuth) {
-                // 인증 뒤에 이 가짜 서버가 못 답함
+                // this fake server cannot answer after authentication
             }
             assertThat(seen).contains(basic);
         }
     }
 
-    // ---- R3b2-07: 401 과 407 머리의 이상한 모양은 멈추지 않고 안전하게 끝난다(실제 hg 7.2 는 Bearer, Negotiate, nonce 없는 Digest 에서 예외로 죽음)
+    // ---- R3b2-07: malformed 401 and 407 headers end safely without hanging (real hg 7.2 dies with an exception on Bearer, Negotiate and Digest without a nonce)
     @Test
     void oddChallengeHeadersEndAsAuthOrTransportFailuresAndNeverLeakTheSecret() throws Exception {
         String[][] challenges = {
@@ -854,7 +855,7 @@ class S08RemoteRulesTest {
         }
     }
 
-    // ---- R3b2-21: scheme 대소문자와 앞뒤 공백. 실제 hg 7.2 는 대문자 scheme(HTTP://, FILE:), 앞 공백, 빈 주소를 URL 이 아닌 경로로 본다
+    // ---- R3b2-21: case of the scheme and surrounding whitespace. Real hg 7.2 treats an upper-case scheme (HTTP://, FILE:), leading whitespace and an empty address as paths, not URLs
     @Test
     void addressEdgesAreNotUrlsAndNeverConnectNorEscapeTheRemoteOnlySwitch() throws Exception {
         AtomicInteger hits = new AtomicInteger();
@@ -876,7 +877,7 @@ class S08RemoteRulesTest {
         assertUntouched();
     }
 
-    // ---- R3b2-05: 같은 IP 라도 이름이 다르거나 표기가 다르면 다른 origin 이다(hg 7.2 는 이때도 자격을 보내지만 우리는 보내지 않는다)
+    // ---- R3b2-05: the same IP under a different name or notation is a different origin (hg 7.2 sends credentials here too, but this library does not)
     @Test
     void credentialsStayWithTheExactOriginEvenForTheSameAddressInAnotherSpelling() throws Exception {
         for (String host : new String[] {"localhost", "[::ffff:127.0.0.1]", "127.1"}) {
@@ -899,14 +900,14 @@ class S08RemoteRulesTest {
                 try {
                     h.pull().setSource(url(a)).setCredentials(Credentials.password("u", "pw1".toCharArray())).call();
                 } catch (Exception expected) {
-                    // 404 나 주소 거절: 이 시험은 자격이 새지 않는지만 본다
+                    // 404 or an address rejection: this test only checks that credentials do not leak
                 }
             }
             assertThat(seen).as(host).allMatch(v -> v.equals("null"));
         }
     }
 
-    // ---- R-23: 비밀번호는 오류 글과 저장소 파일 어디에도 남지 않는다
+    // ---- R-23: the password is left neither in error messages nor in any repository file
     @Test
     void thePasswordLeavesNoTrace() throws Exception {
         HttpServer s = serve((h, cmd) -> {
@@ -927,7 +928,7 @@ class S08RemoteRulesTest {
         assertThat(Credentials.password("u", "s3cret".toCharArray()).toString()).doesNotContain("s3cret");
     }
 
-    // ---- R-21: Digest 인증
+    // ---- R-21: Digest authentication
     @Test
     void digestAuthenticationIsAnswered() throws Exception {
         AtomicInteger good = new AtomicInteger();
@@ -950,7 +951,7 @@ class S08RemoteRulesTest {
             try {
                 h.pull().setSource(url(s)).setCredentials(Credentials.password("Mufasa", "Circle Of Life".toCharArray())).call();
             } catch (Exception expected) {
-                // 이어지는 요청에는 이 가짜 서버가 답하지 못한다: 이 시험은 인증만 본다
+                // this fake server cannot answer follow-up requests: this test only looks at authentication
             }
         }
         assertThat(good.get()).isGreaterThanOrEqualTo(1);
@@ -977,7 +978,7 @@ class S08RemoteRulesTest {
                 && uri.endsWith(m.get("uri"));
     }
 
-    // ---- R-88: stream 은 기본으로 쓰지 않는다
+    // ---- R-88: stream is not used by default
     @Test
     void streamIsNotUsedUnlessAsked() throws Exception {
         HttpServer s = serve((h, cmd) -> text(h, CAPS + " stream-preferred"));

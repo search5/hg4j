@@ -30,7 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 정답이 없는 설정 규칙(구현 시험 항목): C-2, C-3, C-5, C-7, C-15, C-20, C-24~C-24c. */
+/** Config rules that have no reference answers (implementation tests): C-2, C-3, C-5, C-7, C-15, C-20 and C-24 to C-24c. */
 class ConfigRulesTest {
     private Path d;
 
@@ -153,7 +153,7 @@ class ConfigRulesTest {
         assertThatThrownBy(s::uncompressed).isInstanceOf(RepoFormatException.class)
                 .hasMessage("server.uncompressed is not a boolean ('maybe')");
         assertThatThrownBy(s::maxHttpHeaderLen).hasMessage("server.maxhttpheaderlen is not a valid integer ('big')");
-        // 모르는 값은 오류가 아니라 strict 로 본다(V06 관찰: hg 는 checkheads=related 광고만 뺀다)
+        // an unknown value is treated as strict rather than as an error (V06 observation: hg only drops the checkheads=related advertisement)
         assertThat(s.concurrentPushMode()).isEqualTo(ServerSettings.ConcurrentPushMode.STRICT);
         assertThatThrownBy(s::phasesNewCommit).isInstanceOf(RepoFormatException.class);
     }
@@ -238,7 +238,7 @@ class ConfigRulesTest {
         assertThatThrownBy(() -> Extensions.resolve(load(Map.of("HGRCPATH", "")))).isInstanceOf(RepoFormatException.class);
     }
 
-    /** S09 G-13: {@code largefiles.minsize} 의 틀린 값은 어느 길에서나 같은 글(hg 와 같음)이다. */
+    /** S09 G-13: an invalid value of {@code largefiles.minsize} gives the same message on every path (identical to hg). */
     @Test
     void 틀린_largefiles_minsize_는_명세의_글로_거절한다() throws IOException {
         write("repo/.hg/hgrc", "[largefiles]\nminsize = abc\n");

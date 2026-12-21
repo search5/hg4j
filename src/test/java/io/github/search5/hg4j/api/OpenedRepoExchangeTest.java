@@ -35,8 +35,8 @@ import vectors.Hex;
 import vectors.SafeFiles;
 
 /**
- * 연결 시험: 공개 API {@code Hg.open} 으로 연 저장소의 바탕(레이아웃)에서 S04 의 bundle 과 stream bundle 을 만들고
- * 실제 hg(블랙박스)가 읽는지 본다. 공개 {@code Hg.bundle()} 을 거치지 않고 내부 쓰기 도구({@code BundleMaker}, {@code StreamClone})를 직접 쓴다.
+ * Wiring test: from the layout of a repository opened with the public API {@code Hg.open}, builds an S04 bundle and a stream bundle and checks that
+ * real hg (a black box) reads them. It uses the internal write tools ({@code BundleMaker}, {@code StreamClone}) directly instead of going through the public {@code Hg.bundle()}.
  */
 class OpenedRepoExchangeTest {
     private static String hg(Path cwd, String... args) throws Exception {
@@ -85,7 +85,7 @@ class OpenedRepoExchangeTest {
                     StreamClone.writeBundle(layout, Compression.NONE, o, 0);
                 }
                 assertHgReads(dir, s, nodes);
-                // 열어 둔 핸들로 연 뒤에도 조회가 된다(쓰지 않음)
+                // queries still work after opening through a handle that was kept open (nothing is written)
                 assertThat(opened.tip().call().toHex()).isEqualTo(nodes.get(nodes.size() - 1));
             }
         } finally {

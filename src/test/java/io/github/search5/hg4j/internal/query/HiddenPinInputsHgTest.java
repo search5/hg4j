@@ -33,8 +33,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * R3b1-38(S10 B-62, B-63): hidden 계산의 pin 입력이 비정상일 때(localtags 의 이상한 줄, 저장소에 없는 node 를 가리키는 bookmark, 두 부모가
- * 다른 dirstate) 보이는 개정이 실제 hg 7.2 와 같다. obsolete 인 맨 끝 개정 하나를 어떤 pin 이 붙잡는지만 본다.
+ * R3b1-38 (S10 B-62, B-63): when the pin inputs of the hidden computation are abnormal (malformed lines in localtags, a bookmark
+ * that points at a node missing from the repository, a dirstate whose two parents differ), the visible revisions match a real
+ * hg 7.2. The test only looks at which pin keeps the single obsolete tip revision visible. Requires a real {@code hg}.
  */
 @Tag("serial")
 class HiddenPinInputsHgTest {
@@ -98,7 +99,7 @@ class HiddenPinInputsHgTest {
         assertThat(ours()).as(what).isEqualTo(hg("log", "-T", "{rev} "));
     }
 
-    /** local tag 와 작업 사본 부모가 가리키는 obsolete 개정은 pin 되어 이름으로 풀린다(hg 와 같음). */
+    /** An obsolete revision pointed to by a local tag or by the working copy parent is pinned and resolves by name, as in hg. */
     @Test
     void localTagAndWorkingParentOnAHiddenChangesetResolveByName() throws Exception {
         Files.writeString(repo.resolve(".hg/localtags"), n2 + " t1\n");
@@ -158,7 +159,7 @@ class HiddenPinInputsHgTest {
         byte[] d = Files.readAllBytes(file);
         Files.write(file, java.util.Arrays.copyOf(d, 30));
         assertThat(hg("log", "-T", "{rev} ")).as("hg 는 working directory state appears damaged 로 중단한다").isEqualTo("ERROR");
-        // 이 라이브러리: 오류로 끝나거나(hg 와 같음) 읽지 않아야 한다. 부분 바이트를 부모로 짐작해 pin 하는 일은 없다
+        // This library must either fail with an error (like hg) or not read the file; it never guesses a parent from the partial bytes and pins it
         try {
             assertThat(ours()).isEqualTo("1 0");
         } catch (IOException e) {

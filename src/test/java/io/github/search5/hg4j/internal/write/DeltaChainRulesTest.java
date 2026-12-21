@@ -36,8 +36,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-61(delta chain 의 조각 길이 합은 전체 글의 2배 이하, delta 수는 1000 이하), S01 8.5 P-3(F-61 과 같은 사실), F-62(generaldelta 가 아닌
- * revlog 의 delta 는 rev-1 에 대한 것이고 base 칸은 chain 첫 개정). 한 파일을 천 번 넘게 조금씩 고쳐 만든 filelog 의 모든 개정을 점검한다.
+ * S01 F-61 (the sum of chunk lengths in a delta chain is at most twice the full text, and there are at most 1000 deltas), S01 8.5 P-3 (the same fact
+ * as F-61), F-62 (in a revlog that is not generaldelta, a delta is against rev-1 and the base column is the first revision of the chain).
+ * Checks every revision of a filelog built by editing one file slightly more than a thousand times.
  */
 @Tag("slow")
 class DeltaChainRulesTest {
@@ -123,7 +124,7 @@ class DeltaChainRulesTest {
                 }
                 deltaRevs++;
                 assertThat(f.deltaParent(r)).as("rev %d delta 바탕", r).isEqualTo(r - 1);
-                // base 는 chain 첫 개정: 그 개정은 자기 자신이 base 이고 r 까지 base 가 같다
+                // The base is the first revision of the chain: that revision is its own base, and the base stays the same up to r
                 assertThat(f.base(base)).isEqualTo(base);
                 for (int k = base; k <= r; k++) {
                     assertThat(f.base(k)).as("rev %d 의 chain", k).isEqualTo(base);

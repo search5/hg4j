@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
-/** 정답 dump 묶음(보류분 제외): 두 판 hg 가 만든 bundle, wire 기록에서 뽑은 응답과 요청의 표준 글(S04 12.3). */
+/** The reference dump cases (deferred ones excluded): the canonical text of bundles made by both hg builds and of responses and requests taken from the wire records (S04 12.3). */
 class BundleDumpVectorTest {
     @Test
     void dumpMatchesAllVectors() throws IOException {
@@ -49,7 +49,7 @@ class BundleDumpVectorTest {
             }
         }
         System.out.println("S04 dump: " + (total - failures.size()) + " / " + total);
-        // 명세는 191 이라 적었으나 재생기의 보류 규칙(tree 포함)으로 세면 199 - 10 = 189
+        // the spec says 191, but counted with the replayer's deferral rules (including tree) it is 199 - 10 = 189
         assertThat(total).isEqualTo(189);
         assertThat(failures).isEmpty();
     }

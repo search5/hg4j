@@ -52,9 +52,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S11 M-7(흐름 길의 중단과 느린 소비자): 호출자의 OutputStream 이 예외를 던지면 조회는 그 예외로 끝나고 파일 핸들, 임시 파일, 압축 스레드가
- * 남지 않는다. 조회는 쓰기 잠금을 잡지 않아 느린 내려받기가 쓰기를 막지 않는다. 내려받는 동안의 rollback 에도 시작한 changeset 의 내용으로
- * 끝나거나 오류이며 섞인 내용이 성공으로 끝나지 않는다.
+ * S11 M-7 (aborted streaming paths and slow consumers): when the caller's OutputStream throws, the query ends with that exception and leaves no
+ * file handle, temporary file or compression thread behind. Queries take no write lock, so a slow download does not block writes. A rollback
+ * during a download either ends with the content of the changeset that was started or fails; mixed content never ends as a success.
  */
 @Tag("serial")
 class S11StreamAbortTest {
@@ -109,7 +109,7 @@ class S11StreamAbortTest {
         }
     }
 
-    /** {@code limit} 바이트를 받은 뒤 예외를 던지는 스트림. */
+    /** A stream that throws once more than {@code limit} bytes have been written to it. */
     private static OutputStream failingAfter(long limit) {
         return new OutputStream() {
             private long n;
@@ -147,7 +147,7 @@ class S11StreamAbortTest {
         return out;
     }
 
-    /** 새로 생긴 스레드가 잠시 뒤 사라지는지(압축 스레드 따위가 남지 않는지) 기다린다. */
+    /** Waits for threads started by the operation to disappear (for example compression threads) and returns the ones that remain. */
     private static Set<String> leftoverThreads(Set<String> before) throws InterruptedException {
         Set<String> extra = new TreeSet<>();
         for (int i = 0; i < 50; i++) {
@@ -171,7 +171,7 @@ class S11StreamAbortTest {
                     .isInstanceOf(HgRepositoryException.class).hasRootCauseInstanceOf(Boom.class)
                     .satisfies(e -> assertThat(((HgRepositoryException) e).kind()).isEqualTo(io.github.search5.hg4j.errors.HgErrorKind.IO));
             assertThat(leftoverThreads(threadsBefore)).isEmpty();
-            // 저장소가 그대로 쓸 수 있다
+            // the repository is still usable
             assertThat(hg.cat().setRevision(base).setPath("big.txt").size()).isEqualTo(big.length);
         }
         assertThat(files()).isEqualTo(filesBefore);
@@ -243,7 +243,7 @@ class S11StreamAbortTest {
         try (Hg reader = Hg.open(repo, options()); Hg writer = Hg.open(repo, options())) {
             Future<Long> download = ex.submit(() -> reader.cat().setRevision(base).setPath("big.txt").copyTo(slow));
             assertThat(inside.await(30, TimeUnit.SECONDS)).isTrue();
-            // 내려받는 동안(소비자가 멈춘 채) 쓰기가 잠금을 얻어 끝난다
+            // while the download is in progress with its consumer stalled, a write still acquires the lock and completes
             ExecutorService w = Executors.newSingleThreadExecutor();
             try {
                 Future<NodeId> write = w.submit(() -> commit(writer, base, "other.txt", new byte[] {'x', '\n'}, Phase.DRAFT));
@@ -293,14 +293,14 @@ class S11StreamAbortTest {
             NodeId second = commit(writer, base, "big.txt", secondBytes, Phase.DRAFT);
             Future<Long> download = ex.submit(() -> reader.cat().setRevision(second).setPath("big.txt").copyTo(slow));
             assertThat(inside.await(30, TimeUnit.SECONDS)).isTrue();
-            writer.rollback().call(); // 읽는 중인 changeset 이 사라진다
+            writer.rollback().call(); // the changeset being read disappears
             release.countDown();
             boolean ok;
             try {
                 download.get(60, TimeUnit.SECONDS);
                 ok = true;
             } catch (java.util.concurrent.ExecutionException e) {
-                ok = false; // 오류로 끝남: 허용
+                ok = false; // ending with an error is allowed
             }
             if (ok) {
                 assertThat(MessageDigest.isEqual(MessageDigest.getInstance("SHA-1").digest(got.toByteArray()),

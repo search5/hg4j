@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Hex;
 import vectors.Json;
 
-/** bundle2 capabilities 글(S04 4절, E-18~E-20): 정답 caps 묶음 22건(decode 10, encode 12)과 구현 시험 항목. */
+/** The bundle2 capabilities text (S04 section 4, E-18 to E-20): the 22 reference caps cases (10 decode, 12 encode) and implementation tests. */
 class Bundle2CapsTest {
     private static String latin(String hex) {
         return new String(Hex.decode(hex), StandardCharsets.ISO_8859_1);
@@ -101,7 +101,7 @@ class Bundle2CapsTest {
 
     @Test
     void wireAdvertisementQuotesTheWholeTextOnceMore() {
-        // E-20: bundle2=<글> 은 글 전체를 한 번 더 URL 인용(줄바꿈 %0A, = %3D, , %2C)
+        // E-20: in bundle2=TEXT the whole text is URL-quoted once more (newline %0A, = %3D, comma %2C)
         String text = "HG20\nchangegroup=01,02";
         String quoted = new String(UrlQuote.quote(text.getBytes(StandardCharsets.ISO_8859_1)), StandardCharsets.ISO_8859_1);
         assertThat(quoted).isEqualTo("HG20%0Achangegroup%3D01%2C02");
@@ -111,7 +111,7 @@ class Bundle2CapsTest {
 
     @Test
     void realServerAdvertisementsRoundTrip() throws IOException {
-        // 두 판 hg 의 광고에서 bundle2= 낱말을 꺼내 한 번 풀고 다시 부호화하면 같은 글이다(E-18, E-20)
+        // taking the bundle2= word from the advertisements of both hg builds, decoding it once and encoding it again gives the same text (E-18, E-20)
         int seen = 0;
         for (Map.Entry<String, Object> e : S04Vectors.map("servercaps").entrySet()) {
             for (String word : Json.str(e.getValue()).split(" ")) {

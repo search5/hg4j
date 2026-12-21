@@ -43,7 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S14 C-3, C-14, C-23c, C-49, T-6c 의 경계(명세-코드 대조에서 찾은 것). 저장소는 실제 hg 로 만든다. */
+/** Boundaries of S14 C-3, C-14, C-23c, C-49 and T-6c, found by cross-checking the specification against the code. Repositories are built with real hg. */
 class S14AuditRulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);

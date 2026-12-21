@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** R3b3-28: head 개정 하나를 읽을 수 없을 때(LFS 객체 없음) sigs 전체가 죽는지. 실제 hg 의 반응과 견준다. */
+/** R3b3-28: whether the whole of sigs dies when one head revision is unreadable (the LFS object is missing). Compared with the reaction of real hg. */
 class S12UnreadableHeadTest {
     @Test
     void lfsStoredHgsigsIsReadThroughTheObjectAndAMissingObjectOnlyMarksThatRevision() throws Exception {
@@ -62,7 +62,7 @@ class S12UnreadableHeadTest {
                 }
             }
             report.add("object removed: " + describe(lab, r, lfs));
-            // LFS 객체가 없으면 그 개정만 UNREADABLE 이고 다른 곳(여기서는 localsigs)의 서명은 그대로 읽는다(D-4)
+            // with the LFS object missing only that revision is UNREADABLE, and signatures elsewhere (here localsigs) are still read (D-4)
             lab.writeLocal(r, "0".repeat(39) + "2 0 AAAAAAAA\n");
             List<SignatureEntry> es = lab.lib(r, Instant.now(), List.of());
             assertThat(es).extracting(SignatureEntry::status).containsExactly(SignatureEntry.Status.UNREADABLE,
@@ -93,7 +93,7 @@ class S12UnreadableHeadTest {
             String[] lfs = {"--config", "extensions.lfs=", "--config", "lfs.threshold=1"};
             Path r = lfsRepo(lab, "lfs2", lfs);
             String good = "0".repeat(39) + "1 0 AAAAAAAA\n";
-            // 부모의 .hgsigs 가 LFS 로 저장되어도 서명 커밋은 객체의 내용에 줄을 덧붙인다(포인터 글에 덧붙이지 않는다)
+            // even if the parent's .hgsigs is stored through LFS, a signing commit appends the line to the object's content (not to the pointer text)
             byte[] sig = KeyForge.sign(KeyForge.ring("k <k@example.test>", KeyForge.Sub.NONE).signing(), 0, new byte[41]);
             String target = lab.hgOut(r, null, "log", "-r", "0", "-T", "{node}").strip();
             try (io.github.search5.hg4j.api.Hg hg = io.github.search5.hg4j.api.Hg.open(r, io.github.search5.hg4j.OpenOptions.defaults()

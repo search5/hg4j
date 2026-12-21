@@ -26,7 +26,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import org.junit.jupiter.api.Test;
 
-/** S13 O-11b: 예기치 못한 RuntimeException 은 HgInternalException(INTERNAL) 이고 IOException 은 IO 로 남는다. */
+/** S13 O-11b: an unexpected RuntimeException becomes HgInternalException (INTERNAL), while an IOException stays IO. */
 class InternalExceptionMappingTest {
     private static final RuntimeException BUG = new IllegalStateException("secret /srv/repo/path");
 

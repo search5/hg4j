@@ -90,7 +90,7 @@ class ConcurrencyAndLegacyTest {
                     Path store = repo.hgDir().resolve("store");
                     int last = 0;
                     while (!stop.get()) {
-                        // A-52: changelog 를 먼저 읽고 그 개정이 가리키는 manifest 와 filelog 를 읽는다
+                        // A-52: read the changelog first, then the manifest and filelog the revision points to
                         Revlog cl = Revlog.open(store.resolve("00changelog.i"), store.resolve("00changelog.d"));
                         int n = cl.count();
                         if (n < last) {
@@ -144,7 +144,7 @@ class ConcurrencyAndLegacyTest {
             big[0] = 1;
             repo.commit(java.util.Map.of("big.bin", big), -1, -1, 1L);
             long before = size(repo.hgDir());
-            // 중단
+            // Aborted
             repo.saveState();
             try (Transaction tx = Transaction.open(repo.layout(), "commit", List.of(), 0)) {
                 StoreWriter sw = new StoreWriter(tx);
@@ -153,19 +153,19 @@ class ConcurrencyAndLegacyTest {
                 repo.commitIn(sw, java.util.Map.of("big.bin", c), 0, -1, 2L);
             }
             repo.restoreState();
-            // journal.desc 는 남아도 된다(A-79)
+            // journal.desc may remain (A-79)
             assertThat(size(repo.hgDir()) - before).isLessThan(100);
-            // 거절(남은 journal)
+            // Rejection (a leftover journal)
             Files.write(repo.hgDir().resolve("store/journal"), new byte[0]);
             long mid = size(repo.hgDir());
             try {
                 Transaction.open(repo.layout(), "commit", List.of(), 0).abort();
             } catch (IOException expected) {
-                // 거절
+                // Rejected
             }
             assertThat(size(repo.hgDir())).isEqualTo(mid);
             Files.delete(repo.hgDir().resolve("store/journal"));
-            // 성공: 큰 파일의 작은 수정은 delta 로 저장해 증가가 작다(전체 사본을 만들지 않는다, A-80)
+            // Success: a small edit of a large file is stored as a delta, so growth is small (no full copy is made, A-80)
             byte[] c = big.clone();
             c[1000] ^= 1;
             long b2 = size(repo.hgDir());
@@ -176,7 +176,7 @@ class ConcurrencyAndLegacyTest {
         }
     }
 
-    /** 옛 판 hg 의 저장소처럼 changelog 를 inline 으로 바꾼다(항목과 조각을 {@code .i} 하나에 잇고 {@code .d} 를 지운다). */
+    /** Converts the changelog to inline, as in a repository from an old hg version (entries and chunks are joined in one {@code .i} and {@code .d} is deleted). */
     private static void makeChangelogInline(Path store) throws IOException {
         byte[] idx = Files.readAllBytes(store.resolve("00changelog.i"));
         byte[] dat = Files.exists(store.resolve("00changelog.d")) ? Files.readAllBytes(store.resolve("00changelog.d")) : new byte[0];
@@ -217,7 +217,7 @@ class ConcurrencyAndLegacyTest {
             assertThat(Files.readAllBytes(store.resolve("00changelog.i"))).isEqualTo(inlineBytes);
             assertThat(store.resolve("00changelog.d")).doesNotExist();
             assertThat(repo.hg("verify").rc()).isEqualTo(0);
-            // 바뀌지 않는 트랜잭션은 inline 인 채 둔다
+            // A transaction that changes nothing leaves the changelog inline
             Transaction.open(repo.layout(), "pull", List.of(), 0).commit();
             assertThat(Files.readAllBytes(store.resolve("00changelog.i"))).isEqualTo(inlineBytes);
         } finally {

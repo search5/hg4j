@@ -38,11 +38,11 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S13 M-5: 줄 병합 한도는 응용이 정한 {@code HgLimits.mergeFileMaxBytes} 를 따른다(작은 파일로 한도를 낮춰 시험). */
+/** S13 M-5: the line merge limit follows the application-defined {@code HgLimits.mergeFileMaxBytes} (tested by lowering the limit with small files). */
 class MergeFileLimitTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
-    /** 세 글이 모두 100바이트인 줄 병합 입력. */
+    /** Line merge input in which all three texts are 100 bytes. */
     private static final int SIZE = 100;
 
     private static OpenOptions options(HgLimits limits) {
@@ -87,7 +87,7 @@ class MergeFileLimitTest {
         assertThatThrownBy(c).isInstanceOfSatisfying(HgLimitException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.TOO_LARGE));
     }
 
-    /** 서로 다른 진입점(병합 미리 보기와 실행, squash, graft, tree 시험)이 같은 한도를 적용한다. */
+    /** Different entry points (merge preview and execution, squash, graft, tree test) apply the same limit. */
     private static void all(Hg hg, NodeId o, NodeId t, boolean expectLarge) throws Throwable {
         List<ThrowingCallable> calls = List.of(
                 () -> hg.merge().setP1(o).setP2(t).setUser(USER).setMessage("m").setDate(WHEN).setDryRun(true).call(),
@@ -119,7 +119,7 @@ class MergeFileLimitTest {
         scene(HgLimits.builder().build(), (hg, dir, o, t) -> all(hg, o, t, false));
     }
 
-    /** S13 M-5 (a), T17-10: 한도는 파일마다 따로 센다(합이 한도의 몇 배여도 각 글이 한도 안이면 병합된다). */
+    /** S13 M-5 (a), T17-10: the limit is counted per file (even if the total is several times the limit, files merge as long as each text is within it). */
     @Test
     void 한도_크기의_파일이_여럿이면_파일마다_따로_센다() throws Throwable {
         Path work = SafeFiles.newTempDir("mfl3");
@@ -155,7 +155,7 @@ class MergeFileLimitTest {
         return FileContent.of(s.getBytes());
     }
 
-    /** a.txt 의 항목을 바꾼 장면: {@code null} 은 삭제, {@code link} 는 symlink. */
+    /** A scene that changes the entry of a.txt: {@code null} deletes it and {@code link} makes it a symlink. */
     private static String put(Hg hg, String parent, String msg, @org.jspecify.annotations.Nullable String text, boolean link) throws Exception {
         var c = hg.commit().setParent(parent == null ? new ParentSpec.Root() : new ParentSpec.Node(NodeId.fromHex(parent)))
                 .setUser(USER).setMessage(msg).setDate(WHEN);
@@ -180,7 +180,7 @@ class MergeFileLimitTest {
         }
     }
 
-    /** M-5 (g): 두 글이 같은지만 보는 판정은 길이를 먼저 본다. 길이가 다르면 한도를 넘어도 읽지 않고 "다름" 이다. */
+    /** M-5 (g): a decision that only checks whether two texts are equal looks at the length first. When the lengths differ it answers "different" without reading, even over the limit. */
     @Test
     void 길이가_다르면_한도를_넘어도_symlink_와_delete_충돌이다() throws Exception {
         String big = "0123456789012345678901234567890\n";
@@ -202,13 +202,13 @@ class MergeFileLimitTest {
         tooLarge(() -> kinds(one, false, null, false, two, false, 10));
     }
 
-    /** M-5 (e), (g): 두 쪽의 글이 같아 끝나는 파일은 기준 글을 읽지 않으므로 기준만 한도를 넘어도 통과한다. */
+    /** M-5 (e), (g): a file that ends because both sides' texts are equal does not read the base text, so it passes even when only the base exceeds the limit. */
     @Test
     void 두_쪽_글이_같으면_큰_기준은_toolarge_가_아니다() throws Exception {
         assertThat(kinds("0123456789012345678901234567890\n", false, "same\n", false, "same\n", false, 10)).isEmpty();
     }
 
-    /** 빌더가 0 과 음수를 거른다(계약 문서대로; 이전에는 그대로 한도가 되어 모든 병합이 toolarge 였다). */
+    /** The builder rejects 0 and negative values (as the contract document says); otherwise they would become the limit as is and every merge would be toolarge. */
     @Test
     void 빌더는_0과_음수를_거절한다() {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> HgLimits.builder().mergeFileMaxBytes(0).build())
@@ -218,7 +218,7 @@ class MergeFileLimitTest {
         assertThat(HgLimits.builder().mergeFileMaxBytes(1).build().mergeFileMaxBytes()).isEqualTo(1);
     }
 
-    /** 복사 기록 머리가 있는 개정(이름 바꾸기)과 LFS 개정에도 한도는 글(객체)의 길이에 건다. */
+    /** The limit applies to the length of the text (object) also for revisions with a copy record header (renames) and for LFS revisions. */
     @Test
     void 이름_바꾸기와_LFS_개정에도_글의_길이로_한도를_건다() throws Throwable {
         for (boolean lfs : new boolean[] {false, true}) {

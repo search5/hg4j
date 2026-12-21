@@ -26,10 +26,10 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S12 F-2~F-10, R-11(2), R-11(5), R-12 의 구현 시험 항목. */
+/** Implementation tests for S12 F-2 to F-10, R-11(2), R-11(5) and R-12. */
 class SigLineParserTest {
     private static final String N = "0123456789abcdef0123456789abcdef01234567";
-    // 서명 바이트 3개(0x01 0x02 0x03)의 base64
+    // base64 of the three signature bytes 0x01 0x02 0x03.
     private static final String B64 = "AQID";
 
     static List<SigLine> parse(String text, SigFileKind kind) throws Exception {
@@ -39,7 +39,7 @@ class SigLineParserTest {
     static List<SigLine> parse(byte[] text, SigFileKind kind) throws Exception {
         List<SigLine> out = new ArrayList<>();
         SigLineParser p = new SigLineParser(kind, out::add);
-        // 일부러 쪼개서 넣는다: 경계에 상관없이 같은 결과여야 한다
+        // Feed the input in deliberately small pieces; the result must not depend on where the chunk boundaries fall.
         int step = 7;
         for (int i = 0; i < text.length; i += step) {
             p.write(text, i, Math.min(step, text.length - i));
@@ -90,24 +90,27 @@ class SigLineParserTest {
 
     @Test
     void loneCarriageReturnEndsALineInHgsigsButNotInLocalsigs() throws Exception {
-        // 실제 hg 7.2 와 Rust 7.2.4 관찰(S12ReadLineBreaksHgTest 의 녹화): .hgsigs 는 \n, \r\n, 단독 \r 이 줄 끝이고 .hg/localsigs 는 \n 만
+        // Observed on real hg 7.2 and Rust 7.2.4 (recording of S12ReadLineBreaksHgTest): in {@code .hgsigs}, \n, \r\n
+        // and a lone \r end a line, while in {@code .hg/localsigs} only \n does.
         String two = N + " 0 " + B64 + "\r" + N.replace('0', 'f') + " 0 " + B64 + "\r";
         List<SigLine> h = parse(two, SigFileKind.HGSIGS);
         assertThat(h).hasSize(2);
         assertThat(h).allSatisfy(x -> assertThat(x.state()).isEqualTo(State.OK));
         assertThat(h.get(1).line()).isEqualTo(2);
         assertThat(parse(two, SigFileKind.LOCALSIGS)).hasSize(1);
-        // \r\r\n 은 줄 끝 둘(빈 줄 하나)이고 번호에 세지 않으며, \n\r 도 줄 끝 둘이다
+        // \r\r\n is two line ends (one empty line) that does not advance the line number, and \n\r is also two line
+        // ends.
         assertThat(parse(N + " 0 " + B64 + "\r\r\n" + N + " 0 " + B64 + "\n", SigFileKind.HGSIGS)).extracting(SigLine::line).containsExactly(1, 2);
         assertThat(parse(N + " 0 " + B64 + "\n\r" + N + " 0 " + B64 + "\n", SigFileKind.HGSIGS)).extracting(SigLine::line).containsExactly(1, 2);
-        // 줄 안의 단독 \r 은 그 자리에서 줄을 둘로 나눈다: 앞조각의 칸이 모자라면 잘못된 줄이다(hg 는 이때 죽는다: S12 D-4 의 의도적 차이)
+        // A lone \r inside a line splits it in two at that point: if the first piece has too few fields it is a bad
+        // line (hg dies here, an intentional difference noted as S12 D-4).
         List<SigLine> cut = parse(N + " 0 AQ\rID\n", SigFileKind.HGSIGS);
         assertThat(cut).extracting(SigLine::state).containsExactly(State.BAD_BASE64, State.TOO_FEW_FIELDS);
     }
 
     @Test
     void base64IgnoresNonAlphabetCharacters() throws Exception {
-        SigLine s = parse(N + " 0 AQ\rID\t\n", SigFileKind.LOCALSIGS).get(0); // 단독 \r 은 .hgsigs 에서는 줄 끝이다(위 loneCarriageReturnEndsALineInHgsigsButNotInLocalsigs 시험)
+        SigLine s = parse(N + " 0 AQ\rID\t\n", SigFileKind.LOCALSIGS).get(0); // a lone \r ends a line in .hgsigs (see loneCarriageReturnEndsALineInHgsigsButNotInLocalsigs above)
         assertThat(s.state()).isEqualTo(State.OK);
         assertThat(s.signature()).containsExactly(1, 2, 3);
         SigLine pad = parse(N + " 0 AQ==\n", SigFileKind.HGSIGS).get(0);
@@ -120,7 +123,7 @@ class SigLineParserTest {
         String text = N + " 0 " + B64 + "\r\n\r\n\n" + N + " 0 " + B64;
         List<SigLine> l = parse(text, SigFileKind.HGSIGS);
         assertThat(l).hasSize(2);
-        assertThat(l).extracting(SigLine::line).containsExactly(1, 2); // 빈 줄은 번호에 세지 않는다
+        assertThat(l).extracting(SigLine::line).containsExactly(1, 2); // an empty line does not advance the line number
         assertThat(l).extracting(SigLine::state).containsOnly(State.OK);
         assertThat(l.get(0).signature()).containsExactly(1, 2, 3);
     }
@@ -170,7 +173,8 @@ class SigLineParserTest {
 
     @Test
     void garbageWithDecodableBase64IsAnOkLine() throws Exception {
-        // 풀린 바이트가 서명이 아니어도 줄은 정상이다(판단은 판정의 몫)
+        // A line is well formed even if the decoded bytes are not a signature; judging that is left to the verdict
+        // step.
         SigLine s = parse(N + " 0 bm90IGEgc2lnbmF0dXJl\n", SigFileKind.HGSIGS).get(0);
         assertThat(s.state()).isEqualTo(State.OK);
         assertThat(new String(s.signature(), StandardCharsets.US_ASCII)).isEqualTo("not a signature");

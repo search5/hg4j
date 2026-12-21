@@ -27,9 +27,9 @@ import vectors.Json;
 import vectors.Vectors;
 
 /**
- * 정답 hooks.jsonl.xz 의 훅 정의 장면(multi-priority, multi-stop-at-first-failure, multi-post-all-run, env-plain, shell-features, exit-127, continuation-hook 일곱 장면)을
- * 훅 실행기에 직접 먹여, 클라이언트에 간 훅 출력 줄(hg 가 만든 안내 줄 제외)이 같은지 본다.
- * 서버(wire)를 거치는 나머지 장면은 서버 단위(S05~S07)가 붙은 뒤에 같은 정답으로 재생한다.
+ * Feeds the hook-definition scenes of the reference recording hooks.jsonl.xz (multi-priority, multi-stop-at-first-failure, multi-post-all-run, env-plain, shell-features, exit-127 and continuation-hook) directly to the hook runner
+ * and checks that the hook output lines sent to the client (excluding the notice lines hg itself adds) are identical.
+ * The remaining scenes that go through the wire server are replayed against the same reference by the server-level tests (S05 to S07).
  */
 class HookScenarioVectorTest {
     private static final List<String> HG_LINES = List.of("adding changesets", "adding manifests", "adding file changes");

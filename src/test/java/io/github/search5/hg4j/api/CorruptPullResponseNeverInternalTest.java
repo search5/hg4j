@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S13 O-11b(다): a damaged getbundle answer (cut, changed bytes) makes pull end with a declared refusal, never INTERNAL. */
+/** S13 O-11b (c): a damaged getbundle answer (cut, changed bytes) makes pull end with a declared refusal, never INTERNAL. */
 class CorruptPullResponseNeverInternalTest {
     @Test
     void aDamagedGetbundleAnswerIsRefusedWithADeclaredKind() throws Exception {

@@ -49,11 +49,13 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S14 정답(commit, tag, tagfuzz, hooks, dec, secret, review)을 재생한다. 후보가 만든 저장소를 실제 hg 가 verify, log, bookmarks, tags 로 읽어
- * 정답과 같은지 보고(블랙박스), 훅 기록, 남은 파일, 거절 때의 불변, rollback 으로 되돌아오는지도 본다.
+ * Replays the S14 reference vectors (commit, tag, tagfuzz, hooks, dec, secret, review). The real hg reads each repository produced by
+ * the library through {@code verify}, {@code log}, {@code bookmarks} and {@code tags}, and the output must equal the reference
+ * (black box). The test also checks the hook log, leftover files, that a refused request leaves the repository unchanged, and that
+ * {@code rollback} restores the previous state. Skipped without hg.
  */
 @Order(1)
-@Tag("slow") // 정답 재생이 몇 분씩 걸리는 클래스: slowTest 가 모아 둘 병렬로 돌린다(BUILD.md)
+@Tag("slow") // Replaying the vectors takes minutes per class; the slowTest task collects such classes and runs them in parallel
 class S14VectorTest {
     private static final String ZERO = "0".repeat(40);
     @Test
@@ -264,7 +266,7 @@ class S14VectorTest {
         } finally {
             open.close();
         }
-        // 저장소 밖과 루트, 남은 파일
+        // The repository root must contain only {@code .hg}, and no leftover files may remain
         try (var s = Files.list(repo)) {
             List<String> top = s.map(p -> p.getFileName().toString()).sorted().toList();
             if (!top.equals(List.of(".hg"))) {
@@ -361,7 +363,7 @@ class S14VectorTest {
         return null;
     }
 
-    /** 정답의 {@code lfs}, {@code largefiles}(저장된 객체 이름 목록)와 저장소의 객체 폴더를 견준다(S14 C-42, C-44). */
+    /** Compares the expected {@code lfs} and {@code largefiles} lists (names of the stored objects) with the object directories in the repository (S14 C-42, C-44). */
     private static String objectProblem(Path repo, Map<String, Object> want) throws IOException {
         if (want.containsKey("lfs")) {
             List<String> got = new ArrayList<>();

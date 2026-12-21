@@ -11,7 +11,7 @@ import io.github.search5.hg4j.repo.ServerFeatures
 import java.nio.file.Path
 import java.time.Duration
 
-/** 흐름 1: 환경 만들기, 열기와 닫기(use), 초기화, 설정. */
+/** Flow 1: build an environment, open and close a repository (use), init, configure. */
 object Flow01Open {
     val env: HgEnvironment = HgEnvironment.builder()
         .bookmarkExclusion { it.startsWith("yona/") }

@@ -37,7 +37,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S14 C-27(U-S10-6)과 S12 F-1(12402): 활성 bookmark 가 있는 저장소의 메모리 커밋, share 의 {@code localsigs} 위치. */
+/** S14 C-27 (U-S10-6) and S12 F-1 (12402): in-memory commits on a repository with an active bookmark, and where a share keeps {@code localsigs}. Runs against a real hg when one is available. */
 class ActiveBookmarkAndShareSigsHgTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -72,7 +72,7 @@ class ActiveBookmarkAndShareSigsHgTest {
             commit(h, new ParentSpec.Branch(new io.github.search5.hg4j.BranchName("default")), "c", null, null);
             assertThat(Files.readString(dir.resolve(".hg/bookmarks"))).isEqualTo(bookmarks);
             assertThat(Files.readString(current)).isEqualTo("act");
-            // 활성 bookmark 를 직접 준 커밋은 그 bookmark 를 옮기고 활성 파일은 그대로 둔다
+            // A commit that names the active bookmark explicitly moves that bookmark and leaves the active-bookmark file unchanged
             NodeId moved = commit(h, new ParentSpec.Bookmark("act"), "d", "act", new BookmarkExpectation.At(base));
             assertThat(Files.readString(dir.resolve(".hg/bookmarks"))).isEqualTo(moved + " act\n");
             assertThat(Files.readString(current)).isEqualTo("act");

@@ -41,8 +41,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * stream 받기를 이 라이브러리의 서버(S06 의 {@code HgHttpServer}, {@code HgSshServer})에서 받는 교환(S08 10절, 15절): 켜면 서버가 만든
- * STREAM2 로 revlog 파일이 바이트까지 같게 오고, 받은 저장소를 실제 hg 가 verify 하며, 서버에 개정이 늘면 이어서 보통 pull 로 받는다.
+ * Exchange in which a stream clone is received from this library's own server ({@code HgHttpServer} and {@code HgSshServer} of S06; S08 sections 10 and 15): when enabled, the STREAM2 the server produces
+ * delivers revlog files identical down to the bytes, a real hg verifies the received repository, and revisions added on the server afterwards are fetched with a normal pull.
  */
 class S08StreamOurServerTest {
     private static HgEnvironment env() {
@@ -107,7 +107,7 @@ class S08StreamOurServerTest {
                 assertThat(hg(dir, dst, "log", "-T", "{node|short}\n", "-r", "sort(all(), node)"))
                         .isEqualTo(hg(dir, repo, "log", "-T", "{node|short}\n", "-r", "sort(all(), node)"));
                 assertThat(hg(dir, dst, "log", "-T", "{phase}\n", "-r", "all()")).doesNotContain("draft");
-                // 서버에 한 개정이 늘면 이어서 받는다(비어 있지 않으므로 보통 pull)
+                // a revision added on the server is fetched afterwards (a normal pull, since the repository is no longer empty)
                 Files.writeString(repo.resolve("added"), "added\n");
                 assertThat(TestHg.run(repo, "-R", repo.toString(), "ci", "-qAm", "added", "-d", "1 0").rc()).isZero();
                 var second = client.pull().setSource(url).setStream(true);

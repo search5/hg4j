@@ -26,7 +26,7 @@ import io.github.search5.hg4j.RevisionSelector;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
-/** S18 U1: 범위 값 셋과 형제 핸들(RT-1, RT-2, RT-3, RT-59). */
+/** S18 U1: the three scope values and sibling handles (RT-1, RT-2, RT-3, RT-59). */
 class S18ScopeHandleTest {
     @Test
     void rt1ScopeValues() throws Exception {
@@ -72,7 +72,7 @@ class S18ScopeHandleTest {
             assertThat(v.includingSecretAndHidden()).isSameAs(b);
             assertThat(s.includingSecretAndHidden()).isSameAs(b);
             assertThat(v.includingSecret()).isSameAs(s);
-            // 형제를 닫아도 원 핸들이 계속 읽힌다
+            // closing a sibling does not stop the original handle from reading
             b.close();
             assertThat(S18Support.kind(v, new RevisionSelector.Rev(3))).isEqualTo("OK");
             assertThat(S18Support.kind(s, new RevisionSelector.Rev(18))).isEqualTo("OK");

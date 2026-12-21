@@ -33,10 +33,10 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * 설정 파일(hgrc)의 줄 모양(줄머리의 폼 피드, 수직 탭, 공백, 탭과 그 조합, 줄 끝 {@code \n}, {@code \r\n}, 단독 {@code \r}, BOM)을
- * 실제 hg 의 {@code hg config} 와 견준다. 같은 파일을 {@code HGRCPATH} 로 hg 에 주고 {@link ConfigLoader#load} 에도 준 뒤
- * 성패, 값 표, 오류 글(파일 경로를 뺀 것)이 같아야 한다. 정답 녹화는 {@code hg-recordings/config-file-line-shapes.jsonl.xz}
- * ({@link HgRecording}; {@code HG4J_HG_LIVE=1} 재녹화).
+ * Compares the line shapes of a config file (hgrc) with real {@code hg config}: leading form feed, vertical tab, spaces, tabs and their combinations, line endings {@code \n}, {@code \r\n},
+ * a lone {@code \r}, and a BOM. The same file is given to hg through {@code HGRCPATH} and to {@link ConfigLoader#load}; success or failure, the value table and the error text
+ * (with the file path removed) must be identical. The reference answers are recorded in {@code hg-recordings/config-file-line-shapes.jsonl.xz}
+ * (see {@link HgRecording}; set {@code HG4J_HG_LIVE=1} to record again). The test needs either a real hg or the recording.
  */
 class ConfigFileLineShapesHgTest {
     private static final String BASE = "[ui]\nusername = a\n";
@@ -140,7 +140,7 @@ class ConfigFileLineShapesHgTest {
         return m;
     }
 
-    /** hg 의 출력 모양({@code section.name=값}, 구역은 처음 나온 차례)으로 만든 우리 쪽 결과. */
+    /** Our result, rendered in the output shape of hg ({@code section.name=value}, sections in order of first appearance). */
     private static Map<String, Object> viaUs(Path dir, String content) throws IOException {
         Path f = dir.resolve("t.rc");
         Files.write(f, content.getBytes(StandardCharsets.ISO_8859_1));
@@ -150,10 +150,10 @@ class ConfigFileLineShapesHgTest {
             StringBuilder sb = new StringBuilder();
             for (String sec : set.sections().stream().sorted((a, b) -> Long.compare(firstOrder(set, a), firstOrder(set, b))).toList()) {
                 for (String n : set.names(sec)) {
-                    sb.append(sec).append('.').append(n).append('=').append(set.get(sec, n).replace("\n", "\\n")).append('\n'); // hg config 는 값 안의 줄바꿈을 \n 두 글자로 보인다
+                    sb.append(sec).append('.').append(n).append('=').append(set.get(sec, n).replace("\n", "\\n")).append('\n'); // hg config shows a newline inside a value as the two characters backslash and n
                 }
             }
-            m.put("rc", sb.length() == 0 ? 1L : 0L); // hg config 는 보일 값이 없으면 1 로 끝난다
+            m.put("rc", sb.length() == 0 ? 1L : 0L); // hg config exits with 1 when there is no value to show
             m.put("out", sb.toString());
             m.put("err", "");
         } catch (RepoFormatException e) {
@@ -161,7 +161,7 @@ class ConfigFileLineShapesHgTest {
             m.put("out", "");
             m.put("err", e.getMessage().replace(f.toString(), "D/t.rc") + "\n");
         }
-        // 우리는 UTF-8 로 읽으므로 글자를 바이트로 되돌려 hg 의 바이트 출력(ISO-8859-1 로 옮긴 것)과 맞춘다
+        // we read as UTF-8, so characters are turned back into bytes to match the byte output of hg (carried as ISO-8859-1)
         for (String k : List.of("out", "err")) {
             m.put(k, new String(((String) m.get(k)).getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1));
         }
@@ -187,7 +187,7 @@ class ConfigFileLineShapesHgTest {
             for (String[] c : scenes()) {
                 Map<String, Object> theirs = rec.obtain("cfg:" + c[0], script(c[1]), () -> viaHg(dir, c[1]));
                 Map<String, Object> ours = viaUs(dir, c[1]);
-                // hg 가 마지막에 덧붙이는 안내 글은 없다: 성패와 값 표, 오류 글만 본다
+                // the notice hg appends at the end is not produced here: only success or failure, the value table and the error text are compared
                 if (!String.valueOf(theirs.get("rc")).equals(String.valueOf(ours.get("rc"))) || !String.valueOf(theirs.get("out")).equals(String.valueOf(ours.get("out")))
                         || !String.valueOf(theirs.get("err")).equals(ours.get("err"))) {
                     diffs.add("[" + c[0] + "] hg=" + show(theirs) + " ours=" + show(ours));

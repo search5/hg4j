@@ -45,9 +45,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SEC(S11 V-2, S10 B-67c, B-87, S14 C-17): marker 모양(폐기, 대체 여럿(split), 갈라진 대체, 숨은 대체, public 에 붙은 marker,
- * bookmark 가 살린 것, bookmark 가 있는 secret)마다 익명 요청에 감춘 것과 secret 이 드러나지 않고, 실제 hg 클라이언트의 clone 이 받는 것은
- * 보이면서 secret 이 아닌 개정뿐이며, bookmark 가 살린 부모는 커밋의 부모가 될 수 있다.
+ * SEC (S11 V-2, S10 B-67c, B-87, S14 C-17): for each obsolescence-marker shape (prune, split into several successors,
+ * diverged successors, hidden successors, a marker attached to a public changeset, a changeset kept visible by a
+ * bookmark, a secret changeset carrying a bookmark), anonymous requests never reveal hidden or secret changesets. A
+ * clone by a real hg client receives only revisions that are visible and not secret, and a parent kept visible by a
+ * bookmark can still become the parent of a new commit.
  */
 class SecHiddenExposureTest {
     private static final String EV = "experimental.evolution=createmarkers,allowunstable";
@@ -118,7 +120,7 @@ class SecHiddenExposureTest {
                     }
                     assertThat(get(fx.url() + "?cmd=listkeys&namespace=phases")).as("secret 은 없다. 감춘 draft 뿌리는 확정된 예외(S10 B-59)")
                     .doesNotContain(n.get("secretnew"), n.get("secretbm"));
-                    // S10 D-6(B-87): marker 가 있고 evolution 설정이 없는 서버도 listkeys obsolete 는 빈 답이다
+                    // S10 D-6 (B-87): a server that has markers but no evolution setting still answers an empty listkeys obsolete
                     assertThat(Files.size(repo.resolve(".hg/store/obsstore"))).isPositive();
                     assertThat(get(fx.url() + "?cmd=listkeys&namespace=obsolete")).isEmpty();
                     assertThat(all.toString()).contains("bm-kept").doesNotContain("bm-secret").doesNotContain(unseen.toArray(String[]::new));
@@ -133,7 +135,7 @@ class SecHiddenExposureTest {
                     assertThat(hg(clone, "log", "--hidden", "-T", "{node}\n").lines().sorted().toList()).isEqualTo(shown);
                     assertThat(Files.exists(clone.resolve(".hg/store/obsstore"))).isFalse();
 
-                    // S05 W-34a(U-S10-4): marker 가 있으면 stream 을 광고도 응답도 하지 않고, --stream 을 청한 hg 도 보이는 것만 받는다
+                    // S05 W-34a (U-S10-4): when markers exist the server neither advertises nor serves stream, and an hg that asks for --stream still receives only what is visible
                     assertThat(get(fx.url() + "?cmd=capabilities")).doesNotContain("streamreqs", "stream%3Dv2", " stream ");
                     assertThat(get(fx.url() + "?cmd=stream_out")).isEqualTo("1\n");
                     Path streamed = work.resolve("streamed");

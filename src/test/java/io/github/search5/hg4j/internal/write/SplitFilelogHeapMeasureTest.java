@@ -36,7 +36,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 분리형이 되는 filelog 를 많이 쓰는 트랜잭션이 파일마다 남기는 힙을 잰다. */
+/**
+ * Measures the heap retained per file by one commit transaction that writes many filelogs which become split (separate
+ * {@code .i} and {@code .d}) revlogs. Each file is about 140 KiB of random data; the heap is sampled after all files are written and
+ * before the transaction closes, and the growth per file must stay below 8 KiB. No {@code hg} binary is needed; tagged
+ * {@code heavy}.
+ */
 @Tag("heavy")
 class SplitFilelogHeapMeasureTest {
     private static long used() {
@@ -64,7 +69,7 @@ class SplitFilelogHeapMeasureTest {
                         return new java.io.ByteArrayInputStream(data);
                     }, null));
                 }
-                // changeset 을 쓴 뒤(모든 파일을 쓴 뒤, 닫기 전)의 힙
+                // sample the heap when the changeset is about to be written (all files written, transaction not yet closed)
                 c.setHooks(io.github.search5.hg4j.hooks.HgHooks.builder().onPreCommitChangeset(ctx -> {
                     peak.set(used());
                     return true;
@@ -77,6 +82,7 @@ class SplitFilelogHeapMeasureTest {
         }
     }
 
+    /** The retained heap per split filelog stays below 8 KiB, estimated from the difference between 900 and 2400 files. */
     @Test
     void heapPerSplitFile() throws Exception {
         long small = retained(900);

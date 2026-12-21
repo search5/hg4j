@@ -32,8 +32,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * fork, bundle, pushkey 는 어느 확인 자리에서 취소되어도 "취소와 흔적 없음" 이거나 "온전한 성공" 둘 중 하나이고
- * 잠금을 남기지 않는다. 취소 확인이 k 번째부터 참이 되게 하며 k 를 늘려 모든 자리를 지난다.
+ * Cancelling fork, bundle or pushkey at any cancellation check ends in exactly one of two states: cancelled with no trace
+ * left, or fully successful. No lock is left behind. The cancellation check starts returning true from the k-th call and
+ * k is increased until every check position has been exercised.
  */
 class ForkBundlePushkeyCancelTest {
     private static Path source(Path dir, boolean secret, boolean lfs) throws Exception {
@@ -75,7 +76,7 @@ class ForkBundlePushkeyCancelTest {
                     var verify = TestHg.run(dest, "--config", "extensions.lfs=", "verify", "-q");
                     assertThat(verify.rc()).as("k=%d %s", k, verify.out()).isZero();
                     if (calls.get() <= k) {
-                        return; // 확인 자리를 모두 지났다
+                        return; // every check position has been passed
                     }
                 } catch (HgCancelledException e) {
                     assertThat(dest).as("k=%d", k).doesNotExist();

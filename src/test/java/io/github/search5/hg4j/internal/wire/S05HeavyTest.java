@@ -34,13 +34,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 큰 입력(S05 18.1, 19절): {@code -Xmx256m} 에서 약 424 MiB(384 조각) 파일이 든 저장소의 {@code getbundle}(bundle2, 옛 길, stream),
- * {@code changegroup}, {@code stream_out}, {@code get_cached_bundle_inline}, {@code getlfile}, {@code putlfile} 이 힙에 모으지
- * 않고 흘려서 끝난다.
+ * Large input (S05 18.1, section 19): under {@code -Xmx256m}, on a repository holding a file of about 424 MiB (384 chunks),
+ * {@code getbundle} (bundle2, legacy path, stream), {@code changegroup}, {@code stream_out}, {@code get_cached_bundle_inline},
+ * {@code getlfile} and {@code putlfile} complete by streaming, without collecting the data in the heap.
  */
 @Tag("heavy")
 class S05HeavyTest {
-    /** 조각 수. 조각 하나는 약 1.1 MiB({@code pattern} 의 길이)라 파일은 약 424 MiB 다. */
+    /** Number of chunks. One chunk is about 1.1 MiB (the length of {@code pattern}), so the file is about 424 MiB. */
     private static final int CHUNKS = 384;
 
     private static long drain(WireResponse r) throws Exception {
@@ -88,30 +88,30 @@ class S05HeavyTest {
             OpenRepo open = OpenRepo.open(repo, HgEnvironment.builder().build());
             WireServer server = new WireServer(open, new WireOptions());
             String caps = "HG20,bundle2=HG20%0Achangegroup%3D01%2C02%2C03%0Alistkeys%0Aphases%3Dheads%0Astream%3Dv2";
-            // bundle2 의 changegroup
+            // The changegroup inside bundle2
             long cg = drain(server.execute(WireRequest.of("getbundle", WireRequest.Transport.HTTP).arg("bundlecaps", caps)));
             assertThat(cg).isGreaterThan(CHUNKS * 1024L * 1024L / 2);
-            // 옛 길(머리 없는 changegroup 01)과 changegroup 명령
+            // The legacy path (changegroup 01 without a header) and the changegroup command
             long old = drain(server.execute(WireRequest.of("getbundle", WireRequest.Transport.HTTP)));
             assertThat(old).isGreaterThan(CHUNKS * 1024L * 1024L / 2);
             WireResponse cgCmd = server.execute(WireRequest.of("changegroup", WireRequest.Transport.HTTP).arg("roots", "0".repeat(40)));
             assertThat(cgCmd.kind()).isEqualTo(WireResponse.Kind.STREAM);
             assertThat(drain(cgCmd)).isEqualTo(old);
-            // stream (bundle2 의 STREAM2 와 stream_out)
+            // stream (STREAM2 of bundle2, and stream_out)
             long st = drain(server.execute(WireRequest.of("getbundle", WireRequest.Transport.HTTP).arg("bundlecaps", caps)
                     .arg("stream", "1").arg("cg", "0")));
-            assertThat(st).isGreaterThan(1000L); // 저장은 압축되어 있어 파일 크기는 작다
+            assertThat(st).isGreaterThan(1000L); // the store is compressed, so the file size is small
             WireResponse so = server.execute(WireRequest.of("stream_out", WireRequest.Transport.HTTP));
             assertThat(so.kind()).isEqualTo(WireResponse.Kind.RAWSTREAM);
             assertThat(drain(so)).isGreaterThan(1000L);
-            // 응용이 둔 inline clone bundle: 파일을 그대로 흘린다
+            // An inline clone bundle placed by the application: the file is streamed as is
             Files.createDirectories(repo.resolve(".hg/bundle-cache"));
             Path cached = repo.resolve(".hg/bundle-cache/big.hg");
             writeBig(cached, 300);
             long inline = drain(server.execute(WireRequest.of("get_cached_bundle_inline", WireRequest.Transport.HTTP).arg("path", "big.hg")));
-            int varintLen = (64 - Long.numberOfLeadingZeros(Files.size(cached)) + 6) / 7; // 7비트씩
+            int varintLen = (64 - Long.numberOfLeadingZeros(Files.size(cached)) + 6) / 7; // 7 bits per byte
             assertThat(inline).isEqualTo(Files.size(cached) + varintLen);
-            // largefiles: putlfile 로 받고 getlfile 로 낸다
+            // largefiles: received with putlfile and served with getlfile
             MessageDigest md = MessageDigest.getInstance("SHA-1");
             try (InputStream in = Files.newInputStream(big)) {
                 byte[] buf = new byte[1 << 16];

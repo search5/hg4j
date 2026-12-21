@@ -10,11 +10,11 @@ import java.time.Duration
 import java.time.OffsetDateTime
 
 /**
- * 흐름 7: 이관 안내에 실린 Kotlin 예와 새 API 호출. 컴파일만 확인한다(실행하지 않는다).
- * 안내의 예는 이 파일에서 컴파일된 모양을 그대로 옮긴 것이다.
+ * Flow 7: the Kotlin examples from the migration guide plus calls to the newer API. Compile-only; nothing is executed.
+ * The guide's examples are copied from the compiled form in this file.
  */
 object Flow07Guide {
-    /** 풀 리퀘스트 병합: base 는 기본 핸들, secret 이 든 명령만 includingSecret() 로 만든다. */
+    /** Pull request merge: base is the default handle; only commands that need secret changesets are built from includingSecret(). */
     fun pullRequestMerge(dir: Path, env: HgEnvironment, owner: String, name: String, targetHex: String, prHeadHex: String,
                          loginId: String, email: String, message: String) {
         Hg.open(dir, OpenOptions.defaults().environment(env).displayName("$owner/$name")).use { hg ->
@@ -27,19 +27,19 @@ object Flow07Guide {
                 .call()
             check(outcome.toString().isNotEmpty())
 
-            // 병합 가능 여부(저장소에 쓰지 않음)
+            // mergeability check (nothing is written to the repository)
             val tr = hg.includingSecret().treeMerge()
                 .setOurs(NodeId.fromHex(targetHex)).setTheirs(NodeId.fromHex(prHeadHex)).call()
             check(tr.toString().isNotEmpty())
 
-            // 병합 미리 보기
+            // merge preview
             val a = NodeId.fromHex(targetHex)
             val b = NodeId.fromHex(prHeadHex)
             val preview = hg.includingSecret().merge().setP1(a).setP2(b)
                 .setAllowAncestorMerge(true).setDryRun(true).call()
             check(preview.toString().isNotEmpty())
 
-            // rebase 가능 여부 미리 보기
+            // preview of whether a rebase is possible
             val g = hg.includingSecret().graft()
                 .setDestination(NodeId.fromHex(targetHex)).setSources(listOf(NodeId.fromHex(prHeadHex)))
                 .setUser(HgUser("$loginId <$email>")).setDate(OffsetDateTime.now())
@@ -48,7 +48,7 @@ object Flow07Guide {
         }
     }
 
-    /** 3.1b 절: branch 캐시 예열과 조회 마감. */
+    /** Section 3.1b: warming the branch cache and bounding query time. */
     fun warmAndDeadline(hg: Hg) {
         val warmed = hg.warmBranchCache().call()
         check(warmed.toString().isNotEmpty())

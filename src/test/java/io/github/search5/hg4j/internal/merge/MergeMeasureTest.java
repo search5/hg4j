@@ -36,9 +36,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 측정용(태그 measure, 기본 test 와 heavyTest 에서 빠짐; {@code gradlew measureTest}, 힙 상한 -Xmx2g): 양쪽이 서로 다른 줄을 바꾼
- * 128 MiB 글 셋(M-5 의 보장 크기, 2026-12-03 에 256 MiB 에서 낮춤)의 병합이 상한 안에서 되는지. 줄 길이만 달리한 두 장면(64바이트 줄 약 200만 줄, 1 MiB 줄 128줄).
- * 최대 힙은 {@code -Pmeasure.gclog=<파일>} 로 켜는 {@code -Xlog:gc} 기록으로 잰다(build.gradle.kts).
+ * Measurement only (tag {@code measure}; excluded from the default test and heavyTest tasks; run with {@code gradlew measureTest}, heap limit -Xmx2g): checks that merging
+ * three 128 MiB files, where the two sides change different lines (the guaranteed size of M-5), stays within the limit. Two scenarios differ only in line length (about 2 million 64-byte lines, 128 lines of 1 MiB).
+ * The peak heap is measured from the {@code -Xlog:gc} log enabled by {@code -Pmeasure.gclog=<file>} (build.gradle.kts).
  */
 class MergeMeasureTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -53,7 +53,7 @@ class MergeMeasureTest {
                         .build()).build());
     }
 
-    /** 줄마다 앞 8자리가 줄 번호라 모든 줄이 서로 다르다. variant 1 은 첫 줄의 첫 글자를, variant 2 는 마지막 줄의 첫 글자를 바꾼다(서로 겹치지 않아 깨끗한 병합). */
+    /** The first 8 characters of each line are its line number, so all lines are distinct. Variant 1 changes the first character of the first line, variant 2 that of the last line (they do not overlap, so the merge is clean). */
     private static FileContent generated(long lineLen, int variant) {
         return () -> new InputStream() {
             long done;
@@ -140,7 +140,7 @@ class MergeMeasureTest {
         run(1L << 20);
     }
 
-    /** 환경 변수 MEASURE_LINE(바이트)이 있을 때만: 임의 줄 길이로 한 번 잰다(줄 수 한도는 기본 8 Mi 줄, MEASURE_MAX_LINES 로 바꿈). */
+    /** Only when the environment variable MEASURE_LINE (bytes) is set: measures once with an arbitrary line length (the line-count limit defaults to 8 Mi lines and can be changed with MEASURE_MAX_LINES). */
     @Test
     @Tag("measure")
     void 줄_길이를_환경_변수로_받는_경우() throws Exception {
@@ -149,7 +149,7 @@ class MergeMeasureTest {
         run(Long.parseLong(v));
     }
 
-    /** M-9: 보장 크기 글의 병합(미리 보기)을 되풀이해도 끝난 뒤의 힙과 열린 파일이 늘지 않는다. */
+    /** M-9: repeating a merge (preview) of guaranteed-size files does not increase the heap or the number of open files after it finishes. */
     @Test
     @Tag("measure")
     void 큰_글_병합을_되풀이해도_힙이_늘지_않는_경우() throws Exception {

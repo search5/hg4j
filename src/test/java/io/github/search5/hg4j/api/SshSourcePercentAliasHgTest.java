@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S10 B-50a(166절 8009): 퍼센트 부호가 든 ssh 원본으로 pull 해 갈라진 bookmark 의 접미 이름을 실제 hg 7.2 와 견준다. 원본 쪽은 풀어서 별칭과
- * 같아지고, 별칭 쪽의 부호는 풀지 않는다.
+ * S10 B-50a: pulls from an ssh source containing percent escapes and compares the suffix name of the divergent bookmark with real hg 7.2.
+ * Percent escapes in the source are decoded so that it matches the alias, while escapes in the alias are not decoded.
  */
 class SshSourcePercentAliasHgTest {
     @Test

@@ -29,8 +29,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S10 B-57 와 S16 E-6(구현 시험 항목, 정답은 S16 {@code decode} 의 pushkey 사례): wire 로 받는 bookmark 이름은 E-5 로 풀어 UTF-8 로
- * 저장하고, 이름 찾기도 푼 값으로 한다. {@code n\xe9w}(ISO-8859-1 바이트)와 {@code n\xc3\xa9w}(UTF-8)는 같은 이름이다.
+ * S10 B-57 and S16 E-6 (implementation test items; the expected values come from the pushkey cases of S16 {@code decode}): a
+ * bookmark name received over the wire is decoded as in E-5 and stored as UTF-8, and name lookups use the decoded value. The
+ * byte strings {@code n\xe9w} (ISO-8859-1) and {@code n\xc3\xa9w} (UTF-8) therefore denote the same name. Uses the S10
+ * {@code repos.tar.xz} bundle; no {@code hg} binary is needed.
  */
 class PushkeyWireNameTest {
     private static final HexFormat HEX = HexFormat.of();
@@ -94,17 +96,17 @@ class PushkeyWireNameTest {
     @Test
     void 저장된_UTF_8_아닌_이름을_UTF_8_키로_지우고_옮긴다() throws Exception {
         with(RAW, (repo, n0, n1) -> {
-            // 지우기: 키는 UTF-8 판
+            // delete: the key is given in its UTF-8 form
             assertThat(pushkey(repo, UTF8, n0, "")).isTrue();
             assertThat(file(repo)).isEmpty();
         });
         with(RAW, (repo, n0, n1) -> {
-            // 옮기기: 키는 원래 바이트, 옮기면 UTF-8 로 다시 쓰이고 같은 이름이 둘 생기지 않는다
+            // move: the key is the original raw bytes; the line is rewritten as UTF-8 and no duplicate name appears
             assertThat(pushkey(repo, RAW, n0, n1)).isTrue();
             assertThat(file(repo)).isEqualTo(line(n1, UTF8));
         });
         with(RAW, (repo, n0, n1) -> {
-            // 옛 값(old)은 node 이므로 바이트 그대로 비교한다: 맞지 않으면 거절
+            // the old value is a node, so it is compared byte for byte; a mismatch is rejected and the file is untouched
             assertThat(pushkey(repo, UTF8, n1, "")).isFalse();
             assertThat(file(repo)).isEqualTo(line(n0, RAW));
         });
@@ -113,13 +115,14 @@ class PushkeyWireNameTest {
     @Test
     void 없는_이름을_지우는_요청은_성공하고_아무것도_바꾸지_않는다() throws Exception {
         with(null, (repo, n0, n1) -> {
-            assertThat(pushkey(repo, RAW, n0, "")).isTrue(); // 지우려는 이름이 없으면 hg 는 성공으로 답한다(S16 E-6)
+            assertThat(pushkey(repo, RAW, n0, "")).isTrue(); // deleting a name that does not exist succeeds in hg (S16 E-6)
             assertThat(pushkey(repo, RAW, "", "")).isTrue();
         });
     }
 
-    // 실제 hg 7.2 관찰(2026-12-04, debugpushkey 지역 길, 파일 순서 둘과 node 배정 둘): 같은 이름이 바이트가 달리 둘(n\xe9w, néw) 저장돼 있으면
-    // 파일의 뒤 줄이 이기고(바이트 형태와 상관없이), 성공한 쓰기는 하나로 합치고, 실패한 요청은 파일을 그대로 둔다.
+    // Behavior observed in a real hg 7.2 (local debugpushkey path, both file orders and both node assignments): when the same
+    // name is stored twice with different bytes (n\xe9w and néw), the later line in the file wins regardless of its byte form,
+    // a successful write collapses them into one line, and a failed request leaves the file unchanged.
 
     private static void dup(Path repo, String rawNode, String utf8Node, boolean rawFirst) throws Exception {
         byte[] a = line(rawNode, RAW);
@@ -134,14 +137,14 @@ class PushkeyWireNameTest {
     void 같은_이름이_둘_저장돼_있으면_파일의_뒤_줄이_이긴다() throws Exception {
         for (boolean rawFirst : new boolean[] {true, false}) {
             with(null, (repo, n0, n1) -> {
-                dup(repo, n0, n1, rawFirst); // 이긴 쪽: rawFirst 면 UTF-8 줄(n1), 아니면 raw 줄(n0)
+                dup(repo, n0, n1, rawFirst); // the winner is the later line: the UTF-8 line (n1) if raw comes first, otherwise the raw line (n0)
                 String winner = rawFirst ? n1 : n0;
                 String loser = rawFirst ? n0 : n1;
                 byte[] before = file(repo);
                 assertThat(pushkey(repo, UTF8, loser, "")).isFalse();
                 assertThat(file(repo)).isEqualTo(before);
                 assertThat(pushkey(repo, UTF8, winner, "")).isTrue();
-                assertThat(file(repo)).isEmpty(); // 둘 다 사라진다
+                assertThat(file(repo)).isEmpty(); // both lines are removed
             });
         }
     }
@@ -149,21 +152,22 @@ class PushkeyWireNameTest {
     @Test
     void 같은_이름이_둘이면_옮기면_한_줄로_합쳐진다() throws Exception {
         with(null, (repo, n0, n1) -> {
-            dup(repo, n0, n1, true); // 이긴 쪽 n1
+            dup(repo, n0, n1, true); // the later (winning) line is n1
             assertThat(pushkey(repo, UTF8, n1, n0)).isTrue();
             assertThat(file(repo)).isEqualTo(line(n0, UTF8));
         });
         with(null, (repo, n0, n1) -> {
             dup(repo, n0, n1, true);
-            assertThat(pushkey(repo, UTF8, n0, n1)).isTrue(); // 이긴 값과 새 값이 같으면 성공, 합치기만 한다
+            assertThat(pushkey(repo, UTF8, n0, n1)).isTrue(); // succeeds when the new value equals the winning value; the lines are only merged into one
             assertThat(file(repo)).isEqualTo(line(n1, UTF8));
         });
     }
 
     @Test
     void 이름의_거절은_깨지는_것만이고_제어문자_NBSP_긴_이름은_hg_처럼_받는다() throws Exception {
-        // R3b1-13: 실제 hg 7.2 의 pushkey 는 \x01, DEL, NBSP(앞뒤), 유니코드 공백, 가운데 \x0b, 5000바이트 이름을 모두 저장한다.
-        // 이 서버가 거절하는 것은 빈 이름, 탭, 줄바꿈, NUL, 앞뒤 ASCII 공백뿐이다(B-57, D-3, V09 의 탭)
+        // R3b1-13: a real hg 7.2 pushkey stores names containing \x01, DEL, a leading or trailing NBSP, a Unicode space, an
+        // embedded \x0b, and a 5000-byte name. This server rejects only an empty name, a tab, a line break, NUL, and a leading
+        // or trailing ASCII space (B-57, D-3, the tab case of V09).
         byte[][] accepted = {{'a', 1, 'b'}, {'a', 0x7f, 'b'}, {(byte) 0xc2, (byte) 0xa0, 'x'}, {'x', (byte) 0xc2, (byte) 0xa0},
             {(byte) 0xe3, (byte) 0x80, (byte) 0x80, 'x'}, {'a', 0x0b, 'b'}, "n".repeat(5000).getBytes(StandardCharsets.US_ASCII)};
         for (byte[] name : accepted) {
@@ -183,7 +187,8 @@ class PushkeyWireNameTest {
 
     @Test
     void 활성_bookmark_파일은_첫_줄만_이름으로_본다() throws Exception {
-        // R3-27, 실제 hg 7.2 관찰: bookmarks.current 의 첫 줄(\n 이나 \r\n 앞)이 활성 이름이고 앞뒤 공백은 떼지 않는다(그러면 어느 이름과도 안 맞음)
+        // R3-27, observed in a real hg 7.2: only the first line of bookmarks.current (up to \n or \r\n) is the active name, and
+        // surrounding spaces are not trimmed (so such a name matches no bookmark and the file is kept)
         String[][] cases = {{"a\n", "gone"}, {"a", "gone"}, {"a\nb\n", "gone"}, {"a\r\n", "gone"}, {" a\n", "kept"}, {"a \n", "kept"},
             {"zzz\n", "kept"}, {"b\n\n", "kept"}};
         for (String[] c : cases) {
@@ -198,7 +203,7 @@ class PushkeyWireNameTest {
         }
     }
 
-    /** B-57a: UTF-8 이 아닌 바이트열은 이름 전체를 바이트마다 한 글자로 풀어 저장한다. 길이에는 한도가 없다. */
+    /** B-57a: a name that is not valid UTF-8 is decoded as a whole, one character per byte, before it is stored; there is no length limit. */
     @Test
     void surrogateLoneAndOverlongSequencesAreDecodedByteByByteAsAWhole() throws Exception {
         String[][] cases = {

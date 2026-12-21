@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S03 C-19a 의 경계 입력(정답에서 뽑은 표)과 구분자 종류(탭, 세로탭, 쪽바꿈)를 직접 확인한다. */
+/** Checks the boundary inputs of S03 C-19a (a table taken from the reference answers) and the kinds of separators (tab, vertical tab, form feed) directly. */
 class ConfigListBoundaryTest {
     private static List<String> parse(String raw) {
         return ConfigValues.parseList(raw);

@@ -32,7 +32,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 L-50, L-64: pull 전체에서 모르는 {@code lfs.url} scheme 은 CONFIG 오류이고 받는 저장소는 그대로다. */
+/** S09 L-50, L-64: during a whole pull an unknown {@code lfs.url} scheme is a CONFIG error and the receiving repository stays unchanged. */
 class LfsUnknownSchemePullTest {
     @Test
     void theWholePullFailsAndNothingIsApplied() throws Exception {

@@ -27,7 +27,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S03 4절: {@code %include} 로 읽은 파일의 줄 모양과 오류 줄 번호. hg 7.2 관찰(2026-12-08)과 같다. */
+/** S03 section 4: the line shapes of a file read through {@code %include} and the line numbers in its errors, matching hg 7.2 observations (2026-12-08). */
 class IncludedFileLineShapesTest {
     private static Path write(Path dir, String name, String latin1) throws IOException {
         return Files.write(dir.resolve(name), latin1.getBytes(StandardCharsets.ISO_8859_1));

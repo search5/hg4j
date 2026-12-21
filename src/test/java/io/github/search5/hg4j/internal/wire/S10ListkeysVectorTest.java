@@ -32,9 +32,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S10 정답 {@code read.json.xz}(422건)의 {@code lk_bookmarks}, {@code lk_phases}, {@code lk_namespaces}: wire 서버의 {@code listkeys} 가
- * 실제 hg 가 같은 저장소(phaseroots, bookmarks, obsstore 를 정답 입력으로 덮어씀)에서 낸 본문과 같다. {@code lk_obsolete} 와 marker 가 있는
- * 저장소의 이름 목록({@code obsolete} 이름 공간)은 obsolete 이름 공간이 marker 교환 스위치에 따라 달라져 견주지 않는다(S10 7.2~7.4; 재생 규약의 건너뛰는 {@code listkeys-obsolete}).
+ * {@code lk_bookmarks}, {@code lk_phases} and {@code lk_namespaces} of the S10 recorded {@code read.json.xz} (422 cases): the wire server's
+ * {@code listkeys} body equals what real hg produced on the same repository (phaseroots, bookmarks and obsstore are overwritten with the
+ * recorded inputs). {@code lk_obsolete}, and the name lists of repositories that have markers ({@code obsolete} namespace), are not compared
+ * because that namespace depends on the marker exchange switch (S10 7.2 to 7.4; the replay convention skips {@code listkeys-obsolete}).
  */
 @Tag("slow")
 class S10ListkeysVectorTest {

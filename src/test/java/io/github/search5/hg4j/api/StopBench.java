@@ -25,9 +25,11 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 확인 지점 비용 측정용 실행 파일(시험이 아님). 사용: {@code StopBench 모드 저장소 반복수 [인자...]} 이고 시스템 속성
- * {@code stop.timeout.s} 가 0 보다 크면 모든 명령에 그 초의 마감을 건다(0 이면 마감 없음). 모드: log-all, range(0..tip), ancestry(0 이 tip 의 조상인가),
- * manifest(개정), diff(개정 두 개, 경로 인자 선택), annotate(경로 개정), status(개정 두 개), cat(개정 경로). 첫 호출(차가운 값)과 이어 부른 값들의 시간(ms)을 한 줄로 찍는다.
+ * Runner for measuring the cost of stop checkpoints (not a test). Usage: {@code StopBench mode repo repeats [args...]}. When the
+ * system property {@code stop.timeout.s} is greater than 0, every command runs under a deadline of that many seconds (0 means no
+ * deadline). Modes: log-all, range (0..tip), ancestry (is 0 an ancestor of tip), manifest (rev), diff (two revs, optional path),
+ * annotate (path rev), status (two revs), cat (rev path). Prints the time in ms of the first call (cold) followed by the later calls
+ * on one line.
  */
 public final class StopBench {
     private StopBench() {}

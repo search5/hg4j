@@ -36,9 +36,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-18(S04, S07): bundle 파일의 {@code bookmarks} 파트와 권고 {@code obsmarkers} 등 덤 파트의 모양. 실제
- * hg 로 만든 bundle2 파일({@code hg bundle -a --type none-v2})을 {@link Bundle2Edit} 로 파트 단위로 고쳐, 빈 저장소에 실제 hg
- * {@code unbundle} 한 결과와 이 라이브러리의 {@code unbundle} 결과(성패, 개정, bookmark, obsolete marker 수)를 견준다.
+ * Read-rule candidate R3b2-18 (S04, S07): the shapes of the {@code bookmarks} part and of extra parts such as an advisory {@code obsmarkers} part in a bundle file. A bundle2 file made by a real
+ * hg ({@code hg bundle -a --type none-v2}) is edited part by part with {@link Bundle2Edit}; the result of a real hg {@code unbundle} into an empty repository is compared with this
+ * library's {@code unbundle} result (outcome, revisions, bookmarks, number of obsolete markers).
  */
 class BundleFilePartShapesHgTest {
     private static Path work;
@@ -120,7 +120,7 @@ class BundleFilePartShapesHgTest {
         m.put("obs-advisory-version-1-only", s -> s.parts().add(part("obsmarkers", new byte[] {1})));
         m.put("obs-mandatory-empty", s -> s.parts().add(part("OBSMARKERS", new byte[0])));
         m.put("obs-mandatory-garbage", s -> s.parts().add(part("OBSMARKERS", new byte[] {1, 2, 3})));
-        // U-S08-10: changegroup 없이 obsmarkers 만 든 bundle
+        // U-S08-10: a bundle that has obsmarkers but no changegroup
         m.put("only-obs-advisory", s -> {
             s.parts().clear();
             s.parts().add(part("obsmarkers", new byte[] {1}));
@@ -200,7 +200,7 @@ class BundleFilePartShapesHgTest {
         assertThat(diffs.toString()).isEmpty();
     }
 
-    /** S04 E-93, S08 R-75a(의 U-S04-8): 파일의 {@code output} 파트 글은 hg 처럼 {@code remote: } 를 붙여 알린다. */
+    /** S04 E-93, S08 R-75a (U-S04-8): text in the {@code output} part of a bundle file is reported with the {@code remote: } prefix, as hg does. */
     @Test
     void outputPartsOfABundleFileAreReportedLikeRealHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

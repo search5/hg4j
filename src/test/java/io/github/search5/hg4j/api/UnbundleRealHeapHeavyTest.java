@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 주입이 아니라 실제로 힙이 모자라는 unbundle. 어느 힙 크기에서 끊겨도 같은 프로세스가 (필요하면 recover 뒤) 다시
- * 쓸 수 있고, 잠금과 journal 이 남지 않으며, 저장소는 실제 hg 의 verify 를 지난다.
+ * Unbundle under genuine heap exhaustion rather than injected exhaustion. Whatever heap size it is cut off at, the same process can
+ * write again (after recover if needed), no lock or journal remains, and the repository passes real hg verify.
  */
 @Tag("heavy")
 class UnbundleRealHeapHeavyTest {
@@ -85,7 +85,7 @@ class UnbundleRealHeapHeavyTest {
         }
     }
 
-    /** 별도 JVM: 인자는 저장소와 bundle. */
+    /** Separate JVM: the arguments are the repository and the bundle. */
     public static void main(String[] args) throws Exception {
         String result = "applied";
         try (Hg hg = Hg.open(Path.of(args[0]))) {
@@ -97,7 +97,7 @@ class UnbundleRealHeapHeavyTest {
                 result = "failed with OutOfMemoryError";
             }
         }
-        // 같은 프로세스의 다음 쓰기: 남은 journal 은 recover 로 치운다
+        // next write in the same process: a leftover journal is cleared by recover
         try (Hg hg = Hg.open(Path.of(args[0]))) {
             if (Files.exists(Path.of(args[0], ".hg", "store", "journal"))) {
                 hg.recover().call();

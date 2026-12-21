@@ -37,7 +37,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 F-75a: nodemap 도킷의 안 쓰는 바이트는 언제나 데이터 길이의 10% 미만이다(넘게 되면 새로 만든다). */
+/** S01 F-75a: the unused bytes of a nodemap docket are always below 10% of the data length (when that would be exceeded, the nodemap is rewritten from scratch). */
 class NodemapAppendRatioHgTest {
     private static OpenOptions options() {
         return OpenOptions.defaults().environment(HgEnvironment.builder()
@@ -64,7 +64,7 @@ class NodemapAppendRatioHgTest {
                             .call().node();
                     for (String name : new String[] {"00changelog.n", "00manifest.n"}) {
                         if (!Files.exists(repo.resolve(".hg/store").resolve(name))) {
-                            continue; // manifest 의 nodemap 은 manifest 가 분리된 뒤에 생긴다
+                            continue; // the manifest's nodemap appears only after the manifest has been split
                         }
                         ByteBuffer d = ByteBuffer.wrap(Files.readAllBytes(repo.resolve(".hg/store").resolve(name)));
                         long length = d.getLong(10);

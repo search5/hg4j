@@ -35,7 +35,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 L-5, L-5a: 사용자 캐시는 서버 기본 끔이고, 켜도 읽기는 저장소에 아무것도 쓰지 않는다. */
+/** S09 L-5, L-5a: the user cache is off by default on a server, and even when on, reading writes nothing to the repository. */
 class LfsUserCacheTest {
     private Path tmp;
 
@@ -89,7 +89,7 @@ class LfsUserCacheTest {
                 .isInstanceOfSatisfying(RepoFormatException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.CONFIG));
     }
 
-    /** 실제 hg 관찰(7.2): 앞의 ~ 만 HOME 으로 확장하고, 상대 경로와 빈 값은 사용자 캐시를 쓰지 않는다. */
+    /** Observed on real hg 7.2: only a leading {@code ~} is expanded to HOME; a relative path or an empty value disables the user cache. */
     @Test
     void usercacheValueExpandsTildeAndRejectsRelativeAndEmpty() throws Exception {
         Map<String, String> env = Map.of("HOME", "/h", "XDG_CACHE_HOME", "/x");
@@ -154,7 +154,7 @@ class LfsUserCacheTest {
         cache.put(oid, new ByteArrayInputStream(data), -1, -1);
         assertThat(LfsObjectDir.locate(repo, cache, oid).fromCache()).isFalse();
 
-        // 저장소가 없고 캐시만 손상: 422 의 경우(L-5)
+        // no repository object and only a damaged cache object: the 422 case (L-5)
         String other = LfsObjectDirTest.sha256(LfsObjectDirTest.b("other"));
         Files.createDirectories(cache.path(other).getParent());
         Files.write(cache.path(other), LfsObjectDirTest.b("broken"));
@@ -188,7 +188,7 @@ class LfsUserCacheTest {
 
     @Test
     void anotherRepositoryObjectIsNotReachableThroughACacheThatIsOff() throws Exception {
-        // 설정 없는 서버: 캐시 폴더에 객체가 있어도 저장소 쪽만 본다(D-14)
+        // a server without configuration only looks at the repository side, even if the cache folder holds the object (D-14)
         Path cacheDir = tmp.resolve("home/.cache/lfs");
         LfsObjectDir cache = LfsObjectDir.at(cacheDir);
         byte[] data = LfsObjectDirTest.b("project A only");
@@ -227,7 +227,7 @@ class LfsUserCacheTest {
                 config("experimental", "lfs.disableusercache", "false", "lfs", "usercache", cacheDir.toString()), Map.of());
     }
 
-    /** R3b3-02(실제 hg 관찰과 같음): 저장소의 객체가 손상이면 캐시의 정상 객체가 있어도 저장소 쪽이 이겨 손상으로 답한다. */
+    /** R3b3-02 (matches observation of real hg): a damaged repository object wins over a good cache object, so the answer is corrupt. */
     @Test
     void aCorruptRepositoryObjectIsNotMaskedByAGoodCacheObject() throws Exception {
         Path cacheDir = tmp.resolve("cache");
@@ -242,12 +242,12 @@ class LfsUserCacheTest {
         try (LfsStore.Opened o = store.open(oid)) {
             assertThat(o.state()).isEqualTo(ObjectState.CORRUPT);
         }
-        // 바르게 다시 올리면 고쳐진다(put-repair)
+        // uploading the correct body again repairs it (put-repair)
         assertThat(store.put(oid, new ByteArrayInputStream(data), data.length, -1).created()).isFalse();
         assertThat(store.state(oid)).isEqualTo(ObjectState.OK);
     }
 
-    /** R3b3-03: 캐시 폴더를 만들 수 없어도(자리에 파일이 있음) 놓기는 성공하고 저장소에 객체가 남는다(캐시에 두는 것은 덤). */
+    /** R3b3-03: when the cache folder cannot be created (a file occupies its place) the put still succeeds and the object stays in the repository; keeping a copy in the cache is a bonus. */
     @Test
     void aCacheThatCannotBeWrittenDoesNotFailThePut() throws Exception {
         Path cacheDir = tmp.resolve("cache-is-a-file");
@@ -260,21 +260,21 @@ class LfsUserCacheTest {
         assertThat(Files.readString(cacheDir)).isEqualTo("not a folder");
     }
 
-    /** R3b3-08: 객체 자리의 이상한 항목가운데 폴더는 입출력 오류(S09 L-26: hg 는 500)이고, 끊어진 링크와 밖으로 가는 링크는 없음이나 손상으로 읽히며 임시 파일은 객체가 아니다. */
+    /** R3b3-08: among odd entries at an object's location, a folder is an I/O error (S09 L-26: hg answers 500), dangling and outward links read as absent or corrupt, and a temporary file is not an object. */
     @Test
     void oddEntriesInTheObjectFolderAreErrorsCorruptOrAbsent() throws Exception {
         LfsStore store = storeWithCache(tmp.resolve("cache"));
-        // 객체 이름의 폴더
+        // a folder named like an object
         String dirOid = LfsObjectDirTest.sha256(LfsObjectDirTest.b("a folder"));
         Files.createDirectories(store.repoDir().path(dirOid));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> store.state(dirOid)).isInstanceOf(java.io.IOException.class);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> store.open(dirOid)).isInstanceOf(java.io.IOException.class);
-        // 끊어진 심볼릭 링크
+        // a dangling symbolic link
         String linkOid = LfsObjectDirTest.sha256(LfsObjectDirTest.b("a dangling link"));
         Files.createDirectories(store.repoDir().path(linkOid).getParent());
         Files.createSymbolicLink(store.repoDir().path(linkOid), tmp.resolve("nowhere"));
         assertThat(store.state(linkOid)).isNotEqualTo(ObjectState.OK);
-        // 저장소 밖 파일로 가는 링크: 내용이 이름의 해시와 같을 때만 객체다(그 밖이면 손상)
+        // a link to a file outside the repository: it is an object only when its content hashes to the name, otherwise it is corrupt
         byte[] data = LfsObjectDirTest.b("outside but equal");
         String outOid = LfsObjectDirTest.sha256(data);
         Path outside = tmp.resolve("outside.bin");
@@ -282,7 +282,7 @@ class LfsUserCacheTest {
         Files.createDirectories(store.repoDir().path(outOid).getParent());
         Files.createSymbolicLink(store.repoDir().path(outOid), outside);
         assertThat(store.state(outOid)).isEqualTo(ObjectState.CORRUPT);
-        // 임시 파일은 객체로 보지 않는다
+        // a temporary file is not treated as an object
         String tmpOid = LfsObjectDirTest.sha256(LfsObjectDirTest.b("only a temp file"));
         Files.createDirectories(store.repoDir().path(tmpOid).getParent());
         Files.write(store.repoDir().path(tmpOid).getParent().resolve("tmp-0123456789abcdef"), LfsObjectDirTest.b("x"));

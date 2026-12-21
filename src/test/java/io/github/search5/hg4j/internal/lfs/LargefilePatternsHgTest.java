@@ -32,9 +32,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code largefiles.patterns} 의 모양 종류와 오류(S09 G-13, R3b2-23)를 실제 hg 의 {@code hg add} 와 견준다: 같은 값을 줄 때
- * hg 가 large 로 둔 파일 집합이 {@link LargefileRules} 의 판정과 같고, hg 가 거절하는 모양(정규식 오류, 읽을 수 없는 목록 파일)은 우리도
- * 설정 오류로 거절한다.
+ * Compares the pattern kinds and error cases of {@code largefiles.patterns} (S09 G-13, R3b2-23) with {@code hg add} of
+ * a real hg: for the same value, the set of files hg stores as largefiles equals the verdict of
+ * {@link LargefileRules}, and a pattern hg rejects (an invalid regular expression, an unreadable list file) is also
+ * rejected here as a configuration error.
  */
 class LargefilePatternsHgTest {
     private static final String[] PATHS = {"a.jpg", "b.txt", "sub/c.jpg"};

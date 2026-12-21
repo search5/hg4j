@@ -33,7 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 실제 hg 와 견주는 조회 시험. */
+/** Query tests compared against real hg. */
 class TQueryHgTest {
     private Path root;
 
@@ -73,7 +73,7 @@ class TQueryHgTest {
         return NodeId.fromHex(hg(d, "log", "--hidden", "-r", rev, "-T", "{node}").trim());
     }
 
-    /** 내려받는 동안 다른 프로세스(hg)가 커밋하고 push 해도 이미 연 흐름은 처음 내용 그대로다. */
+    /** While a download is in progress, even if another process (hg) commits and pushes, an already opened stream keeps its original content. */
     @Test
     void anOpenStreamKeepsItsContentWhileAnotherProcessWritesAndPushes() throws Exception {
         Path d = init("r");
@@ -98,7 +98,7 @@ class TQueryHgTest {
         }
     }
 
-    /** obsolete marker 가 여러 겹(amend 를 거듭)인 이력의 annotate 기원은 hg 와 같다. */
+    /** The annotate origin for a history with several layers of obsolete markers (repeated amend) matches hg. */
     @Test
     void annotateAfterRepeatedAmendsNamesTheSameOriginsAsHg() throws Exception {
         Path d = init("r");
@@ -116,7 +116,7 @@ class TQueryHgTest {
         }
     }
 
-    /** 서로 다른 저장소(fork)의 criss-cross 이력에서 status 와 diff 본문이 hg 와 같다. */
+    /** In a criss-cross history across different repositories (fork), the status and diff bodies match hg. */
     @Test
     void crissCrossStatusAndDiffAcrossAForkEqualHg() throws Exception {
         Path d = init("r");
@@ -136,7 +136,7 @@ class TQueryHgTest {
         hg(root, "clone", "-q", d.toString(), fork.toString());
         hg(fork, "up", "-q", "-r", "3");
         commit(fork, "e", "e\n", "fork only");
-        // hg 의 답은 두 이력을 한 저장소에 모아 얻는다
+        // hg's answer is obtained by gathering both histories into one repository
         Path both = root.resolve("both");
         hg(root, "clone", "-q", d.toString(), both.toString());
         hg(both, "pull", "-q", "-f", fork.toString());

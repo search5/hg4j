@@ -1,4 +1,4 @@
-# 보이는 obsolete(북마크로 붙들림) X -> 숨김 Y -> 보이는 Z, 그리고 보이는 obsolete -> 숨김 successor (저장소 r9).
+# A visible obsolete X (pinned by a bookmark) -> hidden Y -> visible Z, and a visible obsolete -> hidden successor (repository r9).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; rm -rf $B/r9; cp -r $B/r.pristine $B/r9; cd $B/r9
 n() { H --hidden log -r $1 -T '{node}'; }
 for i in 1 2 3; do H update -q 1; echo w$i > w$i; H add w$i; H commit -q -d "$((1050+i)) 0" -m w$i; done      # 33(X) 34(Y) 35(Z)

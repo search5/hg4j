@@ -29,7 +29,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 믿지 않는 소유자의 {@code .hg/hgrc} 를 통째로 무시하면 WARNING 알림이 나온다(S03 C-23, 설계 HgEvent: kind=untrusted-config, 경로 없음). */
+/** Ignoring an {@code .hg/hgrc} owned by an untrusted owner as a whole raises a WARNING notice (S03 C-23, design HgEvent: kind=untrusted-config, no path). */
 class UntrustedConfigEventTest {
     private static List<HgEvent> open(Path repo, String displayName, Map<String, String> env) throws Exception {
         List<HgEvent> events = new CopyOnWriteArrayList<>();
@@ -44,7 +44,7 @@ class UntrustedConfigEventTest {
         Path repo = work.resolve("r");
         Hg.init().setDirectory(repo).setOptions(OpenOptions.defaults().environment(
                 HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "")).build())).call().close();
-        Path foreign = Path.of("/etc/hosts"); // 다른 소유자(root)의 읽을 수 있는 파일
+        Path foreign = Path.of("/etc/hosts"); // a readable file owned by another owner (root)
         assumeTrue(Files.isReadable(foreign) && !Files.getOwner(foreign).getName().equals(Files.getOwner(work).getName()),
                 "다른 소유자의 읽을 수 있는 파일이 없다");
         Files.deleteIfExists(repo.resolve(".hg/hgrc"));

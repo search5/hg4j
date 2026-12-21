@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import vectors.Json;
 
-/** S09 6절(LFS HTTP 서버)의 구현 시험 항목: 정답이 정하지 않은 경계와 보강(batch 본문, 상한, chunked, 캐시, 동시 PUT 등). */
+/** Implementation tests for S09 section 6 (the LFS HTTP server): boundaries and additions the reference leaves unspecified, such as the batch body, size limits, chunked bodies, the cache and concurrent PUTs. */
 class S09LfsHttpRulesTest {
     private static final String BATCH = "/.git/info/lfs/objects/batch";
     private static final String LFSJSON = "application/vnd.git-lfs+json";
@@ -61,7 +61,7 @@ class S09LfsHttpRulesTest {
         return (Map<String, Object>) Json.parse(new String(r.body(), StandardCharsets.UTF_8));
     }
 
-    // ------------------------------------------------------------------ batch 요청 검사
+    // ------------------------------------------------------------------ batch request validation
 
     @Test
     void batchRequestChecks() throws Exception {
@@ -185,7 +185,7 @@ class S09LfsHttpRulesTest {
             assertThat(r.status()).isEqualTo(200);
             assertThat((List<?>) json(r).get("objects")).hasSize(200_000);
 
-            // 같은 oid 를 10만 번: 해시는 한 번만 확인하고 응답은 중복 그대로(L-26a)
+            // The same oid 100,000 times: the hash is verified once and the response keeps the duplicates as sent (L-26a)
             String oid = S09Support.oid(A);
             StringBuilder rep = new StringBuilder("{\"operation\":\"download\",\"objects\":[");
             for (int i = 0; i < 100_000; i++) {
@@ -200,7 +200,7 @@ class S09LfsHttpRulesTest {
         }
     }
 
-    // ------------------------------------------------------------------ batch 내용
+    // ------------------------------------------------------------------ batch content
 
     @Test
     void batchContentRules() throws Exception {
@@ -232,8 +232,9 @@ class S09LfsHttpRulesTest {
     }
 
     /**
-     * 한 batch 가 해시를 계산하는 객체 바이트 합의 상한 {@code lfsBatchVerifyMaxBytes}. 기본은 제한 없음.
-     * 넘기는 객체는 그 객체의 {@code error}(코드 429)이고 응답 전체는 200 이다. 없는 객체와 이미 본 같은 oid 는 값을 치르지 않는다.
+     * {@code lfsBatchVerifyMaxBytes} caps the total bytes of objects whose hash one batch may compute; the default is
+     * unlimited. An object that would exceed the cap gets its own {@code error} (code 429) while the response as a whole
+     * stays 200. Missing objects and repeats of an oid already seen do not count against the budget.
      */
     @Test
     void batchVerifyBudgetAnswersAPerObjectErrorOnceExceeded() throws Exception {
@@ -271,7 +272,7 @@ class S09LfsHttpRulesTest {
         }
     }
 
-    /** L-26b: 상한을 넘긴 객체 뒤의 더 작은 객체는 남은 몫 안이면 답을 받고, upload 연산도 있는 객체의 해시를 확인하므로 같은 상한이 걸린다. */
+    /** L-26b: a smaller object after one that exceeded the cap is still answered if it fits in the remaining budget, and the {@code upload} operation also verifies the hash of an existing object, so the same cap applies to it. */
     @Test
     void batchVerifyBudgetStillServesASmallerObjectAndAppliesToUpload() throws Exception {
         byte[] tiny = "tiny\n".getBytes(StandardCharsets.UTF_8);
@@ -364,11 +365,11 @@ class S09LfsHttpRulesTest {
             byte[] big = new byte[101];
             java.util.Arrays.fill(big, (byte) 'x');
             String oid = S09Support.oid(big);
-            // 선언 길이가 상한을 넘으면 본문을 읽지 않고 413: 본문을 보내지 않고 쓰기 쪽만 닫아도 답한다
+            // A declared length above the limit gets 413 without reading the body: the server answers even when no body is sent and only the write side is closed
             RawHttp.Response r = S09Support.raw(fx.port(), "PUT " + objUrl(oid) + " HTTP/1.1\r\nContent-Length: 101", null);
             assertThat(r.status()).isEqualTo(413);
             assertThat(put(fx.port(), oid, big).status()).isEqualTo(413);
-            // chunked 는 읽는 양이 상한을 넘는 순간 멈춘다
+            // A chunked body stops being read the moment the amount read exceeds the limit
             ByteArrayOutputStream chunked = new ByteArrayOutputStream();
             for (int i = 0; i < 3; i++) {
                 chunked.writeBytes("32\r\n".getBytes());
@@ -473,7 +474,7 @@ class S09LfsHttpRulesTest {
         }
     }
 
-    // ------------------------------------------------------------------ 사용자 캐시
+    // ------------------------------------------------------------------ user cache
 
     private static String cacheRc(boolean enabled) {
         return S09Support.LFS_RC.replace("lfs.disableusercache = true", "lfs.disableusercache = " + !enabled) + "[lfs]\nusercache = {usercache}\n";
@@ -489,14 +490,14 @@ class S09LfsHttpRulesTest {
     @Test
     void theUserCacheIsOffByDefaultAndNeverLinkedByReads() throws Exception {
         String oid = S09Support.oid(NEW);
-        // 기본(끔): 다른 곳 캐시에만 있는 객체는 나가지 않는다
+        // Default (off): an object that exists only in a cache elsewhere is never served
         try (S09Fx fx = S09Fx.start("lfs", cacheRc(false))) {
             putCache(fx, NEW, false);
             assertThat(RawHttp.get(fx.port(), objUrl(oid)).status()).isEqualTo(404);
             RawHttp.Response b = batch(fx.port(), "{\"operation\":\"download\",\"objects\":[{\"oid\":\"" + oid + "\",\"size\":18}]}");
             assertThat(String.valueOf(json(b).get("objects"))).contains("404");
         }
-        // 켬: 캐시에서 바로 응답하되 저장소에는 아무것도 쓰지 않는다. 읽기 전용으로 막은 저장소에서도 된다
+        // On: the object is served straight from the cache and nothing is written to the repository, so it works even on a repository made read-only
         try (S09Fx fx = S09Fx.start("lfs", cacheRc(true))) {
             putCache(fx, NEW, false);
             String before = S06Scenes.stateHash(fx.repo);
@@ -522,7 +523,7 @@ class S09LfsHttpRulesTest {
             assertThat(Files.getLastModifiedTime(fx.repo.resolve(".hg/store/lfs/objects")).toMillis()).isEqualTo(mtime);
             assertThat(Files.exists(S09Support.objectFile(fx.repo, oid))).isFalse();
         }
-        // 켠 서버의 캐시에만 있는 손상 객체는 422
+        // A corrupt object present only in the cache of a server with the cache enabled yields 422
         try (S09Fx fx = S09Fx.start("lfs", cacheRc(true))) {
             putCache(fx, NEW, true);
             assertThat(RawHttp.get(fx.port(), objUrl(oid)).status()).isEqualTo(422);
@@ -571,7 +572,7 @@ class S09LfsHttpRulesTest {
         }
     }
 
-    /** 본문 읽기 중 입출력 오류(청크 길이 선언보다 일찍 끊김)는 500 이 아니라 400 이어야 한다. 선언 길이 방식은 끝을 정상 끝으로 보므로 이 길만 오류를 낸다. */
+    /** An I/O error while reading the body (the connection ends before a declared chunk length is satisfied) must give 400, not 500. A body with a declared Content-Length treats an early end as a normal end, so only the chunked path raises this error. */
     @Test
     void aBatchBodyCutInsideAChunkAnswersExactly400() throws Exception {
         try (S09Fx fx = S09Fx.start("lfs", S09Support.LFS_RC)) {

@@ -31,10 +31,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 비정상 종료가 남긴 {@code store/hg4j-stream-*} 스냅샷 폴더는 다음 스냅샷을 만들 때와 recover 때 지운다. 쓰이는 중인
- * 스냅샷(표지 파일의 파일 잠금을 쥔 것)은 지우지 않는다.
+ * Verifies that {@code store/hg4j-stream-*} snapshot folders left behind by an abnormal exit are removed when the next snapshot is created and during recover.
+ * A snapshot that is still in use (one holding the file lock on its marker file) is never removed.
  */
-@SuppressWarnings("try") // 스냅샷은 닫을 때 지워지는 것이 목적이다
+@SuppressWarnings("try") // snapshots are intentionally opened only to be removed on close
 // S04 E-61c (1), (2)
 class StreamSnapshotCleanupTest {
     private static List<String> snapshotDirs(Path store) throws Exception {
@@ -43,7 +43,7 @@ class StreamSnapshotCleanupTest {
         }
     }
 
-    /** 죽은 프로세스가 남긴 모양: 표지 파일에 아무도 잠금을 쥐지 않은 폴더(하드 링크 파일 하나 포함). */
+    /** Recreates what a dead process leaves behind: a snapshot folder whose marker file is locked by nobody, holding one hard-linked file. */
     private static void leaveStale(Path store, String name, boolean withMarker) throws Exception {
         Path dir = Files.createDirectory(store.resolve("hg4j-stream-" + name));
         Files.createLink(dir.resolve("0"), store.resolve("00changelog.i"));
@@ -52,7 +52,7 @@ class StreamSnapshotCleanupTest {
         }
     }
 
-    /** 다른 프로세스에서 표지 파일의 잠금을 얻을 수 있는가(얻을 수 있으면 그 프로세스의 정리가 폴더를 지운다). */
+    /** Returns whether another process can acquire the lock on the marker file (if it can, that process's cleanup would delete the folder). */
     private static boolean anotherProcessCanLock(Path marker) throws Exception {
         Process p = new ProcessBuilder("python3", "-I", "-c",
                 "import fcntl,sys\nf=open(sys.argv[1],'r+b')\ntry: fcntl.lockf(f,fcntl.LOCK_EX|fcntl.LOCK_NB)\nexcept OSError: sys.exit(3)",
@@ -62,7 +62,7 @@ class StreamSnapshotCleanupTest {
         return rc == 0;
     }
 
-    /** 같은 JVM 의 정리가 쓰이는 중인 표지를 열었다 닫아도 OS 잠금이 풀리지 않고 유지된다. */
+    /** Opening and closing an in-use marker during cleanup in the same JVM does not release the OS-level lock. */
     @Test
     void cleaningInTheSameProcessKeepsTheMarkerLockOfALiveSnapshot() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -86,7 +86,7 @@ class StreamSnapshotCleanupTest {
         }
     }
 
-    /** 다른 JVM: 표준 입력이 닫힐 때까지 recover(저장소 잠금 아래의 정리)를 되풀이한다. */
+    /** Runs in another JVM: repeats {@code recover} (cleanup under the repository lock) until standard input is closed. */
     public static final class Cleaner {
         public static void main(String[] args) throws Exception {
             RepoLayout layout = OpenRepo.open(Path.of(args[0]), HgEnvironment.builder().build()).layout();
@@ -95,7 +95,7 @@ class StreamSnapshotCleanupTest {
                 try {
                     System.in.readAllBytes();
                 } catch (java.io.IOException e) {
-                    // 끝낸다
+                    // stdin closed: stop
                 }
                 stop.set(true);
             });
@@ -106,7 +106,7 @@ class StreamSnapshotCleanupTest {
             int overlapped = 0;
             while (!stop.get() && System.nanoTime() < end) {
                 if (!snapshotDirs(layout.storeDir()).isEmpty()) {
-                    overlapped++; // 상대의 스냅샷이 있는 동안 도는 정리
+                    overlapped++; // a cleanup round that ran while the other process held a snapshot
                 }
                 Recovery.recover(layout, 30_000);
                 if (rounds++ == 0) {
@@ -140,7 +140,7 @@ class StreamSnapshotCleanupTest {
                     try (StreamClone.Snapshot s = StreamClone.snapshot(layout, false, 30_000)) {
                         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
                         s.writeV1(out);
-                        Thread.sleep(5); // 상대의 정리가 겹칠 틈
+                        Thread.sleep(5); // leaves time for the other process's cleanup to overlap
                         assertThat(out.size()).isGreaterThan(0);
                     }
                 }
@@ -172,7 +172,7 @@ class StreamSnapshotCleanupTest {
             RepoLayout layout = OpenRepo.open(repo, HgEnvironment.builder().build()).layout();
             Path store = layout.storeDir();
             leaveStale(store, "dead0001", true);
-            leaveStale(store, "dead0002", false); // 표지가 없는 옛 모양도 낡은 것으로 본다
+            leaveStale(store, "dead0002", false); // a legacy folder without a marker is also treated as stale
             assertThat(snapshotDirs(store)).hasSize(2);
             try (StreamClone.Snapshot live = StreamClone.snapshot(layout, false, 5000)) {
                 assertThat(snapshotDirs(store)).as("낡은 둘은 사라지고 지금 것만").hasSize(1);
@@ -192,7 +192,7 @@ class StreamSnapshotCleanupTest {
         }
     }
 
-    /** 다른 JVM: 스냅샷을 연 채 표준 출력에 알리고 기다린다(죽임을 당한다). */
+    /** Runs in another JVM: opens a snapshot, signals on standard output, and waits until it is killed. */
     public static final class Holder {
         public static void main(String[] args) throws Exception {
             RepoLayout layout = OpenRepo.open(Path.of(args[0]), HgEnvironment.builder().build()).layout();
@@ -203,7 +203,7 @@ class StreamSnapshotCleanupTest {
         }
     }
 
-    /** 스냅샷을 쥔 프로세스가 {@code kill -9} 로 죽으면 남은 폴더를 다음 정리가 지우고, 살아 있는 동안은 지우지 않는다. */
+    /** If a process holding a snapshot dies from {@code kill -9}, the next cleanup removes its folder; while the process is alive the folder is kept. */
     @Test
     void theFolderOfAKilledProcessIsRemovedByTheNextCleaning() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

@@ -38,10 +38,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 M-6: 힙({@code -Xmx256m})보다 큰 300 MiB 파일의 새 개정을 squash, graft 가 쓴다(부모가 달라 새 filelog 개정이 필요하지만 내용은
- * 원본 개정 그대로이고 읽어서 정할 것이 없다: M-5 (e)). 128 MiB 를 넘는 글이라 힙에 올리면 {@code RESOURCE} 로 거절되던 입력이다. 내용을 원본
- * 개정에서 흘려 해시하고 흘려 쓰며(임시 파일 없음, M-10), 결과는 실제 hg {@code verify} 가 깨끗하고 내용의 SHA-256 이 원본과 같다. LFS 저장소는
- * 객체 폴더로 흘려 놓는다.
+ * S13 M-6: squash and graft write new revisions of a 300 MiB file, larger than the heap ({@code -Xmx256m}). The parents differ,
+ * so a new filelog revision is needed, but its content is the source revision unchanged and nothing has to be decided by
+ * reading (M-5 (e)). Being over 128 MiB, it is an input that would be rejected with {@code RESOURCE} if loaded on the heap. The
+ * content is hashed and written as a stream from the source revision (no temporary file, M-10); the result passes a real hg
+ * {@code verify} cleanly and the SHA-256 of the content equals the source's. An LFS repository streams the content into the object folder.
  */
 class MergeBigNewRevisionHeavyTest {
     private static final HgUser USER = new HgUser("t <t@x>");

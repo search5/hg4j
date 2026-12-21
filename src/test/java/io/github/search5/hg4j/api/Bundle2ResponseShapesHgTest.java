@@ -38,10 +38,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-10, R3b2-11(S08 R-59 등): 원격(가짜 서버)이 getbundle 에 비정상 bundle2 응답을 줄 때. 실제 hg 서버 앞의
- * {@link TamperProxy} 가 진짜 응답을 파트로 풀어({@link Bundle2Edit}) 파트를 중복하거나, 순서를 바꾸거나, 파트 인자(nbchanges,
- * version, targetphase 등)와 phase-heads 내용을 바꾼다. 같은 변조를 실제 hg 7.2 클라이언트와 이 라이브러리의 pull 에 주어 성패, 받은 개정과
- * 단계, verify 를 견준다. 우리가 hg 보다 엄격한 곳은 {@link #STRICTER} 에 이유와 함께 적는다.
+ * Read-rule candidates R3b2-10 and R3b2-11 (S08 R-59 and others): the remote (a fake server) answers getbundle with an abnormal bundle2 response. A {@link TamperProxy} in front of a real hg server
+ * splits the genuine response into parts ({@link Bundle2Edit}) and duplicates parts, reorders them, or changes part parameters (nbchanges,
+ * version, targetphase, and so on) and the phase-heads content. The same tampering is served to a real hg 7.2 client and to this library's pull, and the outcome (success or failure), the received revisions,
+ * their phases, and verify are compared. Cases where this library is stricter than hg are listed with the reason in {@link #STRICTER}.
  */
 class Bundle2ResponseShapesHgTest {
     private static Path work;
@@ -72,7 +72,7 @@ class Bundle2ResponseShapesHgTest {
 
     private static Path partialClone(String name) throws Exception {
         Path dst = work.resolve("dst-" + name);
-        // 이름이 up- 으로 시작하면 이미 모두 받은 저장소(받을 새 개정이 없는 pull), 아니면 앞 두 개정만 가진 저장소
+        // A name starting with up- uses a repository that already has everything (a pull with nothing new), otherwise a repository that has only the first two revisions
         List<String> a = new ArrayList<>(List.of("clone", "-q"));
         if (!name.substring(2).startsWith("up-")) {
             a.addAll(List.of("-r", "1"));
@@ -134,7 +134,7 @@ class Bundle2ResponseShapesHgTest {
     private static Map<String, UnaryOperator<byte[]>> cases() {
         Map<String, UnaryOperator<byte[]>> m = new LinkedHashMap<>();
         m.put("ok", edit(s -> { }));
-        // R3b2-10: 파트 중복, 순서
+        // R3b2-10: duplicated and reordered parts
         m.put("changegroup-twice", edit(s -> {
             Bundle2Edit.P c = find(s, "CHANGEGROUP").copy();
             c.id = 9;
@@ -173,7 +173,7 @@ class Bundle2ResponseShapesHgTest {
             c.payload = new byte[] {1, 2, 3};
             s.parts().add(c);
         }));
-        // R3b2-10: 인자
+        // R3b2-10: part parameters
         for (String n : new String[] {"0", "1", "3", "99", "-1", "x", "", "9999999999999999999", "+1", "01", "1_0", " 1", "1 ", "0x1", "1.0", "1e2", "-0", "1__0", "_1"}) {
             m.put("nbchanges-" + (n.isEmpty() ? "empty" : n), edit(s -> find(s, "CHANGEGROUP").set("nbchanges", n)));
         }
@@ -184,7 +184,7 @@ class Bundle2ResponseShapesHgTest {
         for (String n : new String[] {"0", "1", "2", "3", "-1", "x", "", "-2", "-3", "-4", "4", "+1", "01", "1_0", " 1", "1 ", "99999999999", "1.0"}) {
             m.put("targetphase-" + (n.isEmpty() ? "empty" : n), edit(s -> find(s, "CHANGEGROUP").set("targetphase", n)));
         }
-        // R3b2-11: phase-heads 내용
+        // R3b2-11: phase-heads content
         String unknown = "ee".repeat(20);
         m.put("ph-unknown-node", edit(s -> find(s, "PHASE-HEADS").payload = rec(1, node(unknown))));
         m.put("ph-unknown-node-public", edit(s -> find(s, "PHASE-HEADS").payload = rec(0, node(unknown))));

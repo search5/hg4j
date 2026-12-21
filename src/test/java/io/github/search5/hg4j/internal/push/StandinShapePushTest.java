@@ -34,7 +34,7 @@ import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S07 R-121a: largefiles 를 쓰는 서버는 모양이 틀린 standin(앞뒤 ASCII 공백 밖의 값이 40자 해시가 아닌 것)을 거절한다. */
+/** S07 R-121a: a server that uses largefiles rejects a malformed standin, that is, one whose content outside surrounding ASCII whitespace is not a 40-character hash. */
 class StandinShapePushTest {
     private static final byte[] OBJECT = "large\n".getBytes(StandardCharsets.US_ASCII);
 

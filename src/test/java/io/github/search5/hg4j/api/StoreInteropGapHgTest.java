@@ -50,7 +50,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * 저장소, 트랜잭션, 설정의 상호 운용에서 V26 이 넣지 않은 경로. 실제 hg 7.2 를 블랙박스로 부른다.
+ * Paths that V26 did not cover in the interoperation of store, transaction and configuration. Calls a real hg 7.2 as a black box.
  */
 class StoreInteropGapHgTest {
     private static final HgUser USER = new HgUser("t <t@e>");
@@ -106,7 +106,7 @@ class StoreInteropGapHgTest {
         Files.writeString(repo.resolve("a"), "a\n");
         Files.write(repo.resolve("big"), random(90_000, 1));
         hg(repo, "--config", slow, "ci", "-qAm", "one", "-d", "0 0");
-        Files.write(repo.resolve("big"), random(200_000, 2)); // 128 KiB 를 넘어 inline 에서 나뉜다
+        Files.write(repo.resolve("big"), random(200_000, 2)); // larger than 128 KiB, so it is split out of the inline revlog
         hg(repo, "--config", slow, "ci", "-qm", "two", "-d", "1 0");
         hg(repo, "--config", slow, "bookmark", "mk");
         assertThat(repo.resolve(".hg/store/data/big.d")).exists();
@@ -136,9 +136,9 @@ class StoreInteropGapHgTest {
         assertThat(cat.out()).isEqualTo(random(210_000, 3));
     }
 
-    // ---- 325: pull 중 죽음과 bookmark, phase 가 바뀐 pull 의 rollback
+    // ---- 325: death during pull, and rollback of a pull that changed bookmarks and phases
 
-    /** {@code .hg} 의 파일 내용(캐시, dirstate, undo, journal, 잠금 제외). */
+    /** Contents of the files in {@code .hg} (excluding caches, dirstate, undo, journal and locks). */
     private static Map<String, String> state(Path repo) throws IOException {
         Map<String, String> out = new TreeMap<>();
         Path hgdir = repo.resolve(".hg");
@@ -233,7 +233,7 @@ class StoreInteropGapHgTest {
         hg(dst, "verify", "-q");
     }
 
-    // ---- 326: HGRCPATH 여러 항목과 덮어쓰기
+    // ---- 326: several HGRCPATH entries and overrides
 
     @Test
     void HGRCPATH_의_여러_항목을_hg_config_와_같은_순서로_읽는다() throws Exception {
@@ -263,7 +263,7 @@ class StoreInteropGapHgTest {
         }
     }
 
-    // ---- 496: treemanifest 번들은 거절하고 meta/ 를 만들지 않는다
+    // ---- 496: a treemanifest bundle is refused and no meta/ is created
 
     @Test
     void treemanifest_번들은_거절하고_저장소가_그대로다() throws Exception {
@@ -284,7 +284,7 @@ class StoreInteropGapHgTest {
         assertThat(dst.resolve(".hg/store/meta")).doesNotExist();
     }
 
-    // ---- 497: 분리 전환 중의 훅과 undo 의 권한
+    // ---- 497: hooks and undo permissions while converting inline to split storage
 
     private Path[] smallThenBig() throws Exception {
         Path src = work.resolve("src2");

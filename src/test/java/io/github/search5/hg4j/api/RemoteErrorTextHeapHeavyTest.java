@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 상한(기본 64 MiB)에 가까운 원격 오류 글을 -Xmx256m 에서 받아도 {@code OutOfMemoryError} 가 아니라 라이브러리 예외로 끝난다. */
+/** Receiving a remote error text close to the limit (default 64 MiB) under -Xmx256m ends with a library exception rather than an {@code OutOfMemoryError}. */
 @Tag("heavy")
 class RemoteErrorTextHeapHeavyTest {
     @Test
@@ -50,7 +50,7 @@ class RemoteErrorTextHeapHeavyTest {
                     o.write(line);
                 }
             } catch (IOException closed) {
-                // 받는 쪽이 끊었다
+                // the receiving side hung up
             }
         });
         s.start();

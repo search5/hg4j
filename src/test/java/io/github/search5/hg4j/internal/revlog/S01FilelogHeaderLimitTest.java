@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-35 (2026-12-06 SP-i 추가): 메타데이터 머리(`\1\n` 으로 시작해 다음 `\1\n` 까지)가 16 MiB 를 넘으면
- * `filelog metadata header is too long` 으로 거절한다. 끝맺은 머리가 한도를 넘는 경우(`\1\n` 가 17 MiB 뒤에 있음)의 거절을 단언한다.
- * 끝맺지 않은 머리와 끝맺은 머리 모두 `content`, `metadata` 가 같은 오류로 거절한다.
+ * S01 F-35: a metadata header (starting with `\1\n` and running to the next `\1\n`) longer than 16 MiB is rejected with
+ * `filelog metadata header is too long`. Asserts the rejection for a terminated header over the limit (the closing `\1\n` sits 17 MiB in).
+ * Both an unterminated and a terminated header make `content` and `metadata` fail with the same error.
  */
 class S01FilelogHeaderLimitTest {
     private Path dir;

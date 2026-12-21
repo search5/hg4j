@@ -1,4 +1,4 @@
-# 환경 시험(ENV) 이미지: 실제 OpenSSH sshd, JRE 21, hg 7.2.6(표준판)와 7.2.6(Rust 확장; hg help rust 의 pip 설치 방법).
+# Image for the environment tests (ENV): a real OpenSSH sshd, JRE 21, hg 7.2.6 (standard build) and hg 7.2.6 with the Rust extensions (installed via pip as described in `hg help rust`).
 FROM eclipse-temurin:21-jre
 RUN apt-get update && apt-get install -y --no-install-recommends openssh-server openssh-client python3-venv python3-dev gcc libc6-dev cargo \
  && rm -rf /var/lib/apt/lists/*

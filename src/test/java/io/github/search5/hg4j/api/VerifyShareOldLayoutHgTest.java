@@ -35,9 +35,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * share 와 옛 배치(store 없음, fncache 없음, dotencode 없음)에서 손상한 저장소의 {@code verify} 결과가 실제
- * hg 7.2 와 같은 대상을 가리키고, 배치와 share 가 보고를 바꾸지 않는다(S15 V-8c; 개정 번호와
- * 글은 보정 지표라 hg 와 견주지 않는다).
+ * For a damaged repository in a share and in the legacy layout (no store, no fncache, no dotencode), the {@code verify} result points
+ * at the same targets as real hg 7.2, and neither the layout nor share changes the report (S15 V-8c; revision numbers and message text
+ * are derived indicators and are not compared with hg).
  */
 class VerifyShareOldLayoutHgTest {
     private static final List<String> LAYOUTS = List.of("default", "share", "nostore", "nofncache", "nodotencode");

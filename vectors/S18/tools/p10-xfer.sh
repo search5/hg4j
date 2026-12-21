@@ -1,4 +1,4 @@
-# 전송 명령과 범위: bundle --all, clone, pull, push 에서 숨김 changeset 이 넘어가는지.
+# Transfer commands and scope: whether bundle --all, clone, pull and push carry hidden changesets across.
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 echo "# 전송 명령과 --hidden (hg 7.2, 저장소 r 사본)" >> $OUT
 cnt() { H -R "$1" log --hidden -T '.' 2>/dev/null | wc -c; }

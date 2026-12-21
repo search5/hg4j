@@ -36,8 +36,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 시험 담당 T-WIRE: 잠금 대기 중 서버 요청 스레드 중단과 SSH 및 {@code hg serve} 교차 동시 push(419번). 시간을 재고 외부
- * 데몬을 쓰므로 직렬이다.
+ * T-WIRE: interruption of a server request thread that is waiting for the repository lock, and concurrent pushes
+ * crossing SSH and {@code hg serve} (item 419). The tests measure time and use an external daemon, so they run
+ * serially.
  */
 @Tag("serial")
 @SuppressWarnings("try")
@@ -68,9 +69,9 @@ class TwireRaceTest {
         return repo;
     }
 
-    // ------------------------------------------------------------------ 400: 중단
+    // ------------------------------------------------------------------ 400: interruption
 
-    /** 저장소 잠금을 다른 스레드에서 쥔다. */
+    /** Holds the repository lock from another thread. */
     private static final class Holder implements AutoCloseable {
         private final CountDownLatch have = new CountDownLatch(1);
         private final CountDownLatch go = new CountDownLatch(1);
@@ -96,7 +97,7 @@ class TwireRaceTest {
         }
     }
 
-    /** 잠금을 기다리는 서버 스레드(스택에 {@code RepoLock.acquire} 가 있는 것)를 찾아 중단한다. */
+    /** Finds the server thread that is waiting for the lock (one with {@code RepoLock.acquire} on its stack) and interrupts it. */
     private static boolean interruptLockWaiter(Future<?> client) throws InterruptedException {
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < end && !client.isDone()) {
@@ -119,7 +120,7 @@ class TwireRaceTest {
         try (Holder held = new Holder(repo.resolve(".hg/store/lock"))) {
             Future<S06Scenes.Run> push = ex.submit(() -> hg(dir, client, cfg, "-R", client.toString(), "push", url));
             assertThat(interruptLockWaiter(push)).as(tag + " 잠금을 기다리는 서버 스레드").isTrue();
-            // 기본 대기 한도 600초를 채우지 않고 곧 끝난다
+            // The push ends promptly instead of waiting out the default 600 second lock timeout
             S06Scenes.Run r = push.get(60, TimeUnit.SECONDS);
             String all = r.out() + r.err();
             System.out.println("T-WIRE 400 " + tag + " code=" + r.code() + " " + all.lines().filter(l -> l.contains("abort") || l.contains("remote:"))
@@ -130,7 +131,7 @@ class TwireRaceTest {
             ex.shutdownNow();
         }
         assertThat(log(dir, repo)).as(tag + " 저장소 불변").isEqualTo(before);
-        // 중단 뒤에도 서버는 다음 push 를 받는다
+        // After the interruption the server still accepts the next push
         ok(hg(dir, client, cfg, "-R", client.toString(), "push", url), tag + " 다시 push");
         assertThat(log(dir, repo)).hasSize(before.size() + 1);
     }
@@ -163,7 +164,7 @@ class TwireRaceTest {
         }
     }
 
-    // ------------------------------------------------------------------ 419: 동시 push
+    // ------------------------------------------------------------------ 419: concurrent pushes
 
     private record Race(S06Scenes.Run a, S06Scenes.Run b) {
         int successes() {
@@ -197,7 +198,7 @@ class TwireRaceTest {
         }
     }
 
-    /** 첫 라운드는 force 없이(하나만 이김), 다음 라운드는 {@code -f}(둘 다 반영). */
+    /** The first round pushes without force (only one push wins); the next round uses {@code -f} (both pushes land). */
     private static void raceRounds(Path dir, Path repo, List<List<String>> cfgs, String[] urls, String tag) throws Exception {
         for (int round = 0; round < 4; round++) {
             boolean force = round % 2 == 1;
@@ -218,7 +219,7 @@ class TwireRaceTest {
                 String all = lost.out() + lost.err();
                 assertThat(all.contains("remote repository changed while pushing") || all.contains("repository changed while")
                         || all.contains("push creates new remote head")).as("진 쪽의 거절\n" + all).isTrue();
-                // 시험의 hg 는 --traceback 이라 보통의 abort 도 역추적을 찍는다
+                // The test's hg runs with --traceback, so even an ordinary abort prints a traceback; only an "unknown exception" is a failure
                 assertThat(all).doesNotContain("unknown exception");
             }
             assertThat(log(dir, repo)).as(tag + " round " + round).hasSize(before.size() + r.successes());
@@ -237,7 +238,7 @@ class TwireRaceTest {
         }
     }
 
-    /** 실제 {@code hg serve} 와 우리 서버가 같은 저장소 폴더를 함께 쓰는 경쟁: 두 구현의 잠금이 서로를 막아야 한다. */
+    /** A race where a real {@code hg serve} and this library's server use the same repository directory: the locks of the two implementations must exclude each other. */
     @Test
     void concurrentPushesThroughRealHgServeAndOurServerOnTheSameRepository() throws Exception {
         assumeThat(Files.isExecutable(Path.of(BIN))).isTrue();

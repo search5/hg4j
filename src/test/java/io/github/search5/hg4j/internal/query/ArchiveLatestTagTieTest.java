@@ -28,7 +28,10 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S11 A-7, A-7a: 최근 태그의 동률(수와 T 시각이 같음)은 N 과 무관하게 p1 을 따른다. 정답은 같은 저장소의 실제 {@code hg archive}. */
+/**
+ * S11 A-7, A-7a: a tie for the latest tag (same distance and same T timestamp) follows p1 regardless of N. The expected values come
+ * from a real {@code hg archive} run on the same repository, so the tests need hg and are skipped without it.
+ */
 class ArchiveLatestTagTieTest {
     private static void commit(Path r, String file) throws Exception {
         Files.writeString(r.resolve(file), file + "\n");
@@ -39,7 +42,7 @@ class ArchiveLatestTagTieTest {
         return TestHg.run(r, "log", "-r", ".", "-T", "{node}").out().trim();
     }
 
-    /** 가지 하나: T_k, {@code .hgtags} 커밋, 뒤 커밋 {@code after} 개. 끝 node 와 태그 줄을 돌려준다. */
+    /** Builds one branch: commit T_k, a {@code .hgtags} commit, then {@code after} further commits. Returns the tip node and the tag line. */
     private static String[] branch(Path r, int k, int after) throws Exception {
         TestHg.run(r, "up", "-qC", "0");
         commit(r, "t" + k);
@@ -55,7 +58,7 @@ class ArchiveLatestTagTieTest {
     @Test
     void aTieFollowsTheFirstParent() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
-        // {가지 1 의 뒤 커밋 수, 가지 2 의 뒤 커밋 수}
+        // {number of commits after the tag on branch 1, number of commits after the tag on branch 2}
         int[][] shapes = {{0, 0}, {1, 0}, {0, 1}};
         List<String> failures = new ArrayList<>();
         for (int[] shape : shapes) {
@@ -87,7 +90,7 @@ class ArchiveLatestTagTieTest {
         assertThat(failures).isEmpty();
     }
 
-    /** A-7a 의 128장면 전부(앞/뒤 커밋 0~1, T 시각 0/100, p1)를 실제 {@code hg archive} 와 견준다(7106). */
+    /** Compares all 128 scenes of A-7a (0 or 1 commits before and after the tag, T timestamp 0 or 100, p1) with a real {@code hg archive}. */
     @Test
     @org.junit.jupiter.api.Tag("slow")
     void allScenesOfTheTieRuleMatchHg() throws Exception {

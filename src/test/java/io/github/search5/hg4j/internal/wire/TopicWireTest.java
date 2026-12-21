@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S17 U7: topic 목록 명령(RT-23~RT-28, RT-32, RT-62, RT-63). 정답은 실제 hg 7.2 에서 관찰한 값이며 시험에 적혀 있고,
- * 저장소는 실제 hg 로 만든다.
+ * S17 U7: the topic list command (RT-23 to RT-28, RT-32, RT-62, RT-63). The expected values were observed on real hg 7.2 and are
+ * written into the tests; the repositories are built with real hg.
  */
 class TopicWireTest {
     private Path work;

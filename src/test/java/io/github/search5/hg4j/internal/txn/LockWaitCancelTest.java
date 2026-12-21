@@ -47,11 +47,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 잠금 대기 중의 취소와 마감, 안내(S02 A-11, A-13; N3): 다른 스레드가 잠금을 쥔 동안 기다리는 모든 획득 지점이 같은 통로로 취소와
- * 마감을 듣고, {@code ui.timeout.warn} 안내와 얻음 이벤트를 낸다. 시간을 재므로 직렬이다.
+ * Cancellation, deadline and notice while waiting for a lock (S02 A-11, A-13; N3): every acquisition point that waits while another thread holds the lock hears cancellation and
+ * deadline through the same channel, and emits the {@code ui.timeout.warn} notice and the acquired event. It measures time, so it runs serially.
  */
 @Tag("serial")
-@SuppressWarnings("try") // 잠금을 쥔 스레드는 닫을 때 놓는 것이 목적이다
+@SuppressWarnings("try") // the lock-holding thread exists only to release the lock when closed
 class LockWaitCancelTest {
     private Path root;
     private Path repo;
@@ -59,7 +59,7 @@ class LockWaitCancelTest {
     private Hg hg;
     private NodeId tip;
 
-    /** 잠금을 다른 스레드에서 쥔다. {@link #release()} 하거나 닫으면 놓는다. */
+    /** Holds a lock on another thread. Released by {@link #release()} or by closing. */
     private static final class Holder implements AutoCloseable {
         private final CountDownLatch have = new CountDownLatch(1);
         private final CountDownLatch go = new CountDownLatch(1);
@@ -99,7 +99,7 @@ class LockWaitCancelTest {
             join();
         }
 
-        /** 놓고 스레드가 끝나기를 기다린다. */
+        /** Releases the lock and waits for the thread to finish. */
         void join() {
             go.countDown();
             try {
@@ -110,7 +110,7 @@ class LockWaitCancelTest {
         }
     }
 
-    /** 얼마 뒤에 취소를 알리는 감시자. */
+    /** A watcher that signals cancellation after a delay. */
     private static final class Monitor implements HgProgressMonitor {
         final AtomicBoolean cancel = new AtomicBoolean();
 
@@ -200,7 +200,7 @@ class LockWaitCancelTest {
         return events.stream().map(e -> e.attributes().get("lock.kind") + ":" + e.message().split(" ")[0]).toList();
     }
 
-    // ---- 가장 바닥: 잠금 한 개
+    // ---- lowest level: a single lock
     @Test
     void repoLockStopsWaitingAsSoonAsCancelledAndNeverBeforeAnyoneAsked() throws Exception {
         Path lock = root.resolve("l");
@@ -218,10 +218,10 @@ class LockWaitCancelTest {
             assertThatThrownBy(() -> RepoLock.acquire(lock, -1, -1, null, cancel::get)).isInstanceOfSatisfying(TxnException.class,
                     e -> assertThat(e.kind()).isEqualTo(HgErrorKind.CANCELLED));
             assertThat((System.nanoTime() - t0) / 1_000_000).isBetween(100L, 3000L);
-            // 취소가 없으면 기다림 한도까지 기다리고 LOCKED
+            // without a cancellation it waits up to the wait limit and ends LOCKED
             assertThatThrownBy(() -> RepoLock.acquire(lock, 100, -1, null, () -> false)).isInstanceOfSatisfying(TxnException.class,
                     e -> assertThat(e.kind()).isEqualTo(HgErrorKind.LOCKED));
-            // 잠금이 비어 있으면 취소 요청이 이미 있어도 얻는다(기다림 중에만 듣는다)
+            // an unheld lock is acquired even if a cancellation request already exists (cancellation is heard only while waiting)
             h.join();
             try (RepoLock l = RepoLock.acquire(lock, 0, -1, null, () -> true)) {
                 assertThat(l).isNotNull();
@@ -229,7 +229,7 @@ class LockWaitCancelTest {
         }
     }
 
-    // ---- phase, bookmark 가 잠금 대기 중에 듣는다
+    // ---- phase and bookmark listen while waiting for a lock
     @Test
     void phaseAndBookmarkHearCancelWhileWaitingForLocksAndLeaveTheRepositoryAlone() throws Exception {
         String before = phaseroots();
@@ -238,7 +238,7 @@ class LockWaitCancelTest {
                 Monitor m = new Monitor();
                 m.cancelLater(200);
                 long t0 = System.nanoTime();
-                if (held.equals(storeLock())) { // 로컬 phase 명령은 작업 폴더 잠금을 얻지 않는다(S02 A-16a): 저장소 잠금을 쥐었을 때만 기다린다
+                if (held.equals(storeLock())) { // a local phase command does not take the working directory lock (S02 A-16a): it waits only when the store lock is held
                     assertThat(kindOf(() -> hg.phase().setRevisions(List.of(tip)).setPhase(Phase.SECRET).setProgressMonitor(m).call()))
                             .isEqualTo(HgErrorKind.CANCELLED);
                     assertThat((System.nanoTime() - t0) / 1_000_000).as("마감 600초를 기다리지 않고 취소가 닿는다").isLessThan(5000);
@@ -251,13 +251,13 @@ class LockWaitCancelTest {
         assertThat(phaseroots()).isEqualTo(before);
         assertThat(Files.exists(repo.resolve(".hg/bookmarks"))).isFalse();
         assertThat(Files.exists(repo.resolve(".hg/store/journal"))).isFalse();
-        // 잠금은 새 쓰기를 막지 않는다
+        // the lock does not block a new write
         hg.bookmark().setName("x").setTarget(tip).call();
     }
 
     @Test
     void phaseAndBookmarkDeadlinePassingWhileWaitingIsTimeoutNotLocked() throws Exception {
-        try (Holder h = new Holder(storeLock())) { // 로컬 phase 명령은 저장소 잠금만 얻는다(S02 A-16a)
+        try (Holder h = new Holder(storeLock())) { // a local phase command takes only the store lock (S02 A-16a)
             assertThat(kindOf(() -> hg.phase().setRevisions(List.of(tip)).setPhase(Phase.SECRET).setTimeout(Duration.ofMillis(300)).call()))
                     .isEqualTo(HgErrorKind.TIMEOUT);
         }
@@ -305,7 +305,7 @@ class LockWaitCancelTest {
         }
     }
 
-    // ---- 훅 묶음 없이 잠금을 얻던 곳들도 같은 안내와 취소
+    // ---- places that acquired locks without a hook bundle also give the same notice and cancellation
     @Test
     void forkAndVerifyAnnounceAndHearCancelWhileWaiting() throws Exception {
         try (Holder h = new Holder(storeLock())) {
@@ -319,7 +319,7 @@ class LockWaitCancelTest {
             assertThat(waitEvents()).as("기다리기 시작하자마자 한 번씩, 얻지 못했으므로 얻음은 없음").containsExactly("lock:waiting", "lock:waiting");
         }
         events.clear();
-        // 잠깐 기다리다 얻으면 안내 뒤 얻음
+        // acquiring after a short wait: notice, then acquired
         Holder h2 = new Holder(storeLock());
         new Thread(() -> {
             try {
@@ -359,11 +359,11 @@ class LockWaitCancelTest {
                 }
                 h.release();
             }).start();
-            // 서명 바이트의 모양은 이 시험이 보는 것이 아니다: 잠금을 얻은 뒤의 거절이든 성공이든 안내는 이미 나갔다
+            // the shape of the signature bytes is not what this test checks: whether it is rejected or succeeds after the lock is acquired, the notice has already gone out
             try {
                 SignCommit.local(open, 5000, false, List.of(tip.toBytes()), List.of(new byte[] {(byte) 0x88, 1, 0}));
             } catch (java.io.IOException expected) {
-                // 모양이 맞지 않는 서명
+                // a malformed signature
             }
             assertThat(waitEvents()).containsExactly("wlock:waiting", "wlock:got");
         }
@@ -378,7 +378,7 @@ class LockWaitCancelTest {
         }
     }
 
-    // ---- 잠금 훅(S03 H-25a, U-S03-9): 대기 전에 한 번
+    // ---- lock hooks (S03 H-25a, U-S03-9): once, before waiting
     private Hg hookedHg(Path counts, Duration lockTimeout) throws Exception {
         Files.writeString(repo.resolve(".hg/hgrc"),
                 "[hooks]\nprewlock.count = echo wlock >> " + counts + "\nprelock.count = echo lock >> " + counts + "\n");
@@ -388,7 +388,7 @@ class LockWaitCancelTest {
     @Test
     void lockHooksRunOnceBeforeWaitingEvenWhenTheWaitSucceedsOrTimesOut() throws Exception {
         Path counts = root.resolve("counts");
-        // 대기 끝에 얻는 경우: 훅은 한 번씩만
+        // acquiring at the end of the wait: each hook runs once
         try (Hg lib = hookedHg(counts, Duration.ofSeconds(30)); Holder h = new Holder(wlock())) {
             new Thread(() -> {
                 try {
@@ -402,20 +402,20 @@ class LockWaitCancelTest {
         }
         assertThat(Files.readAllLines(counts)).containsExactly("wlock", "lock");
         Files.delete(counts);
-        // wlock 을 남이 쥐고 시간이 지나면: prewlock 만 한 번 돌고 거절
+        // when someone else holds wlock and time passes: only prewlock runs once, then rejection
         try (Hg lib = hookedHg(counts, Duration.ofMillis(300)); Holder h = new Holder(wlock())) {
             assertThatThrownBy(() -> ProcSupport.libCommit(lib, lib.tip().call(), "w2.txt", "w2\n", null)).isInstanceOfSatisfying(HgException.class,
                     e -> assertThat(e.kind()).isEqualTo(HgErrorKind.LOCKED));
         }
         assertThat(Files.readAllLines(counts)).containsExactly("wlock");
         Files.delete(counts);
-        // store lock 만 남이 쥐면: prewlock, prelock 이 모두 돈 뒤 거절
+        // when someone else holds only the store lock: prewlock and prelock both run, then rejection
         try (Hg lib = hookedHg(counts, Duration.ofMillis(300)); Holder h = new Holder(storeLock())) {
             assertThatThrownBy(() -> ProcSupport.libCommit(lib, lib.tip().call(), "w3.txt", "w3\n", null)).isInstanceOfSatisfying(HgException.class,
                     e -> assertThat(e.kind()).isEqualTo(HgErrorKind.LOCKED));
         }
         assertThat(Files.readAllLines(counts)).containsExactly("wlock", "lock");
-        // 취소로 끝나도 훅은 한 번씩만
+        // even when ending by cancellation each hook runs once
         Files.delete(counts);
         try (Hg lib = hookedHg(counts, Duration.ofSeconds(30)); Holder h = new Holder(storeLock())) {
             Monitor m = new Monitor();
@@ -426,12 +426,12 @@ class LockWaitCancelTest {
         assertThat(Files.readAllLines(counts)).as("로컬 phase 명령은 prelock 만 한 번(S03 H-26c)").containsExactly("lock");
     }
 
-    // ---- stream bundle 의 잠금 대기는 ui.timeout, lockTimeout 을 따른다(331번; 이전에는 고정 30초)
+    // ---- the lock wait of a stream bundle follows ui.timeout and lockTimeout (previously a fixed 30 seconds)
     @Test
     void streamBundleLockWaitFollowsTheConfiguredTimeoutInsteadOfAFixedThirtySeconds() throws Exception {
         io.github.search5.hg4j.transport.BundleSpec stream = io.github.search5.hg4j.transport.BundleSpec.parse("none-v2;stream=v2");
         Path out = root.resolve("s.hg");
-        // 응용 한도(lockTimeout)가 더 작으면 그것
+        // the application limit (lockTimeout) wins when smaller
         try (Hg lib = Hg.open(repo, OpenOptions.defaults().environment(env().limits(HgLimits.builder()
                 .lockTimeout(Duration.ofMillis(600)).build()).build())); Holder h = new Holder(storeLock())) {
             long t0 = System.nanoTime();
@@ -439,7 +439,7 @@ class LockWaitCancelTest {
                     e -> assertThat(e.kind()).isEqualTo(HgErrorKind.LOCKED));
             assertThat((System.nanoTime() - t0) / 1_000_000L).as("lockTimeout 600ms 를 따름").isLessThan(10_000);
         }
-        // 저장소 설정 ui.timeout 이 더 작으면 그것
+        // the repository setting ui.timeout wins when smaller
         Files.writeString(repo.resolve(".hg/hgrc"), "[ui]\ntimeout = 1\n");
         try (Hg lib = Hg.open(repo, OpenOptions.defaults().environment(env().build())); Holder h = new Holder(storeLock())) {
             long t0 = System.nanoTime();

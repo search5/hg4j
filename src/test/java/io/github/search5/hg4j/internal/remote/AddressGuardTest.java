@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** 연결 전 주소 검사(S08 R-30, R-30a): 기본 거절표, 응용의 허용, 거절 대역, 검사기. */
+/** Pre-connection address checks (S08 R-30, R-30a): the default rejection table, application-supplied allowances, rejected ranges, and the checker itself. */
 class AddressGuardTest {
     private static AddressGuard defaults() {
         return new AddressGuard(AddressPolicy.defaults());

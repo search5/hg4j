@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S11 정답 archive 중 메타 파일 {@code .hg_archival.txt} 의 글(meta_only 행, 그 밖 archive 행의 메타 구성원). */
+/** The text of the metadata file {@code .hg_archival.txt} in the S11 archive vectors: the meta_only rows and the metadata member of every other archive row. */
 class S11ArchiveMetaVectorTest {
     @Test
     void metaTextOfAllArchiveRows() throws Exception {
@@ -36,7 +36,7 @@ class S11ArchiveMetaVectorTest {
             String want = null;
             for (Object m : members) {
                 if (m instanceof String text) {
-                    want = text; // meta_only 행은 메타 글만 담는다
+                    want = text; // a meta_only row holds nothing but the metadata text
                 } else if (((String) ((Map<?, ?>) m).get("name")).endsWith(".hg_archival.txt")) {
                     want = (String) ((Map<?, ?>) m).get("text");
                 }
@@ -54,7 +54,7 @@ class S11ArchiveMetaVectorTest {
             } catch (QueryException e) {
                 got = "err " + e.kind();
             }
-            // 정답 rand* 의 일부는 tag 와 같은 이름의 bookmark 기준으로 센 hg 의 버그다(S11 A-7, 2026-12-08): 그 한 줄만 다를 수 있다
+            // Some of the rand* vectors reflect an hg bug that counts changessincelatesttag against a bookmark with the same name as the tag (S11 A-7); only that one line may differ
             String since = "changessincelatesttag: [0-9]+";
             boolean sinceOnly = String.valueOf(row.get("repo")).startsWith("rand") && want != null
                     && got.replaceAll(since, "").equals(want.replaceAll(since, ""));

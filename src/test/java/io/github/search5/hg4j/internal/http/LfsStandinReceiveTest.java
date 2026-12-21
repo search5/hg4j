@@ -29,7 +29,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 G-18: LFS 로 저장된 standin 을 받는 검사는 standin 객체와 large file 둘 다를 본다. */
+/** S09 G-18: the check applied when receiving a standin stored through LFS looks at both the standin object and the large file. */
 class LfsStandinReceiveTest {
     private static final String BIG = "the large content\n";
 
@@ -61,14 +61,14 @@ class LfsStandinReceiveTest {
                     .resolve(object.getFileName().toString());
             Path large;
             try (var s = Files.list(src.resolve(".hg/largefiles"))) {
-                // 같은 폴더의 작업 사본 dirstate 가 먼저 나열될 수 있으므로(파일 시스템마다 순서가 다름) 객체 이름만 고른다
+                // the working-copy dirstate in the same directory may be listed first (order depends on the file system), so pick only the object name
                 large = s.filter(p -> p.getFileName().toString().matches("[0-9a-f]{40}")).findFirst().orElseThrow();
             }
             try (Hg hg = Hg.open(srv);
                     var c = new MiniContainer(S06HttpVectorTest.buildServer(hg, Map.of("enforce", 1L, "anon", 1L))::service)) {
-                // standin 객체가 없음
+                // standin object missing
                 assertThat(push(c.port(), bundle)).contains("lfs object").contains(".hglf/a.big");
-                // standin 객체는 있고 large file 이 없음
+                // standin object present but large file missing
                 Files.createDirectories(target.getParent());
                 Files.copy(object, target);
                 assertThat(push(c.port(), bundle)).contains("largefile object").contains("a.big");
@@ -83,7 +83,7 @@ class LfsStandinReceiveTest {
         }
     }
 
-    /** bundle 파일을 push 요청 몸통으로: 답할 수 있는 것을 알리는 {@code replycaps} 파트를 앞에 둔다. */
+    /** Turns a bundle file into a push request body, with a leading {@code replycaps} part announcing what can be answered. */
     private static byte[] asPush(byte[] file) {
         Bundle2Edit.Stream s = Bundle2Edit.parse(file);
         Bundle2Edit.P caps = new Bundle2Edit.P();

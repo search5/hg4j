@@ -40,8 +40,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-66(구현 시험 항목, 정답 없음): {@code fncache} 가 없는 배치에서 파일 이름이 OS 한도(255바이트)를 넘는 경로는 커밋할 수 없다. 오류로
- * 하고 부분 쓰기를 남기지 않는다. {@code fncache} 가 있는 배치는 해시 이름으로 저장하므로 같은 경로를 커밋할 수 있다.
+ * S01 F-66 (no reference vectors): in a layout without {@code fncache}, a path whose file name exceeds the OS limit (255 bytes)
+ * cannot be committed. The commit fails with an error and leaves no partial writes. A layout with {@code fncache} stores such names
+ * under a hashed file name, so the same path can be committed there. Skipped without hg.
  */
 class NameLimitRulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -97,7 +98,7 @@ class NameLimitRulesTest {
             assertThat(snapshot(dir)).as("부분 쓰기 없음").isEqualTo(before);
             assertThat(dir.resolve(".hg/store/journal")).doesNotExist();
             assertThat(dir.resolve(".hg/journal")).doesNotExist();
-            // 짧은 이름은 같은 저장소에서 된다
+            // A short name still commits in the same repository
             commit(dir, "short.txt");
             TestHg.Out v = TestHg.run(dir, "verify", "-q");
             assertThat(v.rc()).as(v.out()).isZero();
@@ -131,9 +132,15 @@ class NameLimitRulesTest {
     }
 
     /**
-     * 실제 hg 7.2 관찰(2026-12-03, 이름 `a`×n 을 커밋): fncache 없는 두 배치에서 n = 252, 253 은 커밋되고 254, 255 는
-     * `File name too long`(저장 파일 이름이 `이름 + .i` 라서 255바이트 한도)으로 거절되며 저장소는 verify 를 통과한다.
-     * store 배치에서 대문자 A 는 `_a` 두 바이트로 부호화되어 126개는 되고 127개는 거절된다(store 없는 배치는 부호화가 없어 127개도 된다, 254개부터 거절). 기본 배치(fncache)는 253~255, 대문자 127 도 받는다.
+     * Boundary check against behavior observed from the real hg 7.2 when committing a file named `a` repeated n times. In the two layouts
+     * without fncache, n = 252 and 253 commit, while 254 and 255 are rejected with `File name too long` (the stored file name is the
+     * name plus `.i`, so the 255-byte limit applies), and the repository still passes verify. In the store layout an upper-case `A` is
+     * encoded as the two bytes `_a`, so 126 of them commit and 127 are rejected; in the layout without a store there is no encoding, so
+     * 127 upper-case letters also commit and rejection starts at 254. The default layout (with fncache) accepts all of these names.
+     *
+     * @param expectLimit whether this layout enforces the file-name limit
+     * @param encodesCase whether upper-case letters are encoded into two bytes in this layout
+     * @param initConfig the {@code --config} values passed to {@code hg init}
      */
     private void boundary(boolean expectLimit, boolean encodesCase, String... initConfig) throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -162,7 +169,7 @@ class NameLimitRulesTest {
         }
     }
 
-    /** 이어지는 커밋: 앞 개정을 부모로 쓴다(같은 이름들이 한 저장소에 쌓인다). */
+    /** Follow-up commit on the {@code default} branch, so that all the names accumulate in one repository. */
     private static void commitOn(Path dir, String path) throws Exception {
         try (Hg hg = Hg.open(dir, options())) {
             hg.commit().setParent(new ParentSpec.Branch(new io.github.search5.hg4j.BranchName("default"))).setUser(USER).setMessage("m").setDate(WHEN)

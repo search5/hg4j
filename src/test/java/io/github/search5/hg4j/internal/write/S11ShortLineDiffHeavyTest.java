@@ -37,9 +37,11 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * S11 DF-30~DF-33: 줄이 극단적으로 짧은 큰 파일(4바이트 줄 약 6700만 개, 256 MiB)의 diff 가 {@code -Xmx256m} 에서 어느 설정으로도
- * {@code OutOfMemoryError} 를 내보내지 않는다. 기본 상한이면 크기로 "너무 큼", 줄 수 상한만 있으면 줄 수로, 상한이 모두 없으면 힙이 실제로
- * 모자라 {@code HEAP} 으로 답한다(그 뒤에도 JVM 은 계속 쓸 수 있다).
+ * S11 DF-30 to DF-33: a diff of a very large file made of extremely short lines (about 67 million 4-byte lines, 256 MiB) never
+ * lets an {@code OutOfMemoryError} escape under {@code -Xmx256m}, whatever the limits. With the default limits the file is
+ * reported as too large by size; with only a line-count limit it is reported by line count; with no limits at all the heap
+ * really runs out and the result is {@code HEAP}, after which the JVM is still usable. The repository is created with
+ * {@link RepoBuilder}, which runs {@code hg init}; tagged {@code heavy}.
  */
 @Tag("heavy")
 class S11ShortLineDiffHeavyTest {
@@ -59,6 +61,7 @@ class S11ShortLineDiffHeavyTest {
         return (DiffBody.TooLarge) got.get(0).body();
     }
 
+    /** A diff of 4-byte lines reports a limit kind under every limit setting instead of throwing {@code OutOfMemoryError}. */
     @Test
     void fourByteLinesNeverEscapeAsOutOfMemory() throws Exception {
         RepoBuilder b = new RepoBuilder();

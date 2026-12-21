@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Json;
 import vectors.Vectors;
 
-/** 정답 {@code cmdinfo} 38건: 명령 이름 판정(W-1)과 쓰기 분류(W-2)가 공개 {@link WireCommands} 에 연결되어 있다. */
+/** The 38 recorded {@code cmdinfo} cases: the command-name decision (W-1) and the write classification (W-2) are wired to the public {@link WireCommands}. */
 class WireCmdInfoTest {
     @Test
     void cmdinfoVectors() throws Exception {

@@ -44,8 +44,8 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 원격의 LFS batch 응답이 비정상이어도 객체 받기의 실패일 뿐이고 pull 을 취소하지 않는다. 응답을 바이트
- * 그대로 보내려고 {@code HttpServer} 대신 소켓을 쓴다.
+ * An abnormal LFS batch response from the remote only fails the fetch of the objects; it does not cancel the pull. A socket is used
+ * instead of {@code HttpServer} so that the response can be sent byte for byte.
  */
 class LfsAbnormalBatchResponseTest {
     private static final byte[] BODY = "hello lfs".getBytes(StandardCharsets.UTF_8);
@@ -75,7 +75,7 @@ class LfsAbnormalBatchResponseTest {
         return "http://127.0.0.1:" + server.getLocalPort();
     }
 
-    /** 요청 줄을 받아 응답 바이트를 만드는 서버. 응답 하나를 보내고 연결을 닫는다. */
+    /** A server that reads a request line and builds the response bytes. It sends one response and closes the connection. */
     private void serve(Function<String, byte[]> answer) {
         Thread t = new Thread(() -> {
             while (!server.isClosed()) {
@@ -97,7 +97,7 @@ class LfsAbnormalBatchResponseTest {
                     out.flush();
                     s.shutdownOutput();
                 } catch (IOException e) {
-                    // 닫는 중이거나 상대가 먼저 끊음
+                    // closing, or the peer hung up first
                 }
             }
         });

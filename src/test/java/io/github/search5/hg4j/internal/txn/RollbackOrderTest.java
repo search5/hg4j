@@ -36,9 +36,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * A-38: 되돌리기(rollback, recover, 중단)는 changelog 색인을 <b>가장 먼저</b> 이전 길이로 자른다. 그러지 않고 {@code phaseroots} 같은 사본을 먼저
- * 복원하면 되돌리는 도중에 읽는 쪽이 새 changeset 을 옛 phase(root 가 없는 공개)로 본다(secret 이 공개로 새는 틈). 시스템 호출 순서를
- * {@code strace -y} 로 기록해 색인을 자르는 호출이 어떤 사본 복원보다 앞서는지 본다(결정적 시험; 동시 읽기 시험은 {@code ConcurrentReadRollbackTest}).
+ * A-38: a rollback (rollback, recover, abort) truncates the changelog index to its previous length <b>first</b>. If copies such as {@code phaseroots} were restored first,
+ * a reader during the rollback would see the new changeset with the old phase (public because no root exists), which would leak a secret changeset as public. The system-call order is
+ * recorded with {@code strace -y} and the test checks that the call truncating the index precedes every copy restore (a deterministic test; the concurrent-read test is {@code ConcurrentReadRollbackTest}).
  */
 @Tag("serial")
 class RollbackOrderTest {
@@ -64,7 +64,7 @@ class RollbackOrderTest {
         SafeFiles.deleteTree(root);
     }
 
-    /** 변경 호출만 모은 strace 기록의 줄(경로가 보이도록 {@code -y}). */
+    /** Lines of the strace record limited to changing calls ({@code -y} so that paths are visible). */
     private List<String> trace(String childMode) throws Exception {
         Path log = root.resolve("trace.log");
         List<String> cmd = new ArrayList<>(List.of("strace", "-f", "-qq", "-y", "-o", log.toString(), "-e", "trace=" + ProcSupport.MUTATING));
@@ -91,7 +91,7 @@ class RollbackOrderTest {
     @Test
     void rollbackTruncatesTheChangelogIndexBeforeRestoringPhaserootsOrBookmarks() throws Exception {
         List<String> t = trace("rollback");
-        // 색인을 자르는 호출: 경로가 보이는 fd 의 ftruncate(또는 자르기 대신 이름 바꾸기로 새 파일을 끼우는 호출)
+        // the call that truncates the index: ftruncate on an fd whose path is visible (or a rename that swaps in a new file instead of truncating)
         int index = firstIndex(t, "ftruncate(", "truncate(");
         int phaseroots = firstIndex(t, "phaseroots");
         int bookmarks = firstIndex(t, "/.hg/bookmarks");

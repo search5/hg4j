@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S04 의 시험 공백: E-2, E-27, E-36, E-44a, E-81. 입력 bundle 은 E-44a 를 뺀 시험에서는 실제 hg 7.2 가 만들고, E-44a 는 {@code BundleMaker} 가 만든다. */
+/** Covers S04 test gaps E-2, E-27, E-36, E-44a and E-81. The input bundles are produced by a real hg 7.2, except for E-44a, which uses bundles produced by {@code BundleMaker}. */
 class GaptS04RulesTest {
     private static void hg(Path cwd, String... args) throws Exception {
         TestHg.Out o = TestHg.run(cwd, args);

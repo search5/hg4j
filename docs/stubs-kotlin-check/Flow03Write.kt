@@ -16,7 +16,7 @@ import io.github.search5.hg4j.write.Landing
 import io.github.search5.hg4j.write.ParentSpec
 import io.github.search5.hg4j.Phase
 
-/** 흐름 5~8: 태그, bookmark, 병합 dry-run, 병합 커밋, squash, rebase, 커밋. */
+/** Flows 5-8: tags, bookmarks, merge dry-run, merge commit, squash, rebase, commit. */
 object Flow03Write {
     fun makeTag(hg: Hg, tag: String, node: NodeId, base: NodeId, author: String, msg: String, bm: String) =
         hg.tag().setNames(listOf(tag)).setTarget(node)

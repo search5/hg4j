@@ -37,9 +37,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * 1 GiB 객체의 올리기가 중간에 끊길 때와 동시에 올라올 때(작은 규모는 S06 T-57, V14). LFS 객체(PUT, sha256)와 largefile(putlfile, sha1)을
- * JVM {@code -Xmx256m} 에서 의사 난수열로 흘려 보낸다(시험도 객체를 힙에 모으지 않는다). 규칙: 끊긴 올리기는 객체도 임시 파일도 남기지 않고 다시 올리면
- * 성공한다. 같은 객체를 두 연결이 동시에 올려도 하나의 온전한 객체가 남고 임시 파일이 없으며, 다른 객체 둘은 각자 온전하다.
+ * Heavy test of 1 GiB object uploads that are cut off midway or arrive concurrently (the small-scale counterparts are
+ * S06 T-57 and V14). An LFS object (PUT, sha256) and a largefile (putlfile, sha1) are streamed as a pseudo-random
+ * sequence into a JVM running with {@code -Xmx256m}; the test itself never holds an object on the heap.
+ *
+ * <p>Rules: an interrupted upload leaves neither an object nor a temporary file, and uploading again succeeds. When two
+ * connections upload the same object at once, exactly one intact object remains and no temporary file is left; two
+ * different objects uploaded together are each intact.
  */
 @Tag("heavy")
 class S09GiBUploadHeavyTest {
@@ -47,7 +51,7 @@ class S09GiBUploadHeavyTest {
     private static final String RC = "[web]\nallow-push = *\npush_ssl = false\n[extensions]\nlfs =\nlargefiles =\n[format]\nuse-persistent-nodemap = false\n"
             + "[storage]\nrevlog.persistent-nodemap.slow-path = allow\n";
 
-    /** 요청 머리와 본문 앞 {@code sendBytes} 바이트만 보내고 소켓을 닫는다(끊김). */
+    /** Sends the request head and only the first {@code sendBytes} bytes of the body, then closes the socket to simulate a dropped upload. */
     private static void putAndDrop(int port, String path, String extra, S09HeavyTest.Gen body, long declared, long sendBytes, boolean reset) throws IOException {
         try (Socket s = new Socket(InetAddress.getLoopbackAddress(), port)) {
             if (reset) {
@@ -124,7 +128,7 @@ class S09GiBUploadHeavyTest {
         }
     }
 
-    /** 두 연결이 동시에 1 GiB 를 올린다. {@code seeds} 가 같으면 같은 객체. */
+    /** Two connections upload 1 GiB each at the same time; equal {@code seeds} mean the same object. */
     private static int[] concurrentLfs(S09Fx fx, long seedA, long seedB, String oidA, String oidB) throws Exception {
         ExecutorService ex = Executors.newFixedThreadPool(2);
         try {
@@ -166,7 +170,7 @@ class S09GiBUploadHeavyTest {
         });
     }
 
-    /** largefile 의 같은 sha 와 다른 sha 동시 올리기. */
+    /** Concurrent largefile uploads with the same sha and with different shas. */
     @Test
     void concurrentGiBLargefilePutsLeaveIntactObjects() throws Exception {
         String a = S09HeavyTest.digest("SHA-1", new S09HeavyTest.Gen(GIB, 21));
@@ -196,8 +200,9 @@ class S09GiBUploadHeavyTest {
     }
 
     /**
-     * 실제 서블릿 컨테이너(Tomcat, Jetty) 위의 1 GiB LFS PUT. 절반에서 끊김, 올리는 중 컨테이너 닫기 뒤에는 객체도 임시 파일도
-     * 없고, 다시 띄워 올리면 성공한다.
+     * A 1 GiB LFS PUT on a real servlet container (Tomcat, Jetty). After a drop at the halfway point, and after the
+     * container is closed mid-upload, neither an object nor a temporary file remains, and restarting the container and
+     * uploading again succeeds.
      */
     @ParameterizedTest
     @ValueSource(strings = {"tomcat", "jetty"})
@@ -211,7 +216,7 @@ class S09GiBUploadHeavyTest {
                 assertThat(waitForNoStrays(objects, false)).isEmpty();
                 assertThat(Files.exists(S09Support.objectFile(fx.repo, oid))).isFalse();
             }
-            // 올리는 중 서버 닫기: 절반을 보낸 연결을 연 채 컨테이너를 닫는다
+            // Close the server mid-upload: shut the container down while a half-sent connection is still open
             ContainerHost stopping = host(kind, servlet(fx), fx.work);
             try (Socket s = new Socket(InetAddress.getLoopbackAddress(), stopping.port())) {
                 OutputStream out = s.getOutputStream();

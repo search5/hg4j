@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S12 M-1, M-3: 서로 다른 긴 서명 줄이 많아도 판정 재사용 목록이 힙을 채우지 않는다({@code -Xmx256m}, 마진 128m). */
+/** S12 M-1, M-3: even with many distinct long signature lines, the list that reuses verdicts does not fill the heap ({@code -Xmx256m}, margin 128m). */
 @Tag("heavy")
 @Tag("heavyMargin")
 class S12LongSignatureCacheHeavyTest {
@@ -38,7 +38,7 @@ class S12LongSignatureCacheHeavyTest {
         Assumptions.assumeTrue(TestHg.available());
         try (SigLab lab = new SigLab()) {
             int count = 6000;
-            byte[] sig = new byte[47_000]; // 서명 packet 이 아닌 긴 바이트(첫 바이트의 최상위 비트가 선 packet 머리 모양)
+            byte[] sig = new byte[47_000]; // long bytes that are not a signature packet (the top bit of the first byte is set, so it looks like a packet header)
             sig[0] = (byte) 0xC0;
             try (OutputStream out = Files.newOutputStream(lab.repo.resolve(".hg/localsigs"))) {
                 for (int i = 0; i < count; i++) {

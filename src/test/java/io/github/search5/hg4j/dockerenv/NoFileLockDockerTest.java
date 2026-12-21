@@ -25,10 +25,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 파일 잠금(POSIX {@code fcntl})을 못 거는 파일 시스템. 특권 없이 그런 파일 시스템을 붙일 수 없어, 컨테이너 안의 JVM 에
- * {@code F_SETLK}, {@code F_SETLKW} 를 {@code ENOLCK} 로 답하는 작은 {@code LD_PRELOAD} 라이브러리를 건다(파일 시스템의 대역).
- * stream clone, pull, push 는 hg 처럼 되어야 하고 임시 파일과 스냅샷 폴더를 남기지 않으며, 남이 쓰는지
- * 알 수 없는 스냅샷 폴더는 지우지 않아야 한다.
+ * A file system on which file locks (POSIX {@code fcntl}) cannot be taken. Such a file system cannot be mounted without privileges, so
+ * a small {@code LD_PRELOAD} library that answers {@code F_SETLK} and {@code F_SETLKW} with {@code ENOLCK} is injected into the JVM in
+ * the container (a stand-in for the file system). stream clone, pull and push must behave like hg, leave no temporary files or
+ * snapshot folders, and must not delete a snapshot folder when it cannot tell whether someone else is using it.
  */
 @Tag("serial")
 class NoFileLockDockerTest {

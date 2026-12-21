@@ -31,10 +31,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b1-27(S05 10a, G-14): {@code clone-bundles.url-template} 값의 모양(자리표시자 없음, 둘, 모르는 이름, 빈
- * 중괄호, 짝이 안 맞는 중괄호, 상대 경로, 쿼리, 퍼센트, 다른 scheme). 실제 hg 7.2({@code hg admin::clone-bundles-refresh},
- * 올리기와 지우기 명령은 아무것도 하지 않는 {@code true})와 이 라이브러리({@code cloneBundles()}, 아무것도 하지 않는 게시 콜백)에 같은 값을
- * 주어 점검이 받아들여졌는지와 목록에 적힌 줄(bundle 파일 이름을 자리표시로 바꿔)을 견준다.
+ * Read-rule candidate R3b1-27 (S05 10a, G-14): value shapes of {@code clone-bundles.url-template} (no placeholder, two placeholders, an unknown name, empty
+ * braces, unbalanced braces, a relative path, a query, percent signs, another scheme). The same value is given to a real hg 7.2 ({@code hg admin::clone-bundles-refresh},
+ * with upload and delete commands set to a no-op {@code true}) and to this library ({@code cloneBundles()} with a no-op publish callback), and the comparison covers
+ * whether the check was accepted and the line written to the listing (with the bundle file name replaced by a placeholder).
  */
 class CloneBundleUrlTemplateShapesHgTest {
     private record Obs(boolean ok, String manifest) {}
@@ -114,7 +114,7 @@ class CloneBundleUrlTemplateShapesHgTest {
                 Obs o = new Obs(ok, manifest(or));
                 System.err.println(e.getKey() + " hg=" + h + " ours=" + o);
                 if (STRICTER.contains(e.getKey())) {
-                    // S05 10a: hg 는 받지만 서버는 거절하는 서식 지정. 거절하고 목록을 만들지 않는다
+                    // S05 10a: a template that hg accepts but this library rejects; it must be rejected and no listing is created
                     assertThat(h.ok()).as(e.getKey() + " hg").isTrue();
                     assertThat(o).as(e.getKey()).isEqualTo(new Obs(false, "-"));
                 } else if (!h.equals(o)) {
@@ -128,9 +128,9 @@ class CloneBundleUrlTemplateShapesHgTest {
     }
 
     /**
-     * 빈 {@code url-template} 값: 실제 hg 7.2 의 {@code hg admin::clone-bundles-refresh} 는 목록 줄을 다시 읽다가 예외로 끝나(종료 코드 0 아님)
-     * 목록 파일을 남기지 않는다. 이 라이브러리도 같은 결과여야 하므로, 콜백으로 게시할 때 빈 값은 값이 없는 경우와 같게 USAGE 로 거절하고
-     * 번들을 만들기 전에 끝나 목록 파일을 남기지 않는다.
+     * An empty {@code url-template} value: a real hg 7.2 {@code hg admin::clone-bundles-refresh} ends with an exception (non-zero exit code) while re-reading the listing lines
+     * and leaves no listing file. This library must give the same result, so when publishing through a callback an empty value is rejected with USAGE, like a missing value,
+     * before any bundle is built, and no listing file is left.
      */
     @Test
     void anEmptyUrlTemplateIsRefusedLikeRealHg() throws Exception {

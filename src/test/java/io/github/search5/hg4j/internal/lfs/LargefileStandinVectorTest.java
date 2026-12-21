@@ -38,8 +38,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S09 G-2a 의 정답 {@code standin} 6건(정상, 상대, 절대, 저장소 안, 대문자, 빈 글): 재생기와 같이 실제 hg 로 저장소를 만들고
- * 요구 {@code largefiles} 와 객체를 더한 뒤, 읽기가 저장소 밖의 파일을 내주지 않는지 본다.
+ * The six reference {@code standin} vectors of S09 G-2a (normal, relative, absolute, inside the repository,
+ * uppercase, empty text). As the replayer does, each case creates a repository with a real hg, adds the
+ * {@code largefiles} requirement and the object, and then checks that a read never hands out a file from outside the
+ * repository.
  */
 class LargefileStandinVectorTest {
     private static final byte[] SECRET = "outside-the-repository\n".getBytes(StandardCharsets.UTF_8);

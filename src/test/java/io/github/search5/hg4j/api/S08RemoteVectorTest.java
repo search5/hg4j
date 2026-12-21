@@ -48,26 +48,32 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S08 정답(vectors/S08)의 HTTP, SSH 원본 장면 168개를 공개 API 로 돌린다(명세 15절). 원본은 실제 hg 의 {@code hg serve}(HTTP; 앞에
- * 기록 프록시)와 {@code hg -R 경로 serve --stdio}(SSH; MINA SSHD 서버가 실행)이고, 대상 저장소는 실제 hg 로 읽어 정답과 견준다.
- * 판정은 S08VectorTest 와 같다(ok, 상태, 훅, 새는 글, 못 받은 객체, 인증 종류, 불변, rollback, 원본 불변)에 자료 요청의 종류와 순서,
- * 쓰기 요청 없음, 광고하지 않은 명령 미사용, 거절해야 할 주소에 요청 없음을 더한다. 한 장면만: 환경 변수 {@code S08R_ONLY=<id 일부>}.
+ * Runs the 168 HTTP and SSH recorded scenes of S08 (vectors/S08) through the public API (specification section 15). The recordings
+ * come from real hg: {@code hg serve} for HTTP (behind a recording proxy) and {@code hg -R path serve --stdio} for SSH (launched
+ * by a MINA SSHD server). The target repository is read with real hg and compared with the recorded answer.
+ * <p>
+ * Verdicts are those of S08VectorTest (ok, status, hooks, leaked text, objects not received, authentication kind, invariants,
+ * rollback, source unchanged), plus the kind and order of data requests, no write requests, no use of commands that were not
+ * advertised, and no request to an address that must be rejected. To run a single scene, set the environment variable
+ * {@code S08R_ONLY=<part of the id>}.
  */
 @Order(2)
-@Tag("slow") // 정답 재생이 몇 분씩 걸리는 클래스: slowTest 가 모아 둘 병렬로 돌린다(BUILD.md)
+@Tag("slow") // slow test class: replaying the recordings takes minutes, so slowTest collects it and runs it in parallel (BUILD.md)
 class S08RemoteVectorTest {
     private static final Set<String> DATA_CMDS = Set.of("getbundle", "changegroup", "changegroupsubset", "stream_out",
             "get_cached_bundle_inline", "static", "lfsbatch");
     private static final Set<String> WRITE_CMDS = Set.of("pushkey", "unbundle", "putlfile");
     /**
-     * 의도적 차이(S08 R-80, D-12 의 "정답 예외"): 새 changeset 이 없는 {@code secret=1} pull 에서 실제 hg 는 원격 bookmark 를 만들고 draft 를
-     * public 으로 올리지만 이 서버의 대상 저장소는 작업 전과 같아야 한다.
+     * Intentional difference (S08 R-80, the "recorded-answer exception" of D-12): on a {@code secret=1} pull that brings no new
+     * changeset, real hg creates the remote bookmark and publishes the draft changesets, but this server's target repository must
+     * stay as it was before the operation.
      */
     private static final Set<String> SECRET_NOTHING_NEW = Set.of("secret-option-nothing@http");
     /**
-     * stream 받기를 명시적으로 켜고 재생하는 장면(R-88: 기본은 꺼짐이라 정답의 {@code stream-preferred} 도 기본 설정에서는 보통 pull 이다).
-     * 켜도 정답의 상태, 자료 요청 순서(cb-stream 은 {@code static} 포함), 한 번 rollback 으로 작업 전이 된다. 맞지 않는 장면(비어 있지 않음,
-     * secret 서버)은 보통 pull 로 돌아가 같은 정답과 맞는다.
+     * Scenes replayed with stream fetching explicitly enabled (R-88: it is off by default, so the recorded {@code stream-preferred}
+     * is normally a plain pull under the default configuration). Even when enabled, the status and the order of data requests
+     * match the recording (cb-stream includes {@code static}), and a single rollback restores the pre-operation state. Scenes
+     * where stream does not apply (non-empty target, secret server) fall back to a plain pull and match the same recording.
      */
     private static final Set<String> STREAM_ON = Set.of("cb-stream@http", "stream-preferred@http", "stream-preferred-nonempty@http",
             "stream-preferred-secret@http");
@@ -112,12 +118,12 @@ class S08RemoteVectorTest {
         System.out.println("S08 원격 장면: " + passed + " / " + total );
         failures.forEach(f -> System.out.println("  FAIL " + (f.length() > 900 ? f.substring(0, 900) : f)));
         if (only == null) {
-            assertThat(total).isEqualTo(165); // 168장면 가운데 기록만 3장면(lfs, largefiles 의 확장 없는 대상)은 실행하지 않는다
+            assertThat(total).isEqualTo(165); // 168 scenes, of which 3 are record-only (lfs and largefiles targets without the extension) and are not executed
         }
         assertThat(failures).as("실패한 장면").isEmpty();
     }
 
-    /** 장면 하나의 원격(서버 프로세스, 프록시, SSH). */
+    /** The remote of one scene (server process, proxy, SSH). */
     private static final class Remote implements AutoCloseable {
         RemoteFixtures.HgServe serve;
         RemoteFixtures.Proxy proxy;
@@ -170,7 +176,7 @@ class S08RemoteVectorTest {
             }
         }
 
-        /** 지금까지의 요청을 {@code [cmd]} 목록으로 돌려주고 기록을 비운다. */
+        /** Returns the requests so far as a list of {@code [cmd]} entries and clears the log. */
         List<String> flow() {
             List<String> out = new ArrayList<>();
             if (proxy != null) {
@@ -324,7 +330,7 @@ class S08RemoteVectorTest {
                             if (STREAM_ON.contains(Json.str(sc.get("id")))) {
                                 c.setStream(true);
                             }
-                            c.setFetchObjects(lfs); // 정답의 재생 규칙: lfs=1 이 있을 때만 객체를 가져온다(R-90)
+                            c.setFetchObjects(lfs); // replay rule of the recording: objects are fetched only when lfs=1 is present (R-90)
                             PullResult r = c.call();
                             if (lfs) {
                                 List<String> ids = new ArrayList<>();
@@ -383,7 +389,7 @@ class S08RemoteVectorTest {
                     got.put("rollback", same);
                     SafeFiles.deleteTree(probe);
                 }
-                // 비교
+                // comparison
                 boolean wantOk = Boolean.TRUE.equals(w.get("ok"));
                 if (wantOk != ok) {
                     bad.add(tag + "ok 정답 " + wantOk + " 후보 " + ok + " " + cls + " " + message);
@@ -402,7 +408,7 @@ class S08RemoteVectorTest {
                         }
                         Map<String, Object> wm = new TreeMap<>(SECRET_NOTHING_NEW.contains(id) ? before : Json.map(wv));
                         if (SECRET_NO_BOOKMARKS.contains(id)) {
-                            wm.put("bookmarks", before.get("bookmarks")); // 원격 bookmark 를 반영하지 않는다
+                            wm.put("bookmarks", before.get("bookmarks")); // do not reflect the remote bookmark
                         }
                         Map<String, Object> gm = new TreeMap<>(Json.map(gv));
                         drop.forEach(k -> {

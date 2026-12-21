@@ -42,8 +42,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 C-1, S14 C-28~C-30, S16 E-2: 병합, squash, graft 가 사용자 입력 글을 커밋과 태그처럼 검사한다. 사용자의 NUL 과 짝 없는 서로게이트,
- * 설명, branch, bookmark, extra 키, 표시 라벨의 짝 없는 서로게이트는 {@code ?} 로 바뀌어 저장되지 않고 거절한다(저장소는 그대로).
+ * S13 C-1, S14 C-28~C-30, S16 E-2: merge, squash and graft validate user-supplied text the same way commit and tag do. A NUL in the user,
+ * or an unpaired surrogate in the user, description, branch, bookmark, extra key or conflict-marker label, would be stored as {@code ?}, so the operation is rejected and the repository is left unchanged.
  */
 class MergeInputTextTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -102,13 +102,13 @@ class MergeInputTextTest {
                 kind(() -> hg.graft().setDestination(o).setSources(List.of(t)).setUser(USER).setDate(WHEN).setMarkerLabels(s, "x").setDryRun(dry)
                         .call(), HgErrorKind.CONFIG, "graft label" + d);
             }
-            // 커밋과 bookmark 명령의 이름도 같다(S16 E-2)
+            // the commit and bookmark commands use the same names (S16 E-2)
             kind(() -> hg.bookmark().setName("a\ud800").setTarget(o).call(), HgErrorKind.BOOKMARK, "bookmark name");
             kind(() -> hg.commit().setParent(new ParentSpec.Node(o)).setUser(USER).setMessage("m").setDate(WHEN).setBookmark("a\ud800",
                     new BookmarkExpectation.Absent()).setAllowEmpty(true).call(), HgErrorKind.BOOKMARK, "commit bookmark");
             kind(() -> hg.treeMerge().setOurs(o).setTheirs(t).setMarkerLabels("a\ud800", "x").call(), HgErrorKind.CONFIG, "tree label");
             assertThat(MergePublicApiTest.snapshot(work.resolve("r"))).isEqualTo(before);
-            // 올바른 글(비 ASCII 포함)은 그대로 병합된다
+            // valid text, including non-ASCII, merges unchanged
             var r = hg.merge().setP1(o).setP2(t).setUser(new HgUser("김 <k@x>")).setMessage("합치기").setDate(WHEN).call();
             assertThat(r).isInstanceOf(MergeOutcome.Created.class);
         } finally {

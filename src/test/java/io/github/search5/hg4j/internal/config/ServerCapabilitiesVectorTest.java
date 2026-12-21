@@ -31,11 +31,11 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S03 7절 정답 caps.jsonl.xz 76건: 설정에 따른 광고(재생기와 같은 보류 낱말 바꿔치기 규칙으로 비교). */
+/** The 76 reference cases of S03 section 7, caps.jsonl.xz: the advertised capabilities for each setting (compared with the same deferred-word substitution rule as the replayer). */
 class ServerCapabilitiesVectorTest {
     private static final Set<String> DEFAULT_REQUIRES = Set.of("share-safe", "dotencode", "fncache", "generaldelta",
             "revlog-compression-zstd", "revlogv1", "sparserevlog", "store");
-    /** 보류 기능(D-4): hg 기록에서 이 낱말을 빼거나 바꿔 기대값으로 삼는다. */
+    /** Deferred features (D-4): these words are removed from, or replaced in, the hg record to form the expected value. */
     private static final Map<String, String> HELD = Map.of(
             "httppostargs", "", "exp-narrow-1", "", "b2:obsmarkers=V0,V1", "",
             "b2:stream=v2,v3-exp", "b2:stream=v2", "b2:changegroup=01,02,03,04", "b2:changegroup=01,02,03");
@@ -70,7 +70,7 @@ class ServerCapabilitiesVectorTest {
         try {
             for (Map<String, Object> c : cases) {
                 if ("tree".equals(c.get("repo"))) {
-                    continue; // treemanifest 는 보류
+                    continue; // treemanifest is deferred
                 }
                 checked++;
                 Path hgrc = d.resolve("hgrc");

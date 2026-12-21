@@ -30,8 +30,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * 4 MiB 가 넘는 changeset 글(파일 수십만 개를 담은 커밋, 긴 설명)을 다음 changeset 의 delta 바탕으로 삼는 묶음을 받는다. 아직 게시되지 않은
- * changelog 개정은 저장소 파일에서 다시 읽을 수 없으므로 크기와 관계없이 보관해야 한다.
+ * Receives a bundle containing a changeset text over 4 MiB (a commit holding hundreds of thousands of files, or a long description) that serves as the delta base
+ * of the next changeset. A changelog revision that has not been published cannot be re-read from the repository file, so it must be retained regardless of its size.
  */
 class LargeChangesetReceiveTest {
     @ParameterizedTest

@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** 시험용 원시 HTTP 클라이언트: 요청 바이트를 그대로 보내고 상태, 머리, 몸통(chunked 해제), 잘림 여부를 돌려준다. */
+/** Raw HTTP client for tests: sends the request bytes unchanged and returns the status, headers, body (chunked decoding undone) and whether the response was truncated. */
 final class RawHttp {
-    /** 응답. {@code truncated} 는 chunked 끝 표지가 없거나 본문이 선언보다 짧음. */
+    /** Response. {@code truncated} is true when the chunked terminator is missing or the body is shorter than declared. */
     record Response(int status, Map<String, String> headers, byte[] body, boolean truncated) {
         String text() {
             return new String(body, StandardCharsets.ISO_8859_1);
@@ -61,7 +61,7 @@ final class RawHttp {
                 }
                 s.getOutputStream().flush();
             } catch (IOException e) {
-                // 서버가 몸통을 다 받기 전에 답하고 끊었을 수 있다: 받은 답을 읽는다
+                // the server may have answered and closed before receiving the whole body: read the reply that arrived
             }
             byte[] all;
             try {

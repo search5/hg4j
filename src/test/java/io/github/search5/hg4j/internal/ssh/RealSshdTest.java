@@ -46,9 +46,10 @@ import org.junit.jupiter.api.TestMethodOrder;
 import vectors.SafeFiles;
 
 /**
- * 우리 SSH 클라이언트 대 실제 OpenSSH {@code sshd}(V27): 알파인 컨테이너의 sshd 가 실제 {@code hg serve --stdio} 를
- * 부른다. {@code HG4J_REAL_SSHD=1} 과 docker 가 없으면 건너뛴다(기본 test 에서 안 돈다). 클라이언트는 이 라이브러리의 {@code pull},
- * 정답은 컨테이너의 실제 hg 와 호스트의 실제 hg(verify, log).
+ * Our SSH client against a real OpenSSH {@code sshd} (V27): the sshd of an alpine container runs a real {@code hg serve
+ * --stdio}. Skipped unless {@code HG4J_REAL_SSHD=1} is set and docker is available, so it does not run in the default
+ * test task. The client is {@code pull} of this library; the expected results come from the real hg in the container
+ * and the real hg on the host ({@code verify}, {@code log}).
  */
 @Tag("serial")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -64,7 +65,7 @@ class RealSshdTest {
         work = SafeFiles.newTempDir("realsshd-");
         sshd = new RealSshd(work);
         hostKeys = sshd.hostKeys();
-        // 작은 저장소: 가지, 하위 폴더, 이진 파일, 이름 바꾸기
+        // A small repository with a branch, a subdirectory, a binary file and a rename.
         sshd.sh("export HGUSER=t HGPLAIN=1; mkdir -p /srv/repo && cd /srv/repo && hg init && echo a > a && mkdir d && echo b > d/b"
                 + " && head -c 300000 /dev/urandom > bin && hg add -q && hg ci -q -m one -d '1 0'"
                 + " && echo more >> a && hg mv d/b d/c && hg ci -q -m two -d '2 0'"
@@ -81,7 +82,7 @@ class RealSshdTest {
         }
     }
 
-    // ----- 도구
+    // ----- helpers
 
     private Path lastDir;
 
@@ -117,14 +118,15 @@ class RealSshdTest {
 
     private void assertSameAsRemote(Hg h, String remotePath) throws Exception {
         Path repo = lastDir;
-        // 받은 changeset 은 게시 서버(기본)에서 왔으므로 이쪽에서는 public 이다(원격 쪽 phase 와 무관)
+        // The pulled changesets came from a publishing server (the default), so they are public here regardless of the
+        // phase on the remote side.
         String want = sshd.sh("hg -R " + remotePath + " log -T '{node} public {branch}\\n'", false);
         assertThat(nodes(repo)).isEqualTo(want);
         RealSshd.Run v = RealSshd.hg(repo, "-R", repo.toString(), "verify", "-q");
         assertThat(v.code()).as(v.out() + v.err()).isZero();
     }
 
-    // ----- 인증과 기본 교환
+    // ----- authentication and basic exchange
 
     @Test
     @Order(1)
@@ -133,12 +135,12 @@ class RealSshdTest {
             PullResult r = pull(h, "//srv/repo");
             assertThat(r.newNodes()).hasSize(3);
             assertSameAsRemote(h, "/srv/repo");
-            // 원격에 개정을 더하고(실제 hg) 다시 pull: 새 것만 온다
+            // Add a revision on the remote with real hg and pull again: only the new one arrives.
             sshd.sh("export HGUSER=t HGPLAIN=1; cd /srv/repo && hg up -q default && echo three >> a && hg ci -q -m four -d '4 0'", false);
             PullResult r2 = pull(h, "//srv/repo");
             assertThat(r2.newNodes()).hasSize(1);
             assertSameAsRemote(h, "/srv/repo");
-            // 더 없으면 빈 성공
+            // With nothing new, the pull succeeds with an empty result.
             assertThat(pull(h, "//srv/repo").newNodes()).isEmpty();
         }
     }
@@ -152,7 +154,7 @@ class RealSshdTest {
             assertThatThrownBy(() -> h.pull().setSource(url(sshd.port, "//srv/repo"))
                     .setCredentials(Credentials.sshKey("hg", sshd.wrongKeyFile, null, pinned())).setTimeout(Duration.ofSeconds(60)).call())
                     .isInstanceOf(HgTransportException.class);
-            // 틀린 사용자 이름
+            // A wrong user name.
             assertThatThrownBy(() -> h.pull().setSource("ssh://nobody@127.0.0.1:" + sshd.port + "/srv/repo")
                     .setCredentials(Credentials.sshKey("nobody", sshd.clientKeyFile, null, pinned())).setTimeout(Duration.ofSeconds(60)).call())
                     .isInstanceOf(HgTransportException.class);
@@ -161,19 +163,20 @@ class RealSshdTest {
         assertThat(log).doesNotContain("Accepted password").doesNotContain("Failed password");
     }
 
-    // ----- 호스트 키 확인
+    // ----- host key verification
 
     @Test
     @Order(3)
     void pinnedFingerprintsAndKnownHostsPolicies() throws Exception {
         String hostPort = "[127.0.0.1]:" + sshd.port;
-        // 종류별로 지문을 하나씩 고정해 보며, 협상된 종류의 지문일 때만 통과한다
+        // Pin one fingerprint per key type; only the fingerprint of the negotiated type passes.
         int passes = 0;
         for (RealSshd.HostKey k : hostKeys) {
             try (Hg h = init()) {
                 Credentials c = Credentials.sshKey("hg", sshd.clientKeyFile, null,
                         new SshHostVerification.PinnedFingerprints(Set.of(k.sha256())));
-                // 서버가 여러 종류를 가졌으므로 협상된 종류의 지문만 맞다: 통과하거나 거절될 뿐 어느 쪽이든 오류 종류는 TRANSPORT
+                // The server has several key types, so only the fingerprint of the negotiated type matches: the pull
+                // either passes or is rejected, and in both cases the error kind is TRANSPORT.
                 try {
                     h.pull().setSource(url(sshd.port, "//srv/repo")).setCredentials(c).setTimeout(Duration.ofSeconds(60)).call();
                     passes++;
@@ -183,7 +186,7 @@ class RealSshdTest {
             }
         }
         assertThat(passes).as("협상된 종류의 지문 하나만 통과").isEqualTo(1);
-        // 모든 종류를 알린 known_hosts 는 통과
+        // A known_hosts listing every key type passes.
         Path good = work.resolve("known_good");
         Files.writeString(good, hostKeys.stream().map(k -> hostPort + " " + k.type() + " " + k.b64() + "\n").collect(Collectors.joining()),
                 StandardCharsets.UTF_8);
@@ -192,7 +195,7 @@ class RealSshdTest {
                     Credentials.sshKey("hg", sshd.clientKeyFile, null, new SshHostVerification.KnownHostsFile(good))).setTimeout(Duration.ofSeconds(60)).call();
             assertSameAsRemote(h, "/srv/repo");
         }
-        // 해시한 known_hosts(ssh-keygen -H)도 통과
+        // A hashed known_hosts ({@code ssh-keygen -H}) also passes.
         Path src = work.resolve("known_plain");
         Files.copy(good, src);
         String hashed = sshd.sh("cat > /tmp/kh <<'EOF'\n" + Files.readString(good) + "EOF\nssh-keygen -H -f /tmp/kh >/dev/null 2>&1; cat /tmp/kh", false);
@@ -203,7 +206,7 @@ class RealSshdTest {
             h.pull().setSource(url(sshd.port, "//srv/repo")).setCredentials(
                     Credentials.sshKey("hg", sshd.clientKeyFile, null, new SshHostVerification.KnownHostsFile(hp))).setTimeout(Duration.ofSeconds(60)).call();
         }
-        // 다른 키가 든 줄, 비어 있는 파일, 없는 파일, 다른 포트의 줄은 거절
+        // A line with a different key, an empty file, a missing file and a line for another port are all rejected.
         String other = sshd.freshEd25519();
         Path bad = work.resolve("known_bad");
         Files.writeString(bad, hostPort + " ssh-ed25519 " + other + "\n", StandardCharsets.UTF_8);
@@ -220,13 +223,13 @@ class RealSshdTest {
                         .setTimeout(Duration.ofSeconds(60)).call()).as(p.getFileName().toString()).isInstanceOf(HgTransportException.class);
             }
         }
-        // 지문이 틀리면 거절
+        // A wrong fingerprint is rejected.
         try (Hg h = init()) {
             assertThatThrownBy(() -> h.pull().setSource(url(sshd.port, "//srv/repo")).setCredentials(Credentials.sshKey("hg", sshd.clientKeyFile, null,
                     new SshHostVerification.PinnedFingerprints(Set.of("SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")))).call())
                     .isInstanceOf(HgTransportException.class);
         }
-        // 거절된 접속은 인증 단계에 가지 않았다(서버 기록에 성공이 늘지 않음)
+        // A rejected connection never reached the authentication stage (the server log shows no new success).
         assertThat(acceptedCount()).isEqualTo(accepted);
     }
 
@@ -234,22 +237,23 @@ class RealSshdTest {
         return (int) sshd.logs().lines().filter(l -> l.contains("Accepted publickey")).count();
     }
 
-    // ----- 원격 명령의 stderr, 종료 코드, 채널 닫힘
+    // ----- remote command stderr, exit code and channel close
 
     @Test
     @Order(4)
     void remoteFailuresCarryTheRemoteDiagnostics() throws Exception {
         try (Hg h = init()) {
-            // 없는 저장소: 원격 hg 가 오류 채널에 쓰고 255 로 끝난다
+            // A repository that does not exist: the remote hg writes to the error channel and exits with 255.
             HgException e = catchHg(() -> pull(h, "//srv/nope"));
             assertThat(e).isInstanceOf(HgTransportException.class);
             assertThat(e.kind()).isEqualTo(HgErrorKind.REMOTE_NOT_FOUND);
             assertThat(e.getMessage()).contains("abort: repository /srv/nope not found");
-            // 상대 경로(주소에 슬래시 하나)는 홈 폴더 기준
+            // A relative path (one slash in the address) is resolved against the home directory.
             sshd.sh("ln -s /srv/repo /home/hg/rel", false);
             assertThat(h.pull().setSource(url(sshd.port, "/rel")).setCredentials(key()).setTimeout(Duration.ofSeconds(60)).call().newNodes())
                     .hasSizeGreaterThan(0);
-            // 원격에 없는 명령 이름(ui.remotecmd): 셸이 127 로 끝나며 오류 채널에 쓴다
+            // Next, a command name that does not exist on the remote ({@code ui.remotecmd}): the shell exits with 127
+            // and writes to the error channel.
         }
         Path dir = lastDir;
         Files.writeString(dir.resolve(".hg/hgrc"), "[ui]\nremotecmd = nohg-here\n", StandardCharsets.UTF_8);
@@ -268,7 +272,8 @@ class RealSshdTest {
         sshd.sh("export HGUSER=t HGPLAIN=1; rm -rf /srv/noisy && hg clone -q /srv/repo /srv/noisy && cd /srv/noisy"
                 + " && printf '[hooks]\\npreoutgoing.noise = echo noise-on-stderr >&2\\n' >> .hg/hgrc", false);
         try (Hg h = init()) {
-            // 훅이 오류 채널에 쓰는 글은 pull 을 막지 않는다(그리고 흘러들지도 않는다)
+            // Text a hook writes to the error channel does not block the pull, and does not leak into the result
+            // either.
             assertThat(pull(h, "//srv/noisy").newNodes()).hasSize(4);
             assertSameAsRemote(h, "/srv/noisy");
         }
@@ -277,12 +282,12 @@ class RealSshdTest {
             HgException e = catchHg(() -> pull(h, "//srv/noisy"));
             System.out.println("[RealSshd] failing preoutgoing: " + e.getClass().getSimpleName() + " " + e.kind() + " " + e.getMessage());
             assertThat(e.getMessage()).contains("refused-by-hook");
-            // 아무것도 들어오지 않았다
+            // Nothing was pulled in.
             assertThat(nodes(lastDir)).isEmpty();
         }
     }
 
-    // ----- 큰 데이터 흐름, 느린 연결, 중간 끊김
+    // ----- large data flow, slow connection, mid-transfer disconnect
 
     private static final int BIG_MIB = 24;
 
@@ -309,7 +314,7 @@ class RealSshdTest {
             assertThat(pull(h, "//srv/big").newNodes()).hasSize(1);
             System.out.println("[RealSshd] " + BIG_MIB + " MiB pull: " + Duration.ofNanos(System.nanoTime() - t0).toMillis() + " ms");
             assertSameAsRemote(h, "/srv/big");
-            // 내용은 호스트 hg 가 읽어 컨테이너의 파일과 같다
+            // The host hg reads the content, and it equals the file in the container.
             Path out = work.resolve("big.out");
             RealSshd.Run r = RealSshd.hg(lastDir, "--cwd", lastDir.toString(), "cat", "-r", "0", "-o", out.toString(), "big");
             assertThat(r.code()).as(r.err()).isZero();
@@ -354,15 +359,16 @@ class RealSshdTest {
                 HgException e = catchHg(() -> h.pull().setSource(url(p.port, "//srv/big")).setCredentials(key()).setTimeout(Duration.ofSeconds(120)).call());
                 System.out.println("[RealSshd] cut: " + e.getClass().getSimpleName() + " " + e.kind() + " " + e.getMessage() + " after "
                         + Duration.ofNanos(System.nanoTime() - t0).toMillis() + " ms");
-                // 잘린 번들은 형식 오류(BAD_BUNDLE, hg 의 abort: stream ended unexpectedly 와 같은 말)로 나온다
+                // A truncated bundle surfaces as a format error (BAD_BUNDLE, the same condition as hg's {@code abort:
+                // stream ended unexpectedly}).
                 assertThat(e).isInstanceOf(HgException.class);
                 assertThat(Duration.ofNanos(System.nanoTime() - t0)).isLessThan(Duration.ofSeconds(60));
             }
-            // 반쯤 온 개정은 없다: 저장소는 비어 있고 verify 가 통과한다
+            // No half-received revision remains: the repository is empty and {@code verify} passes.
             assertThat(nodes(lastDir)).isEmpty();
             RealSshd.Run v = RealSshd.hg(lastDir, "-R", lastDir.toString(), "verify", "-q");
             assertThat(v.code()).as(v.out() + v.err()).isZero();
-            // 다시 받으면 된다
+            // Pulling again works.
             assertThat(pull(h, "//srv/big").newNodes()).hasSize(1);
             assertSameAsRemote(h, "/srv/big");
         }
@@ -396,7 +402,7 @@ class RealSshdTest {
                     }
                     sshd.exec("pkill -f 'serve --stdio'");
                 } catch (Exception e) {
-                    // 시험이 단언에서 실패한다
+                    // The test fails on its assertions instead.
                 }
             });
             killer.setDaemon(true);

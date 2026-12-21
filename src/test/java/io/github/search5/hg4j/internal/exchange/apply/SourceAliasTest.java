@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
-/** S10 B-50a 의 원격 가장자리: 원본 쪽만 퍼센트 부호를 풀고, 별칭 쪽은 풀지 않는다. */
+/** S10 B-50a remote edge cases: only the source side is percent-decoded; the alias side is never decoded. */
 class SourceAliasTest {
     private static boolean same(String alias, String source) {
         return SourceAlias.matches(alias, SourceAlias.remoteKey(source), Path.of("/repo"));

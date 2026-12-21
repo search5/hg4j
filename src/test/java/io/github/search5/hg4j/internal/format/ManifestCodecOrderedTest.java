@@ -25,7 +25,7 @@ import java.util.Random;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
-/** S13 M-8: manifest 를 항목 객체의 목록 없이 훑고({@code forEachLine}) 쓴다({@code serializeOrdered}). 기존 {@code parse}, {@code serialize} 와 같은 결과다. */
+/** S13 M-8: a manifest can be scanned ({@code forEachLine}) and written ({@code serializeOrdered}) without building a list of entry objects, with the same results as the existing {@code parse} and {@code serialize}. */
 class ManifestCodecOrderedTest {
     private static String hex(Random r) {
         StringBuilder sb = new StringBuilder();
@@ -45,7 +45,7 @@ class ManifestCodecOrderedTest {
             for (int k = 0; k < parts; k++) {
                 int len = 1 + r.nextInt(6);
                 for (int c = 0; c < len; c++) {
-                    // 0x80 이상의 글자(바이트 순서가 글자 순서와 같아야 한다)도 섞는다
+                    // also mix in characters at or above 0x80 (byte order must equal character order)
                     p.append((char) (r.nextInt(5) == 0 ? 0x80 + r.nextInt(0x70) : 'a' + r.nextInt(26)));
                 }
                 if (k < parts - 1) {

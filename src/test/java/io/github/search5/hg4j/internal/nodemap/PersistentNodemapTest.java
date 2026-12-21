@@ -30,7 +30,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S01 13절: persistent nodemap 읽기(정답 저장소 nodemap-R, nodemap-S)와 손상 처리(F-74, 구현 시험 항목). */
+/** S01 section 13: reading a persistent nodemap (golden repositories nodemap-R and nodemap-S) and handling of damage (F-74, an implementation test item). */
 class PersistentNodemapTest {
     private static Path dataFile(Path store) throws IOException {
         try (Stream<Path> s = Files.list(store)) {
@@ -88,7 +88,7 @@ class PersistentNodemapTest {
         void apply(Path store) throws IOException;
     }
 
-    /** 손상을 낸 저장소에서 기본 모드는 모든 조회가 맞고 엄격 모드는 strictFails 면 오류, 둘 다 verify 경고가 있다. */
+    /** On a damaged repository the default mode still answers every lookup correctly, strict mode raises an error when strictFails is set, and verify warns in both. */
     private static void damaged(String name, Damage d, boolean strictFails) throws Exception {
         Path dir = TestRepos.s01Repos2();
         try {
@@ -123,8 +123,8 @@ class PersistentNodemapTest {
 
     @Test
     void 손상_뿌리_블록_앞_12바이트를_0xff_로_채움() throws Exception {
-        // 정답 저장소의 데이터 파일 맨 앞 블록은 원래 앞 12바이트가 이미 0xff(빈 칸)라 파일 맨 앞을 고치면 아무것도 바뀌지 않는다.
-        // 그래서 개정이 걸린 뿌리 블록(마지막 64바이트)의 앞 12바이트를 비운다.
+        // In the golden repository the first block of the data file already starts with 12 bytes of 0xff (empty slots), so editing the start of the file changes nothing.
+        // Instead the first 12 bytes of the root block that revisions hang from (the last 64 bytes) are blanked.
         damaged("뿌리 블록 앞 12바이트 ff", store -> {
             Path f = dataFile(store);
             byte[] b = Files.readAllBytes(f);
@@ -151,7 +151,7 @@ class PersistentNodemapTest {
         damaged("데이터 삭제", store -> Files.delete(dataFile(store)), false);
     }
 
-    /** B-31: 훅 안의 닫기 전 모습은 {@code .n.a} 도킷을 따른다. 본 도킷이 멀쩡해도 닫기 전 도킷의 데이터가 어긋나면 엄격 모드가 잡는다. */
+    /** B-31: the pre-close view inside a hook follows the {@code .n.a} docket. Even when the main docket is intact, strict mode catches a pre-close docket whose data is inconsistent. */
     @Test
     void 닫기_전_모습은_n_a_도킷을_읽는다_B31() throws Exception {
         Path dir = TestRepos.s01Repos2();
@@ -177,7 +177,7 @@ class PersistentNodemapTest {
             }
             assertThat(PersistentNodemap.load(l, "00changelog", rl, true)).isNotNull();
             assertThrows(java.io.UncheckedIOException.class, () -> pending.check(rl.node(3), 3));
-            // .n.a 가 없으면 본 도킷을 읽는다
+            // without .n.a the main docket is read
             Files.delete(store.resolve("00changelog.n.a"));
             Revlog.NodeCheck fallback = PersistentNodemap.strictCheck(l, "00changelog", rl, true);
             for (int r = 0; r < rl.count(); r++) {
@@ -194,7 +194,7 @@ class PersistentNodemapTest {
         try {
             Path f = dir.resolve("nodemap-R/.hg/store/00changelog.n");
             byte[] b = Files.readAllBytes(f);
-            b[b.length - 1] ^= 1; // tip node 마지막 바이트
+            b[b.length - 1] ^= 1; // last byte of the tip node
             Files.write(f, b);
             RepoLayout l = RepoLayout.open(dir.resolve("nodemap-R"));
             assertThat(PersistentNodemap.load(l, "00changelog", changelog(l))).isNull();

@@ -37,12 +37,15 @@ import vectors.Json;
 import vectors.SafeFiles;
 
 /**
- * 조상 squash(p1 이 p2 의 조상, 같은 branch)의 복사 기록(S13 C-36)을 실제 hg 의 같은 조작 결과 node 와 견준다. hg 의 조작은
- * {@code debugsetparents p1 p2; revert --all -r p2; debugsetparents p1; commit}(명세 11절 표). 장면 대본은 책갈피 {@code base}, {@code head}
- * 를 건다. 환경 변수 {@code COPYTRACK_HG} 로 실제 hg 를 바꿀 수 있다.
+ * Compares the copy records of an ancestor squash (p1 is an ancestor of p2, same branch; S13 C-36) with the node produced by
+ * the same operation in real hg. hg's operation is {@code debugsetparents p1 p2; revert --all -r p2; debugsetparents p1; commit}
+ * (table in specification section 11). Each scene script sets the bookmarks {@code base} and {@code head}. The environment
+ * variable {@code COPYTRACK_HG} selects another real hg.
  *
- * <p>정답 녹화: 평소에는 {@code src/test/resources/hg-recordings/ancestor-squash-copy.jsonl.xz} 의 녹화(hg 가 만든 저장소 사진, 조작 결과 node, 복사
- * 기록)를 재생한다. 모드와 키는 {@link HgRecording}({@code HG4J_HG_LIVE=1} 재녹화, {@code HG4J_HG_CHECK=1} 실제 hg 와 확인).
+ * <p>Reference recording: normally the recording is replayed from
+ * {@code src/test/resources/hg-recordings/ancestor-squash-copy.jsonl.xz} (a snapshot of the repository hg built, the node of the
+ * operation, and the copy records). Modes and keys are described in {@link HgRecording} ({@code HG4J_HG_LIVE=1} re-records,
+ * {@code HG4J_HG_CHECK=1} verifies against a real hg).
  */
 class AncestorSquashCopyHgTest {
     private static final String PRELUDE = """
@@ -86,7 +89,7 @@ class AncestorSquashCopyHgTest {
         throw new IllegalStateException(name);
     }
 
-    /** hg 에 시키는 셸 대본 전체(녹화 키의 해시가 이 글 전체에서 나온다). */
+    /** The complete shell script given to hg (the hash of the recording key derives from this whole text). */
     private static String fullScript(Scene s) {
         return "set -e\nmkdir -p \"$D/repo\"; cd \"$D/repo\"\n" + PRELUDE + s.script() + "\n"
                 + "cd \"$D\"; cp -a repo side; cd side\n"
@@ -96,7 +99,7 @@ class AncestorSquashCopyHgTest {
                 + "hg log -r tip -T '{node}' > ../node.txt; hg log -r tip -T '{file_copies}' > ../copies.txt\n";
     }
 
-    /** 장면 하나를 실제 hg 로 돌려 관찰 값(저장소 사진, hg 조작의 node 와 복사 기록)을 만든다. */
+    /** Runs one scene on a real hg and builds the observed values: the repository snapshot, and the node and copy records of hg's operation. */
     private static Map<String, Object> runLive(Scene s) throws Exception {
         Path dir = SafeFiles.newTempDir("sq");
         try {

@@ -33,12 +33,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-50(S16 E-8): 문자열로 받은 경로 입력(읽기 질의 {@code cat}). 규칙: UTF-8 바이트가 manifest 에 있으면
- * 그것, 없고 모든 글자가 U+00FF 이하이면 ISO-8859-1 바이트, 둘 다 없으면 없는 경로({@code UNKNOWN}); NFC 와 NFD 는 다른 글;
- * 짝 없는 surrogate, NUL, 개행, 빈 값, 아주 긴 문자열은 모두 오류가 아니라 없는 경로와 같은 {@code UNKNOWN}(NPE 나 IllegalArgument 가
- * 새지 않는다). 실제 hg 7.2 는 같은 이름을 바이트 인자로 준 {@code hg cat} 로 견준다: UTF-8 바이트가 있으면 그것을 읽고, NFC 와 NFD 를
- * 서로 다른 이름으로 보며, 개행이나 빈 값이나 아주 긴 이름은 없는 파일로 실패한다(관찰). hg 의 명령줄은 NUL 과 짝 없는 surrogate 를 인자로
- * 줄 수 없어 두 입력은 견주지 못하고 위 규칙의 기대로만 본다.
+ * Read-rule candidate R3b2-50 (S16 E-8): path input given as a string (read query {@code cat}). The rule: if the UTF-8 bytes exist in the manifest, use them;
+ * otherwise, if every character is U+00FF or below, use the ISO-8859-1 bytes; if neither exists, the path is missing ({@code UNKNOWN}). NFC and NFD forms are different names.
+ * Unpaired surrogates, NUL, newlines, empty values and very long strings are not errors but resolve to a missing path ({@code UNKNOWN}); no NPE or IllegalArgumentException
+ * leaks out. Real hg 7.2 is compared through {@code hg cat} given the same name as a byte argument: it reads the UTF-8 bytes when present,
+ * treats NFC and NFD as different names, and fails with a missing file for a newline, an empty value or a very long name (observed). The hg command line cannot take NUL or an unpaired surrogate as an argument,
+ * so those two inputs are not compared with hg and are checked only against the expectations of the rule above.
  */
 class ReadPathStringShapesHgTest {
     private static Path work;
@@ -58,7 +58,7 @@ class ReadPathStringShapesHgTest {
         repo = work.resolve("r");
         String env = "export HGRCPATH=/dev/null HGUSER=t LC_ALL=C; ";
         assertThat(bash(work, env + "hg init r")).contains("RC=0");
-        // 이름은 바이트로 만든다: NFC 이름, 한쪽에만 있는 UTF-8 이름과 Latin-1 이름, 둘 다 있는 이름
+        // names are built from bytes: an NFC name, a UTF-8 name and a Latin-1 name each present on one side only, and a name present in both forms
         assertThat(bash(repo, env + "printf 1 > plain; printf 2 > $'caf\\xc3\\xa9'; printf 3 > $'r\\xe9sum\\xe9'; "
                 + "printf 4 > $'\\xc3\\xa9x'; printf 5 > $'\\xe9x'; hg add -q . && hg commit -q -m c")).contains("RC=0");
     }
@@ -70,7 +70,7 @@ class ReadPathStringShapesHgTest {
         }
     }
 
-    /** ours: 내용 또는 UNKNOWN 이나 다른 오류 이름. */
+    /** ours: the content, or UNKNOWN or another error name. */
     private static String ours(String path) throws Exception {
         try (Hg h = Hg.open(repo)) {
             return new String(h.cat().setRevision(new io.github.search5.hg4j.RevisionSelector.Any("tip")).setPath(path).call(), StandardCharsets.ISO_8859_1);
@@ -89,7 +89,7 @@ class ReadPathStringShapesHgTest {
     @Test
     void stringPathsFollowTheByteRulesAndNeverLeakOtherErrors() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
-        Map<String, String[]> c = new LinkedHashMap<>(); // 이름 -> {Java 문자열, hg 인자(bash), 기대}
+        Map<String, String[]> c = new LinkedHashMap<>(); // name -> {Java string, hg argument (bash), expectation}
         c.put("plain", new String[] {"plain", "plain", "1"});
         c.put("utf8-name", new String[] {"café", "$'caf\\xc3\\xa9'", "2"});
         c.put("latin1-fallback", new String[] {"résumé", "$'r\\xe9sum\\xe9'", "3"});
@@ -108,18 +108,18 @@ class ReadPathStringShapesHgTest {
                 diffs.append(e.getKey()).append(" ours=").append(o).append(" expected=").append(expect).append('\n');
             }
             if (e.getKey().equals("empty")) {
-                // 의도한 차이(S16 P-5): hg 의 명령줄은 빈 인자를 저장소 뿌리 폴더로 보고 모든 파일을 내지만, 이 API 의 setPath 는 파일 하나의
-                // 저장소 경로라 빈 경로는 없는 경로(UNKNOWN)다
+                // intended difference (S16 P-5): the hg command line treats an empty argument as the repository root folder and lists every file, but this API's setPath takes the repository path of a single
+                // file, so an empty path is a missing path (UNKNOWN)
                 assertThat(h).as("hg 는 빈 인자를 뿌리 폴더로 읽는다").isNotEqualTo("FAIL");
                 continue;
             }
             boolean hgFound = !h.equals("FAIL");
-            // hg 가 읽는 이름(바이트 인자)은 우리 기대와 같은 내용이어야 한다. 단 Latin-1 대체는 hg 가 문자열 규칙이 없어 바이트로 준 인자만 비교한다.
+            // the name hg reads (a byte argument) must have the same content as our expectation; for the Latin-1 fallback, which has no string rule in hg, only the byte argument is compared.
             if (hgFound != !expect.equals("UNKNOWN") || hgFound && !h.equals(expect)) {
                 diffs.append(e.getKey()).append(" hg=").append(h).append(" expected=").append(expect).append('\n');
             }
         }
-        // hg 의 명령줄로 줄 수 없는 입력: 오류 종류만 본다
+        // inputs the hg command line cannot take: only the error kind is checked
         for (String bad : new String[] {"\uD800", "ab\uDC00", "pla\0in", "\0", "\uD83D", "plain\uD800"}) {
             assertThat(ours(bad)).as("입력 길이 " + bad.length() + " 첫 글자 " + (int) bad.charAt(0)).isEqualTo("UNKNOWN");
         }

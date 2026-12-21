@@ -40,20 +40,20 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * V10: {@code RequestGate} 기본 숫자(동시 32, 익명 8, 대기 2초)를 실제 컨테이너(Tomcat, Jetty)와 MINA SSHD 위에서 부하로 잰다.
- * 기본 {@code test} 에서는 빠지고(태그 measure) {@code gradlew measureTest --tests '*GateLoadMeasureTest' [-Pmeasure.xmx=256m]} 로 돌린다.
- * 모든 줄은 {@code [GateLoad]} 로 시작해 표준 출력에 나온다. 서버 쪽 힙은 이 JVM 에서 재므로
- * 클라이언트는 본문을 읽는 대로 버린다.
+ * V10: measures the default {@code RequestGate} numbers (32 concurrent, 8 anonymous, 2 s wait) under load on real containers (Tomcat, Jetty) and on MINA SSHD.
+ * Excluded from the default {@code test} task (tag measure); run it with {@code gradlew measureTest --tests '*GateLoadMeasureTest' [-Pmeasure.xmx=256m]}.
+ * Every line starts with {@code [GateLoad]} and goes to standard output. The server-side heap is measured in this JVM, so
+ * the client discards the body as it reads it.
  */
 @Tag("measure")
 class GateLoadMeasureTest {
     static final String ZERO = "0".repeat(40);
     static final int MIB = Integer.getInteger("gate.mib", 16);
 
-    /** 한 요청의 결과. */
+    /** Outcome of one request. */
     record Result(int status, String retryAfter, long bytes, long millis) {}
 
-    /** 힙 사용량 표본(50 ms). 가비지가 섞인 값이라 상한 근처만 본다. */
+    /** Heap usage sampler (50 ms). The values include garbage, so only the upper bound is meaningful. */
     static final class HeapSampler implements AutoCloseable {
         final AtomicLong max = new AtomicLong();
         private final Thread t;
@@ -115,7 +115,7 @@ class GateLoadMeasureTest {
             while ((r = in.read(buf, 0, held ? buf.length : 1024)) >= 0) {
                 n += r;
                 if (!held && status == 200) {
-                    Thread.sleep(holdAfterFirstReadMillis); // 허가를 쥔 채로 읽지 않는다(느린 독자)
+                    Thread.sleep(holdAfterFirstReadMillis); // keep the permit and stop reading (slow reader)
                     held = true;
                 }
             }
@@ -127,7 +127,7 @@ class GateLoadMeasureTest {
         Result run(int i) throws Exception;
     }
 
-    /** n 개의 요청을 같은 순간에 시작한다. */
+    /** Starts n requests at the same moment. */
     static List<Result> burst(int n, Req req) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(n);
         CountDownLatch go = new CountDownLatch(1);
@@ -287,7 +287,7 @@ class GateLoadMeasureTest {
                     p.getOutputStream().flush();
                     holding.add(p);
                 }
-                // 각 세션이 첫 64 KiB 를 받았는지 본다: 받으면 허가를 쥐고 있고, 못 받고 끝났으면 거절이다
+                // check whether each session received its first 64 KiB: if so it holds a permit, if it ended without data it was refused
                 int held = 0;
                 for (int i = 0; i < n; i++) {
                     Process p = holding.get(i);

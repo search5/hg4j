@@ -32,9 +32,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code largefiles.minsize} 의 값 문법과 뜻(S09 G-13)을 실제 hg(블랙박스)의 {@code hg add} 와 견준다. 0 은 "기준 없음"이고
- * 파이썬 소수 문법의 우연(음수, 지수, 밑줄,
- * inf, nan, 끝의 점)은 따르지 않고 거절한다(2026-12-08).
+ * Compares the value syntax and meaning of {@code largefiles.minsize} (S09 G-13) with {@code hg add} of a real hg used
+ * as a black box. A value of 0 means "no threshold". Accidental acceptances of Python's float syntax (negative
+ * numbers, exponents, underscores, {@code inf}, {@code nan}, a trailing dot) are deliberately not followed and are
+ * rejected instead.
  */
 class LargefileMinSizeHgTest {
     private static final String[] VALUES = {"0.00001", "0", "-1", "abc", "1e-5", " 0.00002 ", "0,5", "inf", "nan", "1_0", "", "0.00001x",
@@ -56,7 +57,7 @@ class LargefileMinSizeHgTest {
         }
     }
 
-    /** hg 가 large 로 둔 크기 집합. 값을 거절하면 null. */
+    /** Returns the set of file sizes that hg stored as largefiles for the given value, or {@code null} when hg rejects the value. */
     private List<Integer> viaHg(int n, String value) throws Exception {
         Path repo = tmp.resolve("r" + n);
         assertThat(TestHg.run(tmp, "init", repo.toString()).rc()).isZero();

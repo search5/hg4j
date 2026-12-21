@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S10 읽기 규칙 중 정답에 없는 것: B-4(읽을 때 받는 모양), B-6(깨끗한 오류), B-74(깨진 obsstore), B-3. */
+/** S10 read rules that have no reference vector: B-4 (shapes accepted on read), B-6 (clean errors), B-74 (broken obsstore) and B-3. */
 class S10ReadRulesTest {
     private interface Body {
         void run(Path repo, String node3) throws Exception;
@@ -93,19 +93,19 @@ class S10ReadRulesTest {
     @Test
     void brokenObsstoreFailsInsteadOfBeingIgnored() throws Exception {
         withRepo((repo, n) -> {
-            // 판 번호가 모름
+            // unknown format version
             write(repo, "store/obsstore", "\u0002rest");
             assertThatThrownBy(() -> RepoState.of(OpenRepo.open(repo, HgEnvironment.builder().build())))
                     .isInstanceOf(RepoFormatException.class).hasMessageContaining("unknown version 2");
-            // 판 1, 길이가 남은 바이트를 넘는다
+            // version 1, the record length exceeds the remaining bytes
             write(repo, "store/obsstore", "\u0001\u0000\u0000\u0001\u0000abc");
             assertThatThrownBy(() -> RepoState.of(OpenRepo.open(repo, HgEnvironment.builder().build())))
                     .isInstanceOf(RepoFormatException.class);
-            // 판 1, 길이가 머리보다 작다
+            // version 1, the record length is smaller than the record header
             write(repo, "store/obsstore", "\u0001\u0000\u0000\u0000\u0005");
             assertThatThrownBy(() -> RepoState.of(OpenRepo.open(repo, HgEnvironment.builder().build())))
                     .isInstanceOf(RepoFormatException.class);
-            // 파일이 한 바이트(판만)면 marker 없음
+            // a one-byte file (the version only) holds no markers
             write(repo, "store/obsstore", "\u0001");
             assertThat(RepoState.of(OpenRepo.open(repo, HgEnvironment.builder().build())).markers()).isEmpty();
             write(repo, "store/obsstore", "");

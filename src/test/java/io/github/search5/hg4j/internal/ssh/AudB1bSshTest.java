@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S03, S06 명세 대조 감사(AUD-B1b)에서 찾은 어긋남(SSH 전송). */
+/** Mismatches found by the S03 and S06 specification audit (AUD-B1b) in the SSH transport. */
 class AudB1bSshTest {
     private static final String LAST = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
 
@@ -167,7 +167,10 @@ class AudB1bSshTest {
         assertThat(r.err()).startsWith("abort: ");
     }
 
-    /** C-24, C-24a: {@code !} 로 끈 확장은 꺼진 것이다. 끈 lfs 저장소는 lfs 개정을 받지 않는다. */
+    /**
+     * C-24, C-24a: an extension disabled with {@code !} is off, so a repository with lfs disabled does not accept lfs
+     * revisions.
+     */
     @Test
     void c24ADisabledLfsExtensionDoesNotAcceptLfsRevisions() throws Exception {
         Path src = work.resolve("src");
@@ -193,7 +196,7 @@ class AudB1bSshTest {
         }
     }
 
-    /** push 몸통에 있어야 하는 빈 {@code replycaps} 파트를 머리 바로 뒤에 넣는다. */
+    /** Inserts the empty {@code replycaps} part that a push body must contain right after the header. */
     private static byte[] withReplycaps(byte[] bundle) throws IOException {
         int params = java.nio.ByteBuffer.wrap(bundle, 4, 4).getInt();
         assertThat(params).isZero();
@@ -219,7 +222,10 @@ class AudB1bSshTest {
         assertThat(pb.start().waitFor()).isZero();
     }
 
-    /** S03 8.5, D-12: {@code pushkey} 명령의 닫기 전 훅과 잠금 훅의 거절은 {@code fail} 이 아니라 답 {@code 0} 과 글이다. */
+    /**
+     * S03 8.5, D-12: when a pre-close or lock hook rejects the {@code pushkey} command, the reply is the answer {@code
+     * 0} plus the message, not {@code fail}.
+     */
     @Test
     void d12APushkeyRejectedByAPretxncloseHookAnswersZeroAndTheMessage() throws Exception {
         Reply r = session(frame("pushkey", "namespace", "bookmarks", "key", "m", "old", "", "new", LAST) + frame("heads"), null,
@@ -236,7 +242,10 @@ class AudB1bSshTest {
         assertThat(r.err()).contains("abort: prelock hook exited with status 5\n");
     }
 
-    /** H-17a: {@code pushkey} 명령의 닫기 전 훅 출력이 한도를 넘으면 닫기 전에 거절하고, 사후 훅의 것은 잘랐다고 알린다. */
+    /**
+     * H-17a: when pre-close hook output of the {@code pushkey} command exceeds the limit, the command is rejected
+     * before closing; for a post hook the output is truncated and the truncation is reported.
+     */
     @Test
     void h17aThePushkeyCommandLimitsHookOutput() throws Exception {
         String in = frame("pushkey", "namespace", "bookmarks", "key", "m", "old", "", "new", LAST);

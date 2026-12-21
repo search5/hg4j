@@ -35,8 +35,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S11 M-2 측정(GAP-J): 구성원 수별 zip archive 시간, 사용 힙 최대(20ms 표본), 결과 zip 의 SHA-256(수정 전후 바이트 비교용)을 출력한다.
- * 환경 변수 {@code HG4J_SCALE_COUNTS}(쉼표로 구분, 기본 2000,4000,12000)로 개수를 고른다.
+ * S11 M-2 measurement (GAP-J): prints the zip archive time per member count, the peak heap used (20 ms samples), and the SHA-256 of the
+ * resulting zip (for comparing bytes before and after a change). The counts are chosen with the environment variable
+ * {@code HG4J_SCALE_COUNTS} (comma separated, default 2000,4000,12000).
  */
 @Tag("measure")
 class S11ArchiveScaleMeasureTest {

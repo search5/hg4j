@@ -38,7 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 A-14a: 잠금 시간 초과로 끝나는 모든 공개 명령의 예외는 소유자를 구조화한 lockState 로 가진다. */
+/** S02 A-14a: the exception of every public command that ends in a lock timeout carries the owner in a structured lockState. */
 class LockStateOwnerTest {
     private Path root;
     private Path repo;

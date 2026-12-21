@@ -45,7 +45,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** 공개 API({@code Hg.open} 와 읽기 명령)로 S11 정답을 다시 돌린다: 연결과 오류 종류 변환을 확인한다. */
+/** Replays the S11 expected answers through the public API ({@code Hg.open} and the read commands), checking the wiring and the mapping of error kinds. */
 class S11PublicApiVectorTest {
     private static final HexFormat HEX = HexFormat.of();
     private static final Map<String, Hg> HANDLES = new HashMap<>();

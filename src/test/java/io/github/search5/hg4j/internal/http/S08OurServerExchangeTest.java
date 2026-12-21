@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 이 라이브러리의 pull 클라이언트가 이 라이브러리의 서버(S06 의 {@code HgHttpServer}, {@code HgSshServer})에서 가져오는 교환: 처음
- * 전부, 서버에 한 개정이 늘어난 뒤 증분. 받은 저장소는 실제 hg 로 verify 와 log 를 읽는다(S08 15절 "우리 S06 서버를 상대로").
+ * Exchange in which this library's pull client fetches from this library's own server ({@code HgHttpServer} and {@code HgSshServer} of S06): first the
+ * whole repository, then the increment after the server gains one revision. The received repository is read with a real hg through verify and log (S08 section 15, "against our S06 server").
  */
 class S08OurServerExchangeTest {
     private static HgEnvironment env() {
@@ -89,7 +89,7 @@ class S08OurServerExchangeTest {
                 assertThat(log1.lines().count()).isEqualTo(5);
                 assertThat(log1).doesNotContain("draft");
                 commit(repo, "added", "1 0");
-                server.toString(); // 서버 핸들은 요청마다 저장소를 다시 읽는다
+                server.toString(); // the server handle re-reads the repository on every request
                 var second = client.pull().setSource(url);
                 if (cred != null) {
                     second.setCredentials(cred);

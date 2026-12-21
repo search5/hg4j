@@ -41,8 +41,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * 열린 파일 한도 256 인 JVM 에서 파일 2000개의 커밋, 병합, graft, squash, bundle, unbundle, pull, archive,
- * verify 를 한 프로세스에서 되풀이한다. 핸들이 파일 수에 비례하거나 새면 {@code Too many open files} 로 실패한다.
+ * In a JVM with an open-file limit of 256, repeats commit, merge, graft, squash, bundle, unbundle, pull, archive and verify with
+ * 2000 files in one process. If the number of handles grows with the file count or leaks, the run fails with {@code Too many open files}.
  */
 @Tag("heavy")
 class ManyFilesFdLimitHeavyTest {
@@ -65,7 +65,7 @@ class ManyFilesFdLimitHeavyTest {
         assertThat(out).contains("DONE").doesNotContain("Too many open files");
     }
 
-    /** 한도 아래에서 도는 실행 파일. */
+    /** The executable that runs under the limit. */
     public static final class Probe {
         private static final int FILES = 2000;
         private static final HgUser USER = new HgUser("t <t@e>");

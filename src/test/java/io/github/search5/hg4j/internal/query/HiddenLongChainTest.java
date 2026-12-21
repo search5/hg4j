@@ -29,7 +29,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S10 B-67h: 10,000개 연쇄를 호출 스택 넘침 없이 -Xmx256m 에서 hg 와 같은 글로 답한다({@code vectors/S10/hidden-chain.json}). */
+/** S10 B-67h: a chain of 10,000 replacements is answered with the same message as hg, without a stack overflow and under -Xmx256m ({@code vectors/S10/hidden-chain.json}). */
 @Tag("heavy")
 class HiddenLongChainTest {
     private static final int LENGTH = 10000;
@@ -69,7 +69,7 @@ class HiddenLongChainTest {
                     assertThat(HiddenText.message(st, 1, "1", false)).as(kind + "-" + n).isEqualTo(want);
                 }
             }
-            // 차례마다 대체가 하나씩 늘어나는 쪼개짐 연쇄도 같은 힙에서 답한다
+            // A splitting chain, where each step adds one more replacement, is also answered within the same heap
             f.clearMarkers();
             for (int i = 1; i <= 3000; i++) {
                 f.marker(f.nodes[i], List.of(f.nodes[LENGTH + 1 - i], f.nodes[i + 1]));

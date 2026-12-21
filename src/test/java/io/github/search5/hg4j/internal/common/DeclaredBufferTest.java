@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-/** S16 L-1: 적힌 길이가 맞든 틀리든 모은 내용은 쓴 그대로다. */
+/** S16 L-1: whether the declared length is right or wrong, the collected content is exactly what was written. */
 class DeclaredBufferTest {
     @Test
     void 적힌_길이와_무관하게_쓴_내용을_돌려준다() {

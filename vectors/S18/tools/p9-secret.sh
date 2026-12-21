@@ -1,17 +1,17 @@
-# 비공개(secret)와 가려짐의 조합, 공개(public) changeset 에 건 marker (저장소 r4).
+# Combinations of secret and hidden, and a marker placed on a public changeset (repository r4).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; rm -rf $B/r4; cp -r $B/r.pristine $B/r4; cd $B/r4
-H update -q 1; echo s33 > s33; H add s33; H commit -q -d "1033 0" -m s33; H phase -q --force --secret -r 33   # 33: secret 인 채로 가려질 것
-H update -q 1; echo s34 > s34; H add s34; H commit -q -d "1034 0" -m s34                                    # 34: draft 후속
+H update -q 1; echo s33 > s33; H add s33; H commit -q -d "1033 0" -m s33; H phase -q --force --secret -r 33   # 33: secret and will end up hidden
+H update -q 1; echo s34 > s34; H add s34; H commit -q -d "1034 0" -m s34                                    # 34: draft successor
 H --hidden debugobsolete -d "2070 0" -u "m <m@x>" $(H log -r 33 -T '{node}') $(H log -r 34 -T '{node}')
-H update -q 1; echo s35 > s35; H add s35; H commit -q -d "1035 0" -m s35                                    # 35: draft 가려질 것, 후속이 secret 36
+H update -q 1; echo s35 > s35; H add s35; H commit -q -d "1035 0" -m s35                                    # 35: draft, will be hidden; its successor is secret 36
 H update -q 1; echo s36 > s36; H add s36; H commit -q -d "1036 0" -m s36; H phase -q --force --secret -r 36
 H debugobsolete -d "2071 0" -u "m <m@x>" $(H log -r 35 -T '{node}') $(H log -r 36 -T '{node}')
-H update -q 1; echo s37 > s37; H add s37; H commit -q -d "1037 0" -m s37                                    # 37: draft, 후속 38 은 secret 이고 38 도 가려짐(연쇄 끝이 secret)
+H update -q 1; echo s37 > s37; H add s37; H commit -q -d "1037 0" -m s37                                    # 37: draft; its successor 38 is secret and also hidden (the end of the chain is secret)
 H update -q 1; echo s38 > s38; H add s38; H commit -q -d "1038 0" -m s38; H phase -q --force --secret -r 38
-H update -q 1; echo s39 > s39; H add s39; H commit -q -d "1039 0" -m s39                                    # 39: draft 후속
+H update -q 1; echo s39 > s39; H add s39; H commit -q -d "1039 0" -m s39                                    # 39: draft successor
 H debugobsolete -d "2072 0" -u "m <m@x>" $(H log -r 37 -T '{node}') $(H log -r 38 -T '{node}')
 H debugobsolete -d "2073 0" -u "m <m@x>" $(H log -r 38 -T '{node}') $(H log -r 39 -T '{node}')
-H debugobsolete -d "2074 0" -u "m <m@x>" $n0 $n3 >/dev/null     # 공개 changeset 0 에 건 marker
+H debugobsolete -d "2074 0" -u "m <m@x>" $n0 $n3 >/dev/null     # marker placed on public changeset 0
 H update -q 1
 echo "# r4: 33(secret, 가려짐)->34(draft); 35(draft, 가려짐)->36(secret); 37(draft, 가려짐)->38(secret, 가려짐)->39(draft); 공개 0 -> 3 marker" >> $OUT
 for i in 33 34 35 36 37 38 39; do eval echo "# $i=\$n$i" >/dev/null; done

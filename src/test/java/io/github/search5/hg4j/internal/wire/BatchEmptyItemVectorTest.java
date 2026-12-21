@@ -30,7 +30,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S05 W-38 의 빈 항목({@code vectors/S05/batch-empty.json}): 인자의 빈 항목은 건너뛰고 명령 목록의 빈 항목은 실패. */
+/** S05 W-38 empty items ({@code vectors/S05/batch-empty.json}): an empty item in the arguments is skipped, while an empty item in the command list fails. */
 class BatchEmptyItemVectorTest {
     @Test
     void w38EmptyItems() throws Exception {

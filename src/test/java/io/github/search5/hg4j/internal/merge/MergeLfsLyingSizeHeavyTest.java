@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S16 L-1: 병합이 읽는 LFS 포인터의 size 가 거짓이어도 그 값만큼 힙을 잡지 않고 거절한다(-Xmx256m). */
+/** S16 L-1: when the {@code size} of an LFS pointer read by merge is false, the merge is rejected without reserving heap for that size (-Xmx256m). */
 @Tag("heavy")
 class MergeLfsLyingSizeHeavyTest {
     private static final String OID = "a".repeat(64);

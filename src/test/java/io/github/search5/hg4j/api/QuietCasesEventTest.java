@@ -35,8 +35,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 라이브러리가 조용히 지나가는 경우(설정을 무시함, 훅이 등록되지 않음, 사후 훅 예외 등)에 응용이 {@code HgEvent} 를 받는다
- * (설계 HgEvent; S05 G-12, S03 H-21a, 5.2, S16 U-S16-3, S12 V-1).
+ * Verifies that the application receives an {@code HgEvent} when the library silently passes over a case (an ignored setting, a hook that is not registered, an exception from a post hook, and so on)
+ * (design HgEvent; S05 G-12, S03 H-21a, 5.2, S16 U-S16-3, S12 V-1).
  */
 class QuietCasesEventTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -136,7 +136,7 @@ class QuietCasesEventTest {
         }
     }
 
-    /** S03 C-24b: 켜진 확장을 불러오지 못하고 required 가 참이면 Hg.open 이 CONFIG 로 실패한다(꺼진 확장과 항목 없는 required 는 무관). */
+    /** S03 C-24b: when an enabled extension cannot be loaded and required is true, Hg.open fails with CONFIG (a disabled extension, or required without an entry, is unaffected). */
     @Test
     void aRequiredExtensionThatCannotBeImportedFailsTheOpen() throws Exception {
         Path work = SafeFiles.newTempDir("quiet-extreq");

@@ -35,11 +35,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code get_cached_bundle_inline} 의 path 값의 모양(읽기 규칙 빈틈 R3b1-06; V09, S03 H-28, H-31, S05 W-37). 실제 hg 7.2 와 Rust 7.2.4 에서
- * {@code .hg/bundle-cache} 에 파일을 두고 같은 path 를 보내 관찰한 것(2026-12-04): 캐시 폴더 안의 파일로 풀리는 이름({@code x.hg},
- * {@code ./x.hg}, {@code sub/y.hg}, {@code sub//y.hg}, {@code sub/../x.hg})은 파일을 그대로 답하고
- * {@code pretransmit-inline-clone-bundle} 훅에는 보낸 이름 그대로가 {@code HG_CLONEBUNDLEPATH} 로 간다. hg 는 없는 이름과 밖을 가리키는 이름에서도
- * 훅을 먼저 돌린 뒤 실패하지만, 이 서버는 명세대로(H-28) 경로 검사에 걸리거나 파일이 없으면 훅 없이 거절한다(더 엄격).
+ * Shapes of the path value of {@code get_cached_bundle_inline} (read-rule gap R3b1-06; V09, S03 H-28, H-31, S05 W-37).
+ * Observed on real hg 7.2 and Rust 7.2.4 by putting a file in {@code .hg/bundle-cache} and sending the same path. A
+ * name that resolves to a file inside the cache directory ({@code x.hg}, {@code ./x.hg}, {@code sub/y.hg}, {@code
+ * sub//y.hg}, {@code sub/../x.hg}) is answered with the file itself, and the {@code pretransmit-inline-clone-bundle}
+ * hook receives the name exactly as sent in {@code HG_CLONEBUNDLEPATH}. For a missing name or one that points outside,
+ * hg runs the hook first and then fails, but this server follows the specification (H-28) and rejects without running
+ * the hook when the path check fails or the file is missing (stricter).
  */
 class SshInlineBundlePathTest {
     private static Path work;
@@ -111,7 +113,7 @@ class SshInlineBundlePathTest {
         }
     }
 
-    /** S05 W-37c: 비 ASCII 이름도 SSH 로 보내고, 훅 환경에는 보낸 바이트 그대로 간다. */
+    /** S05 W-37c: a non-ASCII name is also sent over SSH, and reaches the hook environment byte for byte. */
     @Test
     void aNonAsciiNameIsServedOverSshAndReachesTheHookByteForByte() throws IOException {
         String name = "b\u00e9\ud55c.hg";

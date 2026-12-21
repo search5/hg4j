@@ -21,7 +21,7 @@ import java.util.Arrays;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-/** P3: 앞부분만 구하는 길(baseNeeded, applyPrefix)이 전체 글을 만든 뒤 앞을 자른 것과 같다. 무작위 편집으로 견준다. */
+/** P3: computing only a prefix ({@code baseNeeded}, {@code applyPrefix}) gives the same bytes as building the whole text and truncating it. Verified with random edits. */
 class DeltaCodecPrefixTest {
     private static byte[] randomText(Random r, int lines) {
         StringBuilder b = new StringBuilder();
@@ -37,7 +37,7 @@ class DeltaCodecPrefixTest {
         for (int round = 0; round < 400; round++) {
             byte[] base = randomText(r, r.nextInt(60));
             byte[] text = randomText(r, r.nextInt(60));
-            if (r.nextBoolean() && base.length > 10) { // 일부만 바뀐 글
+            if (r.nextBoolean() && base.length > 10) { // text with only a small change
                 text = Arrays.copyOf(base, base.length);
                 int at = r.nextInt(text.length);
                 text[at] = (byte) 'Z';

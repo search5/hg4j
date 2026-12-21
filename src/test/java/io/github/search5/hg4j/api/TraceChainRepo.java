@@ -20,7 +20,7 @@ import io.github.search5.hg4j.internal.write.TraceChainStore;
 import java.nio.file.Path;
 import java.util.Map;
 
-/** 이름 바꾸기 사슬 시험용 저장소(만드는 법은 {@link TraceChainStore}). */
+/** Repository for the rename chain tests (see {@link TraceChainStore} for how it is built). */
 final class TraceChainRepo {
     private TraceChainRepo() {}
 

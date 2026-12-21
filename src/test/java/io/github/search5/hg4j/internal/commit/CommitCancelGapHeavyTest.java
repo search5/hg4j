@@ -40,8 +40,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 위치가 밀린 큰 파일의 커밋(지문 읽기, 같은 위치 delta, 토막 delta)에서 취소를 묻는 사이의 가장 긴 간격과, 진행 중간에
- * 올린 취소의 응답.
+ * Cancellation responsiveness when committing a large file whose content is shifted by one byte relative to its parent (so the
+ * fingerprint read, same-offset delta and chunked delta paths all run). Measures the longest gap between two cancellation polls, and
+ * the time taken to react to a cancellation raised partway through the commit; both must stay under 5 seconds. Tagged {@code heavy}.
  */
 @Tag("heavy")
 class CommitCancelGapHeavyTest {

@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** 238.1 의 시험 공백: S09 G-11(S13 L-7), S13 O-4(병합이 쓰는 저장소 설정), O-11a(예기치 못한 오류 뒤의 정리), C-9(검열 개정과 censor.policy), P-6(미리 보기의 잠금 없는 읽기). */
+/** Test gaps of item 238.1: S09 G-11 (S13 L-7), S13 O-4 (repository settings used by the merge), O-11a (cleanup after an unexpected error), C-9 (censored revisions and censor.policy), P-6 (lock-free reads in previews). */
 class GapTbMergeRulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
 
@@ -65,7 +65,7 @@ class GapTbMergeRulesTest {
 
     private record Renamed(Path dir, NodeId ours, NodeId theirs) {}
 
-    /** 한쪽은 이름을 바꾸고 다른 쪽은 고친다: 복사 추적이 있어야 충돌이 없다. */
+    /** One side renames and the other edits: without copy tracing there is a conflict, with it there is none. */
     private Renamed renamed(String name, String hgrc) throws Exception {
         Path dir = work.resolve(name);
         Hg.init().setDirectory(dir).setOptions(options()).call().close();
@@ -91,7 +91,7 @@ class GapTbMergeRulesTest {
         assertThat(preview(renamed("a", ""))).isNotInstanceOf(MergeOutcome.Conflicted.class);
         assertThat(preview(renamed("b", "[merge]\nfollowcopies = false\n"))).isInstanceOf(MergeOutcome.Conflicted.class);
         assertThat(preview(renamed("c", "[experimental]\ncopytrace = off\n"))).isInstanceOf(MergeOutcome.Conflicted.class);
-        // R-4: hg 7.2 는 불리언 거짓 값 전부를 대소문자 없이 끔으로 읽고, 그 밖의 글은 켬으로 둔다.
+        // R-4: hg 7.2 reads every false boolean value, case-insensitively, as off, and any other text as on.
         for (String off : new String[] {"False", "OFF", "No", "0", "never"}) {
             assertThat(preview(renamed("c-" + off, "[experimental]\ncopytrace = " + off + "\n")))
                     .as(off).isInstanceOf(MergeOutcome.Conflicted.class);
@@ -120,7 +120,7 @@ class GapTbMergeRulesTest {
         return NodeId.fromHex(TestHg.run(dir, "--hidden", "log", "-r", rev, "-T", "{node}").out().trim());
     }
 
-    /** hg 7.2 의 {@code graft --to} 관찰: 기준이 검열되면 abort 는 censored, ignore 는 빈 기준이라 충돌. 읽지 않는 병합은 성공. */
+    /** Observed on {@code graft --to} of hg 7.2: when the base is censored, abort fails with censored and ignore treats it as an empty base, so there is a conflict. A merge that does not read it succeeds. */
     @Test
     void aCensoredBaseFollowsTheCensorPolicy() throws Exception {
         assumeTrue(TestHg.available());
@@ -137,7 +137,7 @@ class GapTbMergeRulesTest {
         hg(dir, "update", "-q", "0");
         Files.writeString(dir.resolve("g"), "other\n");
         hg(dir, "commit", "-q", "-m", "only-g", "-u", "t");
-        Files.writeString(dir.resolve("f"), "later\n"); // 검열할 개정이 head 에 남지 않게 한다
+        Files.writeString(dir.resolve("f"), "later\n"); // keeps the revision to censor from remaining on a head
         hg(dir, "commit", "-q", "-m", "later", "-u", "t");
         hg(dir, "update", "-q", "null");
         hg(dir, "--config", "extensions.censor=", "censor", "-r", "0", "f");
@@ -159,7 +159,7 @@ class GapTbMergeRulesTest {
         }
     }
 
-    /** 미리 보기와 tree 시험은 남이 저장소 잠금을 쥐고 있어도 돌고, 커밋이 겹쳐도 같은 답을 낸다. */
+    /** Previews and tree tests run even while someone else holds the repository lock, and give the same answer when commits land concurrently. */
     @Test
     void previewsReadWithoutTheLockWhileCommitsLand() throws Exception {
         Renamed r = renamed("p", "");
@@ -195,7 +195,7 @@ class GapTbMergeRulesTest {
         assertThat(failure.get()).isNull();
     }
 
-    /** O-11a(X-3): 거절 종류에 없는 예기치 못한 오류가 확정 직전에 나도 저장소를 쓰지 않고 잠금과 journal 이 남지 않는다. */
+    /** O-11a (X-3): even when an unexpected error outside the rejection kinds occurs just before the result is committed, nothing is written to the repository and no lock or journal is left. */
     @Test
     void anUnexpectedErrorLeavesNoLockOrJournal() throws Exception {
         Renamed r = renamed("x", "");
@@ -215,7 +215,7 @@ class GapTbMergeRulesTest {
         assertThat(Files.readAllBytes(r.dir().resolve(".hg/store/00changelog.i"))).isEqualTo(changelog);
     }
 
-    /** S09 G-11(S13 L-7, L-9): 한쪽은 large, 다른 쪽은 보통 파일이면 보통 파일 경로의 large 충돌이고 아무것도 쓰지 않는다. */
+    /** S09 G-11 (S13 L-7, L-9): when one side is a large file and the other a normal file, it is a large conflict on the normal file's path and nothing is written. */
     @Test
     void aLargeFileAndANormalFileOfTheSameNameConflict() throws Exception {
         assumeTrue(TestHg.available());

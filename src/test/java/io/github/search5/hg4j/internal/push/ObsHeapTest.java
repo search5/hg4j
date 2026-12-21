@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import vectors.SafeFiles;
 
-/** S17 RT-9: 20만 기록(약 9.2 MB)이 {@code -Xmx256m} 에서 받아지고, 이미 100만개가 있는 저장소에서도 힙이 작다. */
+/** S17 RT-9: 200,000 markers (about 9.2 MB) are received under {@code -Xmx256m}, even into a store that already holds a million markers. */
 @Tag("serial")
 class ObsHeapTest {
     private static String run(long existing, long fresh) throws Exception {

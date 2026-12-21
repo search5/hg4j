@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 로컬 pull 의 갈라진 bookmark 접미가 {@code [paths]} 별칭 규칙(실제 hg 관찰)을 따르는지 공개 API 로 본다. */
+/** Verifies through the public API that the suffix of a diverged bookmark in a local pull follows the {@code [paths]} alias rules observed in real hg. */
 class PullDivergeAliasTest {
     private static String bookmarksAfterPull(String aliasValue, String source) throws Exception {
         Path work = SafeFiles.newTempDir("pull-alias");
@@ -74,7 +74,7 @@ class PullDivergeAliasTest {
         assertThat(bookmarksAfterPull("@A@/.", "@A@")).contains("x@1").doesNotContain("x@al");
     }
 
-    /** S10 B-50: 여럿이면 이름의 바이트 순 첫 것({@code default} 를 앞세우지 않는다). path://다른이름 은 그 주소다. */
+    /** S10 B-50: with several aliases, the first by byte order of the name wins ({@code default} is not given precedence); {@code path://othername} is that alias's address. */
     @Test
     void amongSeveralAliasesTheFirstNameInByteOrderWins() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

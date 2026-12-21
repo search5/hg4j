@@ -26,7 +26,7 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** Bdiff 정답 363건: 블록 목록이 원소 하나하나 같아야 한다. */
+/** The 363 reference Bdiff cases: the block list must match element by element. */
 class BdiffVectorTest {
     @Test
     void allCases() throws Exception {
@@ -52,9 +52,9 @@ class BdiffVectorTest {
     }
 
     /**
-     * 느린 기준 구현({@link BdiffReference})도 정답과 직접 비교한다. 기준 구현은 영역마다 (줄 수 x 줄 수) 쌍을 모두 비교하고
-     * 후보마다 인기 줄 여부를 줄 전체를 훑어 세므로, 두 글 줄 수의 곱이 한도를 넘는 정답은 건너뛴다(주로 창 30000 줄과
-     * 인기 줄 상한이 걸리는 큰 정답이라 다른 시험이 이미 Bdiff 로 확인한다).
+     * The slow reference implementation ({@link BdiffReference}) is also compared directly with the reference answers. It compares all (lines x lines) pairs per region and
+     * counts whether each candidate is popular by scanning the whole text, so reference cases where the product of the two line counts exceeds a limit are skipped (mostly large cases
+     * that hit the 30000-line window and the popular-line limit; other tests already check those with Bdiff).
      */
     @Test
     void referenceImplementationAgreesWithOracleOnSmallCases() throws Exception {

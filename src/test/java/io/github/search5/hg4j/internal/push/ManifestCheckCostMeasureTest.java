@@ -38,8 +38,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * push 로 받는 새 manifest 검사의 비용. 개정마다 manifest 에 파일이 하나씩 늘어나는 저장소(hg debugbuilddag -n)를 push 로
- * 받는 시간을 개정 수 1000, 2000, 3000개로 재서 제곱 증가인지 본다. 환경 변수 {@code MFCOST_BUNDLE} 에 번들 경로가 있으면 그 번들 하나만 잰다.
+ * Cost of checking a new manifest received by push. Pushes a repository (made with hg debugbuilddag -n) in which the manifest gains one file per revision, timing it
+ * at 1000, 2000 and 3000 revisions to see whether the cost grows quadratically. If the environment variable {@code MFCOST_BUNDLE} holds a bundle path, only that bundle is measured.
  */
 @Tag("measure")
 class ManifestCheckCostMeasureTest {

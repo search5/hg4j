@@ -39,13 +39,17 @@ import org.junit.jupiter.api.Timeout;
 import vectors.SafeFiles;
 
 /**
- * SSH 오류 채널의 쓰기 경계(S03 H-19a). 클라이언트는 한 번에 읽힌 덩어리를 줄로 나눠 {@code remote: } 를 붙이므로, 서버의 쓰기가 줄
- * 중간에서 끊기면 화면의 줄이 갈라진다. 훅이 줄을 나눠 쓰고 사이에 쉬어도, 출력이 안쪽 버퍼의 덩어리 경계를 넘어도 한 번의 쓰기는
- * 줄바꿈에서 끝나야 한다.
+ * Write boundaries of the SSH error channel (S03 H-19a). The client splits what it reads at one time into lines and
+ * prefixes each with {@code remote: }, so if a server write ends in the middle of a line, the line on screen is split.
+ * Even when a hook writes a line in two parts with a pause in between, or the output crosses the chunk boundary of the
+ * internal buffer, each write must end at a newline.
  */
 @Timeout(120)
 class SshErrorChannelLinesTest {
-    /** 줄 하나를 둘로 나눠 쓰고 쉰 뒤, 덩어리 경계(256, 512, 1024, 2048, 4096 바이트)를 넘는 줄들과 줄바꿈 없는 끝. */
+    /**
+     * A line written in two parts with a pause, then lines that cross the chunk boundaries (256, 512, 1024, 2048 and
+     * 4096 bytes), and a final piece without a newline.
+     */
     private static final String HOOK = "printf 'err:push'; sleep 0.2; printf 'key-split\\n'; "
             + "i=0; while [ $i -lt 300 ]; do echo \"out:line-$i-abcdefghijklmnopqrstuvwxyz\"; i=$((i+1)); done; printf 'tail'";
 
@@ -57,7 +61,7 @@ class SshErrorChannelLinesTest {
         return b.append("tail").toString();
     }
 
-    /** 쓰기 호출을 하나씩 기록한다. */
+    /** An output that records each write call separately. */
     private static final class Writes extends OutputStream {
         final List<String> writes = new ArrayList<>();
 
@@ -109,7 +113,7 @@ class SshErrorChannelLinesTest {
         }
     }
 
-    /** 서버가 받는 bundle2 push 몸통: {@code replycaps} 와 판 01 changegroup. */
+    /** The bundle2 push body the server receives: {@code replycaps} and a version 01 changegroup. */
     private static byte[] withReplycaps(byte[] changegroup) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (Bundle2Writer w = Bundle2Writer.create(b, Bundle2Writer.Compression.NONE)) {
@@ -165,7 +169,10 @@ class SshErrorChannelLinesTest {
         }
     }
 
-    /** 실제 hg 클라이언트의 화면: 서버의 쓰기 조각마다 읽게 해도 훅의 줄이 갈라지지 않는다. */
+    /**
+     * Screen of the real hg client: even when it reads each write piece of the server separately, no hook line is
+     * split.
+     */
     @Test
     void theRealClientShowsEveryHookLineWhole() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -187,7 +194,7 @@ class SshErrorChannelLinesTest {
         }
     }
 
-    /** 9602: 64 KiB 를 넘는 훅의 한 줄이 실제 hg 클라이언트에 어떻게 보이는지를 hg 서버와 견준다. */
+    /** 9602: compares with an hg server how a single hook line longer than 64 KiB appears to the real hg client. */
     @Test
     void aVeryLongHookLineReachesTheRealClientAsFromAnHgServer() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

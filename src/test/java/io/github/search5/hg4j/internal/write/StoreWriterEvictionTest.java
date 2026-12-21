@@ -35,8 +35,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * 동시에 쥐는 filelog 쓰기를 상한({@link StoreWriter#MAX_LIVE_FILELOGS}) 안으로 두고 치웠다 다시 열어도 쓴 바이트, 같은
- * 트랜잭션 안의 조회, 중단의 되돌림이 같다.
+ * Verifies that {@link StoreWriter} keeps the number of simultaneously open filelog writers within
+ * {@link StoreWriter#MAX_LIVE_FILELOGS}, and that evicting and reopening a writer changes nothing observable: the bytes
+ * written, lookups made inside the same transaction, and the rollback on abort are all the same. Requires {@code hg} (via
+ * {@link RepoBuilder}); tests are skipped without it.
  */
 class StoreWriterEvictionTest {
     private static final int FILES = StoreWriter.MAX_LIVE_FILELOGS * 3;
@@ -64,7 +66,7 @@ class StoreWriterEvictionTest {
         return StoreWriter.fileIndex(("f" + i).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** 파일 i 의 개정 {@code round} 글; 크기가 크면 압축되지 않아 inline 한도를 넘긴다. */
+    /** Text of revision {@code round} of file {@code i}; random content of a large size does not compress, so it exceeds the inline limit. */
     private static byte[] text(int i, int round, int size) {
         byte[] b = new byte[size];
         new Random(i).nextBytes(b);
@@ -93,6 +95,10 @@ class StoreWriterEvictionTest {
         return m;
     }
 
+    /**
+     * Writes two revisions to each of many files, once round-robin (all first revisions, then all second ones, forcing writers
+     * to be evicted and reopened) and once file by file, and requires identical store contents and same-transaction lookups.
+     */
     private void roundRobinEqualsConsecutive(int size) throws Exception {
         RepoBuilder interleaved = repo();
         RepoBuilder consecutive = repo();
@@ -125,26 +131,30 @@ class StoreWriterEvictionTest {
         }
         Map<String, String> a = store(interleaved);
         Map<String, String> b = store(consecutive);
-        a.remove("fncache"); // 줄 순서만 쓰는 순서를 따른다
+        a.remove("fncache"); // its line order merely follows the write order, so it is excluded from the comparison
         b.remove("fncache");
         assertThat(a).isEqualTo(b);
     }
 
+    /** Appending to a reopened inline revlog yields the same bytes and lookups. */
     @Test
     void 치웠다_다시_연_inline_revlog_에_이어_써도_바이트와_조회가_같다() throws Exception {
         roundRobinEqualsConsecutive(200);
     }
 
+    /** A revlog that converts to split form after being reopened still yields the same bytes. */
     @Test
     void 치웠다_다시_연_뒤_분리형으로_바뀌는_revlog_도_바이트가_같다() throws Exception {
         roundRobinEqualsConsecutive(70_000);
     }
 
+    /** Appending works even when many files are split from the start. */
     @Test
     void 처음부터_분리형이_되는_파일이_많아도_이어_써진다() throws Exception {
         roundRobinEqualsConsecutive(140_000);
     }
 
+    /** Aborting the transaction rolls back every revlog, including those evicted earlier, to the previous store contents. */
     @Test
     void 중단하면_치워진_revlog_까지_모두_되돌린다() throws Exception {
         RepoBuilder r = repo();

@@ -26,19 +26,20 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 시험용 저장소 만들기: 정답 저장소 {@code plain}(파일 {@code a} 하나)의 filelog 개정을 LFS 포인터 개정으로 바꾼다. 개정 표시
- * {@code 0x2000} 을 켜고 저장 글을 포인터로 갈아 끼우며 요구 {@code lfs} 를 더한다. 그 개정의 node 는 바뀌지 않는다(LFS 읽기 층은
- * node 를 검사하지 않는다, S01 F-24). 객체 파일은 만들지 않는다.
+ * Builds test repositories: the filelog revision of the reference repository {@code plain} (a single file
+ * {@code a}) is turned into an LFS pointer revision. The revision flag {@code 0x2000} is set, the stored text is
+ * replaced by the pointer, and the {@code lfs} requirement is added. The node of that revision is left unchanged
+ * because the LFS read layer does not verify the node (S01 F-24). No object file is created.
  */
 public final class LfsFixture {
     private LfsFixture() {}
 
-    /** 저장소 폴더를 {@code parent} 아래 {@code name} 으로 만든다. 경로 {@code a} 가 포인터 파일이다. */
+    /** Creates the repository directory {@code name} under {@code parent}; the path {@code a} in it is the pointer file. */
     public static Path pointerRepo(Path parent, String name, LfsPointer pointer) throws IOException {
         return rawRepo(parent, name, pointer.toBytes());
     }
 
-    /** 위와 같되 저장 글을 그대로 준다(읽을 수 없는 포인터를 만들 때). */
+    /** Same as above, but the stored text is supplied verbatim, which allows building an unreadable pointer. */
     public static Path rawRepo(Path parent, String name, byte[] text) throws IOException {
         Path copy = Vectors.bundle("S09", "repos.tar.xz").freshCopy("plain");
         Path repo = parent.resolve(name);
@@ -58,7 +59,7 @@ public final class LfsFixture {
         return repo;
     }
 
-    /** 결정적인 의사 난수 바이트 {@code length} 개를 흘려 주는 입력(같은 인자면 같은 바이트). */
+    /** Returns a stream of {@code length} deterministic pseudo-random bytes; the same arguments always yield the same bytes. */
     public static InputStream generated(long length, long seed) {
         return new InputStream() {
             long served;

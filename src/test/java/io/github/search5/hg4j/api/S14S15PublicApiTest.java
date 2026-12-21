@@ -46,7 +46,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 공개 API(init, commit, tag, verify, configure, rollback, recover, health, breakLock, clearRollbackMarker, 옵션 표)의 연결과 실제 hg 교차 확인. */
+/** Public API wiring (init, commit, tag, verify, configure, rollback, recover, health, breakLock, clearRollbackMarker, option catalog), cross-checked with real hg. */
 class S14S15PublicApiTest {
     private static OpenOptions options() {
         return OpenOptions.defaults().environment(HgEnvironment.builder()
@@ -201,7 +201,7 @@ class S14S15PublicApiTest {
         assertThat(io.github.search5.hg4j.repo.OptionCatalog.of(io.github.search5.hg4j.repo.OptionGroup.SERVER)).isNotEmpty();
     }
 
-    /** S05 G-2, S15 11.2: 자동 생성 clone bundle 형식에는 기본값이 없다(응용이 직접 준다). */
+    /** S05 G-2, S15 11.2: the auto-generated clone bundle format option has no default; the application must supply it. */
     @Test
     void 자동_생성_bundle_형식_옵션에는_기본값이_없다() {
         assertThat(io.github.search5.hg4j.repo.OptionCatalog.find("clone-bundle-formats").defaultValue()).isNull();

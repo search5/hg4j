@@ -39,11 +39,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 잠금 대기의 새 경로를 실제 hg 7.2 프로세스가 쥔 잠금 앞에서 본다(N3): fork, verify, 지역 서명이 기다림을 알리고 얻고 이어가며
- * 취소를 듣는다. 실제 hg 도 같은 자리에서 기다린다는 관찰(verify 가 잠금을 기다리고 안내)을 함께 둔다.
+ * Exercises the new lock-wait paths in front of a lock held by a real hg 7.2 process (N3): fork, verify and local signing report the wait, acquire the lock, continue,
+ * and hear cancellation. It also observes that real hg waits at the same place (verify waits for the lock and prints a notice).
  */
 @Tag("serial")
-@SuppressWarnings("try") // 훅이 쥔 hg 프로세스는 닫을 때 정리한다
+@SuppressWarnings("try") // the hg process held by the hook is cleaned up on close
 class LockWaitRealHgTest {
     private Path root;
     private Path repo;
@@ -91,11 +91,11 @@ class LockWaitRealHgTest {
         Process hg = hgHolding(mark, go);
         try (Hg lib = Hg.open(repo, options())) {
             ProcSupport.await(mark, 20_000);
-            // 실제 hg 의 verify 도 같은 store 잠금 앞에서 기다린다(관찰): ui.timeout=1 이면 시간 초과, ui.timeout.warn 이면 안내
+            // real hg verify also waits at the same store lock (observed): ui.timeout=1 times out, ui.timeout.warn prints a notice
             ProcSupport.Out o = ProcSupport.hg(repo, "verify", "-q", "--config", "ui.timeout=2", "--config", "ui.timeout.warn=0");
             assertThat(o.rc()).as(o.out()).isEqualTo(255);
             assertThat(o.out()).contains("waiting for lock on repository").contains("timed out waiting for lock");
-            // 우리 쪽: 기다리기 시작하자마자 안내, hg 가 끝나면 얻고 이어감
+            // our side: notice as soon as waiting starts, acquire and continue once hg finishes
             Thread releaser = new Thread(() -> {
                 try {
                     Thread.sleep(700);

@@ -36,12 +36,13 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V03: (1) 같은 트랜잭션에서 방금 더한 32 MiB 넘는 개정을 바탕으로 한 흐름 delta, (2) 32 MiB 넘는 manifest 의 흐름 delta 는 줄
- * 경계(F-41)에 맞는다. 모두 -Xmx256m 에서 돈다.
+ * V03: checks (1) that a streamed delta can use as its base a revision larger than 32 MiB added earlier in the same transaction,
+ * and (2) that the streamed delta of a manifest larger than 32 MiB is aligned to line boundaries (F-41). Everything runs under
+ * {@code -Xmx256m}. Requires {@code hg} for {@code hg init}; tests are skipped without it. Tagged {@code heavy}.
  */
 @Tag("heavy")
 class SameTxAndManifestDeltaHeavyTest {
-    private static final int LINES = 720_000; // 줄마다 57바이트: 약 41 MB(39 MiB, 32 MiB 는 넘음)
+    private static final int LINES = 720_000; // 57 bytes per line: about 41 MB (39 MiB, above the 32 MiB threshold)
     private static final int WIDTH = 57;
 
     private static Path newRepo(Path work) throws Exception {
@@ -76,7 +77,7 @@ class SameTxAndManifestDeltaHeavyTest {
         return t;
     }
 
-    /** 몇 줄은 해시 글자만 바꾸고(바이트 delta 가 줄 가운데서 시작), 한 줄은 지우고 한 줄은 끼운다(뒤가 줄 단위로 밀림). */
+    /** Edits a few lines by changing one hash character (a byte delta would start mid-line), deletes one line and inserts one (the rest shifts by whole lines). */
     private static byte[] edited(byte[] a) {
         byte[] b = a.clone();
         for (int i : new int[] {10, 5000, 400_000, 719_999}) {
@@ -85,7 +86,7 @@ class SameTxAndManifestDeltaHeavyTest {
         byte[] c = new byte[b.length - WIDTH];
         int cut = 300_000 * WIDTH;
         System.arraycopy(b, 0, c, 0, cut);
-        System.arraycopy(b, cut + WIDTH, c, cut, b.length - cut - WIDTH); // 줄 하나 삭제
+        System.arraycopy(b, cut + WIDTH, c, cut, b.length - cut - WIDTH); // delete one line
         byte[] d = new byte[c.length + WIDTH];
         int at = 600_000 * WIDTH;
         System.arraycopy(c, 0, d, 0, at);
@@ -116,6 +117,7 @@ class SameTxAndManifestDeltaHeavyTest {
         assertThat(hunks).isPositive();
     }
 
+    /** The second revision of a manifest over 32 MiB is stored as a small delta whose hunks sit on line boundaries. */
     @Test
     void 삼십이_MiB_넘는_manifest_의_둘째_개정이_줄_경계_delta_로_저장된다() throws Exception {
         assumeTrue(TestHg.available());
@@ -148,6 +150,7 @@ class SameTxAndManifestDeltaHeavyTest {
         }
     }
 
+    /** A manifest over 32 MiB added in the same transaction still serves as the delta base, with line-aligned hunks. */
     @Test
     void 같은_트랜잭션에서_더한_삼십이_MiB_넘는_manifest_가_바탕이어도_delta() throws Exception {
         assumeTrue(TestHg.available());
@@ -177,6 +180,7 @@ class SameTxAndManifestDeltaHeavyTest {
         }
     }
 
+    /** A 48 MiB file revision added in the same transaction still serves as the delta base for the next two revisions. */
     @Test
     void 같은_트랜잭션에서_더한_사십팔_MiB_파일_개정이_바탕이어도_delta() throws Exception {
         assumeTrue(TestHg.available());

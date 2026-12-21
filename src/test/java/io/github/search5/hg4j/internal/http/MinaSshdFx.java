@@ -40,9 +40,9 @@ import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
 import vectors.SafeFiles;
 
 /**
- * 시험 전용: 실제 MINA SSHD 서버(공개키 인증 하나만)에 {@link MinaSshdAdapter} 로 {@code HgSshServer} 를 올리고, 실제 hg 클라이언트가 쓸
- * {@code ui.ssh} 래퍼 스크립트(mktemp 폴더 안)를 만든다. 사용자 {@code writer} 는 쓰기, {@code reader} 는 읽기 전용이고 저장소 이름은
- * {@code repo} 하나이다.
+ * Test-only fixture: hosts {@code HgSshServer} through {@link MinaSshdAdapter} on a real MINA SSHD server (public-key authentication only) and creates the
+ * {@code ui.ssh} wrapper scripts (in a temporary directory) that a real hg client uses. User {@code writer} may write, {@code reader} is read-only and the only repository name is
+ * {@code repo}.
  */
 final class MinaSshdFx implements AutoCloseable {
     final Path dir;
@@ -51,11 +51,11 @@ final class MinaSshdFx implements AutoCloseable {
     final SshServer sshd;
     final MinaSshdAdapter adapter;
     final int port;
-    /** 허용된 키로 접속하는 {@code ui.ssh} 래퍼. */
+    /** {@code ui.ssh} wrapper that connects with the authorized key. */
     final Path wrapper;
-    /** 허용되지 않은 키로 접속하는 래퍼. */
+    /** Wrapper that connects with a key that is not authorized. */
     final Path strangerWrapper;
-    /** 키 없이 접속하는 래퍼. */
+    /** Wrapper that connects without any key. */
     final Path noKeyWrapper;
 
     private MinaSshdFx(Path dir, Path repo, Hg hg, SshServer sshd, MinaSshdAdapter adapter, Path wrapper, Path strangerWrapper, Path noKeyWrapper) {
@@ -179,10 +179,10 @@ final class MinaSshdFx implements AutoCloseable {
         return List.of("--config", "ui.ssh=" + script);
     }
 
-    /** ssh 실행 결과: 종료 코드, 표준 출력, 표준 오류. */
+    /** Result of an ssh run: exit code, standard output and standard error. */
     record Raw(int exit, byte[] out, String err) {}
 
-    /** ssh 를 직접 실행해(래퍼 사용) 표준 입력을 주고 표준 출력, 표준 오류, 종료 코드를 모은다. */
+    /** Runs ssh directly (through the wrapper), feeds it standard input and collects standard output, standard error and the exit code. */
     Raw rawSsh(Path script, String user, String command, byte[] stdin) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(script.toString(), "-p", String.valueOf(port), user + "@127.0.0.1", command);
         pb.environment().put("HOME", dir.toString());
@@ -192,7 +192,7 @@ final class MinaSshdFx implements AutoCloseable {
         try (OutputStream o = p.getOutputStream()) {
             o.write(stdin);
         } catch (IOException e) {
-            // 서버가 먼저 끝냈을 수 있다
+            // the server may have finished first
         }
         byte[] out = p.getInputStream().readAllBytes();
         if (!p.waitFor(60, TimeUnit.SECONDS)) {

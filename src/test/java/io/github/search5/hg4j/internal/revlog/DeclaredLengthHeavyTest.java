@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S16 L-1: 저장소의 길이 칸이 거짓이어도 동시에 읽는 요청들이 그 크기를 미리 잡아 힙 부족이 나지 않는다(-Xmx256m). */
+/** S16 L-1: even if the length fields in a repository are false, concurrent readers do not reserve memory by the declared size, so the heap does not run out (-Xmx256m). */
 @Tag("heavy")
 class DeclaredLengthHeavyTest {
     private static final int LIE = 150 << 20;
@@ -72,7 +72,7 @@ class DeclaredLengthHeavyTest {
         assertThat(concurrently(() -> ObsStore.scanRaw(f, (m, raw) -> { }))).containsOnly("IOException");
     }
 
-    /** 동시에 돌려 각 결과의 종류: {@code ok}, {@code IOException}, 그 밖의 던져진 것의 클래스 이름. */
+    /** Runs concurrently and returns the kind of each result: {@code ok}, {@code IOException}, or the class name of anything else thrown. */
     private static List<String> concurrently(Callable<?> task) throws Exception {
         var pool = Executors.newFixedThreadPool(THREADS);
         try {

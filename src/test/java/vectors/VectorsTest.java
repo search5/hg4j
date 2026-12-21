@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
+/** Tests of {@link Vectors}: row counts and keys of reference files, a missing file, and the presence of all unit folders. */
 class VectorsTest {
     @Test
     void S01_jsonl_의_종류별_줄_수() throws Exception {

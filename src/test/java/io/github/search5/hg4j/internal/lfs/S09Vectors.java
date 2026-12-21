@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import vectors.Vectors;
 
-/** S09 {@code local.json.xz} 읽기(묶음 이름: pointers, tracks, reads, ssh). */
+/** Reads S09 {@code local.json.xz} (group names: pointers, tracks, reads, ssh). */
 final class S09Vectors {
     private S09Vectors() {}
 

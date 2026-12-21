@@ -24,7 +24,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S02 A-5a: {@code /proc} 이 없는 곳(macOS, Windows)의 잠금 소유자 호스트 이름. 실제 장비에서 확인한 것은 아니다. */
+/** S02 A-5a: the lock owner host name where {@code /proc} does not exist (macOS, Windows). Not verified on real machines. */
 class LockHostNameTest {
     @TempDir
     Path dir;

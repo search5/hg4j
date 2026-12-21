@@ -42,9 +42,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 A-43, A-78, A-91: 쓰려는 작업은 모두 같은 거절을 받는다. 남은 트랜잭션(journal)이 있으면 {@code ABANDONED}, 되돌리다 만 표지가
- * 있으면 {@code ROLLBACK_INCOMPLETE}; 거절한 작업은 저장소를 바꾸지 않고 잠금을 남기지 않으며 읽기는 계속 된다(A-44).
- * fork 의 원본(A-78)을 포함한다. rollback 과 recover 는 이 행렬에서 다루지 않는다.
+ * S02 A-43, A-78, A-91: every operation that would write gets the same refusal. A leftover transaction (journal) gives {@code
+ * ABANDONED}, and a marker of an interrupted rollback gives {@code ROLLBACK_INCOMPLETE}; a refused operation leaves the repository
+ * unchanged and leaves no lock, and reads continue to work (A-44). This includes the source of a fork (A-78). rollback and recover are
+ * not covered by this matrix.
  */
 class WriteGuardMatrixTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -79,7 +80,7 @@ class WriteGuardMatrixTest {
             base = put(hg, new ParentSpec.Root(), "a");
         }
         try (Hg hg = Hg.init().setDirectory(other).setOptions(options()).call()) {
-            NodeId o = put(hg, new ParentSpec.Root(), "a"); // 같은 첫 changeset(같은 node): 관련 있는 저장소
+            NodeId o = put(hg, new ParentSpec.Root(), "a"); // the same first changeset (same node): a related repository
             otherTip = put(hg, new ParentSpec.Node(o), "y");
             hg.bundle().setAll(true).setOutput(bundle).call();
         }

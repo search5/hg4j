@@ -35,8 +35,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SEC(S08 R-7, R-23): 비밀번호가 든 주소로 pull 할 때(성공, 별칭, 연결 거부, 틀린 {@code lfs.url}) 저장소의 파일, 훅 환경,
- * 결과, 예외 글 어디에도 비밀번호가 남지 않는다.
+ * SEC (S08 R-7, R-23): when pulling from a URL that embeds a password (success, alias, refused connection, wrong
+ * {@code lfs.url}), the password does not survive anywhere: not in repository files, the hook environment, the result
+ * or any exception message.
  */
 class SecPasswordPullTest {
     private static final String SECRET = "s3cretPW";
@@ -89,7 +90,7 @@ class SecPasswordPullTest {
         }
     }
 
-    /** S09 L-50, R-90a: {@code lfs.url} 의 값 모양(비밀번호, 빈 값, 모르는 scheme, 공백)마다 결과와 오류 글, 파일에 비밀번호가 없다. */
+    /** S09 L-50, R-90a: for each shape of {@code lfs.url} value (with a password, empty, unknown scheme, blank), the password appears in no result, error text or file. */
     @Test
     void 비밀번호_든_lfs_url_과_그밖의_모양은_결과와_오류_글에_비밀번호를_싣지_않는다() throws Exception {
         ContainerFx.Maker maker = (app, base, hl) -> ContainerHost.tomcat(app, base, hl);
@@ -115,7 +116,7 @@ class SecPasswordPullTest {
                     String result = String.valueOf(hg.pull().setSource(fx.url()).call());
                     assertThat(result).as(shown).doesNotContain(SECRET);
                 } catch (Exception e) {
-                    // file: 의 값이 곧 비밀인 모양은 없는 경로의 일이라 원인 예외까지 본다
+                    // When the value after "file:" is itself the secret, the failure comes from a nonexistent path, so the cause chain is inspected as well
                     assertThat(trace(e)).as(shown).doesNotContain(SECRET);
                 }
                 assertThat(carrying(dst, rc)).as(shown).isEmpty();
@@ -125,7 +126,7 @@ class SecPasswordPullTest {
         }
     }
 
-    /** S08 R-24, R-90a: 설정의 {@code lfs.url} 이 원본과 다른 origin 이면 원본의 자격은 batch 요청에도 객체 요청에도 가지 않는다. */
+    /** S08 R-24, R-90a: when the configured {@code lfs.url} has a different origin from the source, the source's credentials are sent with neither the batch request nor the object requests. */
     @Test
     void 다른_origin_의_lfs_url_과_href_에는_원본의_자격이_가지_않는다() throws Exception {
         ContainerFx.Maker maker = (app, base, hl) -> ContainerHost.tomcat(app, base, hl);
@@ -166,7 +167,7 @@ class SecPasswordPullTest {
         }
     }
 
-    /** S10 B-50: 비밀번호 든 주소의 별칭도 갈라진 bookmark 의 이름({@code <이름>@<별칭>})이 되고 어디에도 비밀번호가 남지 않는다. */
+    /** S10 B-50: the alias of a password-bearing URL becomes the suffix of a diverged bookmark name ({@code <name>@<alias>}) and the password is left nowhere. */
     @Test
     void 비밀번호_든_별칭은_갈라진_bookmark_의_이름이_되고_비밀번호를_남기지_않는다() throws Exception {
         ContainerFx.Maker maker = (app, base, hl) -> ContainerHost.tomcat(app, base, hl);

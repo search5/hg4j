@@ -44,15 +44,16 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 받는 changegroup 항목의 비정상 모양(읽기 규칙 빈틈 R3-15)과 캐시 파트 payload 가 틀린 모양(R3-16, V08)을 실제 hg(표준판과
- * Rust 판)의 {@code unbundle} 과 견준다. hg 가 거절한 것은 거절하고(저장소 불변), hg 가 받은 것은 받아 같은 changeset 이 들어온다.
- * hg 는 받는데 우리가 거절하는 것은 "원본보다 엄격 허용"으로 표에 남긴다(허용 목록).
+ * Compares abnormal shapes of incoming changegroup entries (read-rule gap R3-15) and cache part payloads with wrong shapes (R3-16,
+ * V08) against {@code unbundle} of real hg (both the standard and the Rust build). What hg refuses is refused (repository unchanged),
+ * and what hg accepts is accepted and brings in the same changeset. Cases where hg accepts but this library refuses are recorded in
+ * the table as stricter than the original (the allow list).
  */
 @Tag("serial")
 class UnbundleShapesHgDifferentialTest {
     private record P(String type, List<PartParam> params, byte[] payload) {}
 
-    /** changegroup payload 모델: changelog 구간, manifest 구간, 파일 구간들(이름, 항목들). */
+    /** Model of a changegroup payload: changelog section, manifest section, and file sections (name, entries). */
     private static final class Cg {
         final List<byte[]> cl = new ArrayList<>();
         final List<byte[]> mf = new ArrayList<>();
@@ -159,10 +160,10 @@ class UnbundleShapesHgDifferentialTest {
     }
 
     /**
-     * 의도한 차이. file-linknode-null: hg 는 linknode 가 null 인 파일 개정을 받아 linkrev -1 로
-     * 저장한다(저장소가 망가짐). 우리는 거절한다(원본보다 엄격 허용). fnodes-40, 41, 80: hg 는 저장소에 없는 changeset 의
-     * fnode 기록에서 TypeError 로 비정상 종료한다. 우리는 서버가 읽지 않는 권고 캐시 파트라 받고 버린다(C-4, 명세 E-24 의
-     * fnode 목록 예외).
+     * Intended differences. file-linknode-null: hg accepts a file revision whose linknode is null and stores it with linkrev -1 (which
+     * corrupts the repository); this library refuses it (stricter than the original is allowed). fnodes-40, 41, 80: hg terminates
+     * abnormally with a TypeError on the fnode record of a changeset that is not in the repository; here it is an advisory cache part
+     * that the server does not read, so it is accepted and discarded (C-4, the fnode list exception of spec E-24).
      */
     private static final java.util.Set<String> STRICTER = java.util.Set.of("file-linknode-null", "fnodes-40", "fnodes-41",
             "fnodes-80");
@@ -225,7 +226,7 @@ class UnbundleShapesHgDifferentialTest {
                 Cg.chunks(c.files.get(0)).set(0, Arrays.copyOf(x, 100));
             }));
             cases.put("cl-header-100-no-delta", cg(cgi, c -> c.cl.set(0, Arrays.copyOf(c.cl.get(0), 100))));
-            // 캐시 파트(R3-16)
+            // cache part (R3-16)
             int rbc = -1;
             for (int i = 0; i < orig.size(); i++) {
                 if (orig.get(i).type().equalsIgnoreCase("cache:rev-branch-cache")) {

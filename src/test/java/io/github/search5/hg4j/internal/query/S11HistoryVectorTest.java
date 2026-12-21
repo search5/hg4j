@@ -26,7 +26,7 @@ import java.util.PrimitiveIterator;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-/** S11 정답 중 이력 질의: log(skip, limit, follow, 경로), rng, lastchange, status. */
+/** The history queries of the S11 reference vectors: log (skip, limit, follow, path), rng, lastchange and status. */
 class S11HistoryVectorTest {
     private interface Handler {
         List<String> answer(Query q, RepoState st, List<?> a) throws Exception;

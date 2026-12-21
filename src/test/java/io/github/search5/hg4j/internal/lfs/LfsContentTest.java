@@ -29,7 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 L-12, L-59, S11 C-8: 객체 내용은 읽으면서 길이와 SHA-256 을 확인하고, 틀리면 끝에서 반드시 오류를 낸다. */
+/** S09 L-12, L-59, S11 C-8: object content is verified for length and SHA-256 while it is read, and a mismatch always raises an error at the end of the stream. */
 class LfsContentTest {
     private Path tmp;
     private LfsObjectDir dir;
@@ -89,7 +89,7 @@ class LfsContentTest {
             byte[] buf = new byte[64];
             assertThatThrownBy(() -> {
                 while (in.read(buf) >= 0) {
-                    // 끝까지 읽는다
+                    // Read to the end; the verification error surfaces there
                 }
             }).isInstanceOf(IOException.class).hasMessageContaining("does not match");
         }

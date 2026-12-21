@@ -44,7 +44,7 @@ import vectors.ArchiveReader;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S11 재감사(2차) ② 공백 메우기: H-14, A-10(D-26), A-8, D-5, DF-41. */
+/** S11 gap filling: H-14, A-10 (D-26), A-8, D-5, DF-41. */
 class S11GapRulesTest {
     private static final String BASIC_NODE = "2fbd8bdd5c44e9c9fe3743840902b79bea3568c1";
 
@@ -58,7 +58,7 @@ class S11GapRulesTest {
         return out;
     }
 
-    // ---- S11 H-14: 제외 개정을 여러 개 줄 수 있다. 결과는 reverse(::B - ::(A1 + A2 + ...)) 이고 A 마다 `::A` 를 따로 빼는 것과 같다
+    // ---- S11 H-14: several excluded revisions can be given. The result is reverse(::B - ::(A1 + A2 + ...)), the same as subtracting `::A` separately for each A
     @Test
     void h14SeveralExcludedChangesetsEqualTheIntersectionOfTheSingleExclusions() throws Exception {
         Path root = Vectors.bundle("S11", "repos.tar.xz").freshCopy("rand2");
@@ -87,7 +87,7 @@ class S11GapRulesTest {
                 }
             }
             assertThat(multiNonTrivial).isGreaterThan(0);
-            // 제외 개정이 B 의 조상이 아니어도 오류가 아니다
+            // an excluded revision that is not an ancestor of B is not an error
             assertThat(range(hg, all.get(all.size() - 1), List.of(b))).isNotNull();
         } finally {
             SafeFiles.deleteTree(root);
@@ -98,7 +98,7 @@ class S11GapRulesTest {
         return ArchiveReader.read(f, type);
     }
 
-    // ---- S11 A-10, D-26: [decode] 필터를 읽지 않고 실행하지 않는다(구성원은 저장된 바이트 그대로)
+    // ---- S11 A-10, D-26: [decode] filters are neither read nor run (members keep their stored bytes)
     @Test
     void a10DecodeFiltersAreNeitherReadNorExecuted() throws Exception {
         Path root = Vectors.bundle("S11", "repos.tar.xz").freshCopy("basic");
@@ -156,7 +156,7 @@ class S11GapRulesTest {
         return sb.toString();
     }
 
-    // ---- S11 D-5: 조회는 아무것도 쓰지 않고(읽기 전용 파일 시스템에서도 된다) .hg/cache 의 파생 캐시도 읽지 않는다
+    // ---- S11 D-5: queries write nothing (they also work on a read-only file system) and do not read the derived caches in .hg/cache
     @Test
     void d5QueriesWorkOnAReadOnlyRepositoryAndNeverReadDerivedCaches() throws Exception {
         Path clean = Vectors.bundle("S11", "repos.tar.xz").freshCopy("basic");
@@ -185,14 +185,14 @@ class S11GapRulesTest {
         }
     }
 
-    // ---- S11 A-8: large file 은 .hglf/ 를 뗀 이름이 다른 구성원과 같거나 파일/폴더로 부딪치면 거절하고 아무것도 남기지 않는다
+    // ---- S11 A-8: a large file whose name with .hglf/ stripped equals another member's name, or collides as file versus folder, is rejected and nothing is left behind
     @Test
     void a8ALargefileNameCollidingAfterStrippingTheStandinPrefixRefusesAndLeavesNothing() throws Exception {
         Path copy = Vectors.bundle("S14", "repos.tar.xz").freshCopy("large");
         Path work = SafeFiles.newTempDir("s11a8");
         try {
             Path repo = copy.resolve("large");
-            // `big` 와 같은 이름의 보통 파일(standin 의 뗀 이름과 같음)과 `big/x`(폴더로 부딪침)를 확장 없이 실제 hg 로 더한다
+            // with real hg and without the extension, add a regular file with the same name as `big` (equal to the stripped standin name) and `big/x` (colliding as a folder)
             String tip = TestHg.run(repo, "log", "-r", "tip", "-T", "{node}").out();
             assertThat(TestHg.run(repo, "update", "-q", "-r", tip).rc()).isZero();
             Files.writeString(repo.resolve("big"), "plain\n");
@@ -230,7 +230,7 @@ class S11GapRulesTest {
         }
     }
 
-    // ---- S11 DF-41: 객체가 없는 LFS 파일은 그 파일만 `객체 없음` 항목이고 나머지는 계속되며 텍스트 흐름에는 그 파일의 글을 쓰지 않는다
+    // ---- S11 DF-41: an LFS file whose object is missing becomes a `missing object` entry for that file only; the rest continue, and the text stream carries no text for that file
     @Test
     void df41AMissingLfsObjectIsOneItemAndTheStreamContinuesWithoutItsText() throws Exception {
         Path root = Vectors.bundle("S11", "repos.tar.xz").freshCopy("lfs-missing");

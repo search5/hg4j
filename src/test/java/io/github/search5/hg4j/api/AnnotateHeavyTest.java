@@ -40,9 +40,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * annotate 의 큰 입력(S11 AN-15, AN-16; {@code -Xmx256m}): 10,000 줄 파일에 changeset 1,001 개(각각 5 줄을 바꾸고 1 줄을 끼우고 세 번에 한 번 한
- * 줄을 지움)를 쌓아 모든 줄의 기원을 구한다. 줄 글이 만든 개정 번호를 담으므로 기원은 글에서 바로 검산된다. 기본 한도의 경계(125만 줄까지는 되고 넘으면
- * RESOURCE; 32 MiB 초과 파일은 RESOURCE)도 본다. 실제 hg 는 같은 입력에서 5.5 초가 걸렸다.
+ * annotate on large inputs (S11 AN-15, AN-16; {@code -Xmx256m}): builds a 10,000-line file with 1,001 changesets (each changes 5 lines, inserts 1 line, and
+ * deletes one line every third changeset) and resolves the origin of every line. Each line's text carries the revision number that created it, so every origin can be checked directly
+ * against the text. Also covers the default limits: files up to 1,250,000 lines work and larger ones fail with RESOURCE, as does any file over 32 MiB.
+ * A real hg needed 5.5 seconds for the same input.
  */
 @Tag("heavy")
 class AnnotateHeavyTest {

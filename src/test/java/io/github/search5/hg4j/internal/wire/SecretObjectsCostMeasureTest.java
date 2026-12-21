@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** secret 객체 판정의 큰 저장소 시간. {@code batch} 의 {@code statlfile} 은 요청 하나에 한 번만 훑는다. */
+/** Timing of the secret-object decision on a large repository. {@code statlfile} inside {@code batch} scans only once per request. */
 @Tag("measure")
 class SecretObjectsCostMeasureTest {
     private static long millis(WireServer server, WireRequest request) throws Exception {

@@ -31,7 +31,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S10 재감사(2차) ② 공백 메우기: B-29, B-30, B-31(N02 구현 시험 항목 1~5) 파일 unbundle 의 phase 규칙, B-9 phases.new-commit 과 unbundle, B-21 pull 이 원본의 phase 를 바꾸지 않음. */
+/** S10 gap filling: B-29, B-30, B-31 (N02 implementation test items 1 to 5) phase rules of file unbundle, B-9 phases.new-commit and unbundle, B-21 pull does not change the phase of the source. */
 class S10GapRulesTest {
     private static RepoBundle repos;
     private Path work;
@@ -85,14 +85,14 @@ class S10GapRulesTest {
             h.unbundle().setSource(bundle).call();
         }
         Map<String, String> after = phases(dst);
-        // B-29, B-31: 이미 있던 changeset 의 phase 는 올리지도 내리지도 않는다
+        // B-29, B-31: the phase of a changeset that already existed is neither raised nor lowered
         before.forEach((node, phase) -> assertThat(after.get(node)).as(dstName + " <- " + bundleName + " " + node).isEqualTo(phase));
         Map<String, String> added = new LinkedHashMap<>(after);
         before.keySet().forEach(added::remove);
         return added;
     }
 
-    // ---- S10 B-29, B-31, N02(구현 시험 항목 1, 2, 3, 5): 파일 unbundle 은 이미 있던 changeset 의 phase 를 바꾸지 않는다
+    // ---- S10 B-29, B-31, N02 (implementation test items 1, 2, 3, 5): a file unbundle does not change the phase of a changeset that already existed
     @Test
     void b29b31FileUnbundleNeverChangesThePhaseOfExistingChangesets() throws Exception {
         for (String[] pair : new String[][] {{"secretdst", "b-v3.hg"}, {"secretdst", "b-v2.hg"}, {"drafts", "b-v3.hg"}, {"drafts", "b-np3.hg"},
@@ -101,7 +101,7 @@ class S10GapRulesTest {
         }
     }
 
-    // ---- S10 B-30: phase 정보가 없는 bundle(v2): 새 changeset 은 draft(publishing 저장소에서도 draft 로 남는다)
+    // ---- S10 B-30: a bundle without phase information (v2): new changesets are draft (they stay draft even in a publishing repository)
     @Test
     void b30NewChangesetsFromABundleWithoutPhaseInfoAreDraft() throws Exception {
         Map<String, String> added = unbundle("empty", "b-v2.hg");
@@ -109,7 +109,7 @@ class S10GapRulesTest {
         assertThat(added.values()).containsOnly("draft");
     }
 
-    // ---- S10 B-9: phases.new-commit 은 커밋에만 쓴다(unbundle 에는 쓰지 않는다)
+    // ---- S10 B-9: phases.new-commit applies only to commits (not to unbundle)
     @Test
     void b9PhasesNewCommitDoesNotApplyToUnbundle() throws Exception {
         Path dst = copy("empty", "dst-newcommit");
@@ -124,7 +124,7 @@ class S10GapRulesTest {
         assertThat(after.values()).containsOnly("draft");
     }
 
-    // ---- S10 B-21: 당겨 가는 것으로는 원본(서버) 저장소의 phase 를 바꾸지 않는다
+    // ---- S10 B-21: pulling from a source does not change the phase of the source (server) repository
     @Test
     void b21PullingFromARepositoryDoesNotChangeItsPhases() throws Exception {
         for (String srcName : new String[] {"src", "drafts", "secretdst"}) {

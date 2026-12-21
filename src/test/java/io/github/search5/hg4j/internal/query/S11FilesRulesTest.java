@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S11 4, 5절 규칙 중 정답에 없는 것: C-2, C-3, C-6, C-7, C-8, D-3, TR-5. */
+/** Rules of S11 sections 4 and 5 that have no reference vector: C-2, C-3, C-6, C-7, C-8, D-3 and TR-5. */
 class S11FilesRulesTest {
     private interface Body {
         void run(Path repo) throws Exception;
@@ -71,8 +71,8 @@ class S11FilesRulesTest {
                 assertThat(e.missing().get(0).size()).isPositive();
                 assertThat(e.getMessage()).doesNotContain(repo.toString());
             });
-            assertThat(out.size()).isZero(); // 대리 내용을 주지 않는다
-            assertThat(q.size(tip, path)).isPositive(); // 포인터의 size, 객체 없이도
+            assertThat(out.size()).isZero(); // no substitute content is returned
+            assertThat(q.size(tip, path)).isPositive(); // the pointer's size, available even without the object
         });
     }
 
@@ -111,7 +111,7 @@ class S11FilesRulesTest {
             byte[] content = Files.readAllBytes(obj);
             content[content.length / 2] ^= 0x55;
             Files.write(obj, content);
-            // 어느 객체가 x.big 의 것인지 모르므로 모든 객체를 망가뜨린다(위는 하나, 아래에서 나머지)
+            // It is not known which object belongs to x.big, so every object is corrupted (one above, the rest below)
             for (Path f : files(repo.resolve(".hg/store/lfs/objects"))) {
                 byte[] c = Files.readAllBytes(f);
                 if (c.length > 0) {
@@ -135,7 +135,7 @@ class S11FilesRulesTest {
             ByteArrayOutputStream standin = new ByteArrayOutputStream();
             q.cat(tip, ".hglf/l/data.bin".getBytes(StandardCharsets.UTF_8), standin);
             assertThat(standin.size()).isEqualTo(41);
-            // 요구를 지우면 .hglf/ 는 보통 폴더이고 원래 이름은 없다
+            // Once the requirement is removed, .hglf/ is an ordinary directory and the original name does not exist
             Path req = repo.resolve(".hg/store/requires");
             Files.writeString(req, Files.readString(req).replace("largefiles\n", ""));
             Query plain = open(repo, false);
@@ -200,16 +200,16 @@ class S11FilesRulesTest {
                 assertThat(joined.stream().map(i -> new String(i.key(), StandardCharsets.UTF_8)).toList())
                         .isEqualTo(whole.stream().map(i -> new String(i.key(), StandardCharsets.UTF_8)).toList());
             }
-            // 폴더 질의는 끝의 / 하나를 무시하고, 항목 질의는 끝의 / 가 붙으면 없음
+            // A directory query ignores one trailing /, while an entry query with a trailing / finds nothing
             assertThat(keys(q.tree(tip, "dir/".getBytes(StandardCharsets.UTF_8), 0, new byte[0], -1, false)))
                     .isEqualTo(keys(q.tree(tip, "dir".getBytes(StandardCharsets.UTF_8), 0, new byte[0], -1, false)));
             assertThatThrownBy(() -> q.entry(tip, "dir/".getBytes(StandardCharsets.UTF_8))).isInstanceOf(QueryException.class);
-            // a 는 ab/ 를 포함하지 않고, .. 와 앞의 / 는 없음
+            // a does not include ab/, and .. and a leading / match nothing
             for (String bad : new String[] {"..", "/dir", "dir//sub", "di"}) {
                 assertThatThrownBy(() -> q.tree(tip, bad.getBytes(StandardCharsets.UTF_8), 0, new byte[0], -1, false))
                         .as(bad).isInstanceOf(QueryException.class);
             }
-            // 빈 개정의 루트는 있고 빈 목록
+            // the root of an empty revision exists and lists nothing
             assertThat(q.tree(-1, root, 0, new byte[0], -1, false)).isEmpty();
         });
     }

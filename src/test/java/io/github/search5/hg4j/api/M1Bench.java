@@ -33,9 +33,9 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * 읽기, bundle, 서버 규모 측정용 실행 파일(시험이 아님). 별도 JVM 으로 띄워 /usr/bin/time 으로 시간과 최대 RSS 를 잰다.
- * 사용: {@code M1Bench 모드 저장소 [인자...]}. 모드: tip, log-n 개수, log-all, branches, manifest 개정, tree 개정, cat 개정 경로,
- * status 에서 까지, diff 에서 까지 [경로], bundle 출력파일, serve(포트를 한 줄 찍고 표준 입력이 닫힐 때까지 대기). 요약 한 줄을 출력한다.
+ * Executable (not a test) for measuring reads, bundle and server scale. Launch it in a separate JVM and measure time and peak RSS with /usr/bin/time.
+ * Usage: {@code M1Bench MODE REPO [ARGS...]}. Modes: tip, log-n COUNT, log-all, branches, manifest REV, tree REV, cat REV PATH,
+ * status FROM TO, diff FROM TO [PATH], bundle OUTPUT_FILE, serve (prints the port on one line and waits until standard input is closed). It prints one summary line.
  */
 public final class M1Bench {
     private M1Bench() {}
@@ -53,7 +53,7 @@ public final class M1Bench {
             if (summary == null) {
                 return;
             }
-            // 같은 JVM 에서 되풀이(따뜻한 측정, P3): 첫 실행(차가운 JVM)은 아래 elapsed_ms, 이어진 실행은 warm_ms
+            // repeat in the same JVM (warm measurement): the first run (cold JVM) is reported as cold_ms, the repeated runs as warm_ms
             if (repeat > 0) {
                 System.out.println(summary + " cold_ms=" + (System.nanoTime() - t0) / 1_000_000);
                 StringBuilder ms = new StringBuilder();

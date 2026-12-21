@@ -22,7 +22,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** H-17a: 훅이 600 MiB 를 쓰는 요청을 -Xmx256m 에서 힙에 모으지 않고 흘려 보낸다. */
+/** H-17a: a request whose hook writes 600 MiB is streamed to the output on {@code -Xmx256m} without collecting the output on the heap. */
 @Tag("heavy")
 class HookOutputHeavyTest {
     @Test

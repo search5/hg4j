@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 H-32: 원본에서 도는 fork 의 {@code prelock} 환경에는 공통 변수만 있고 {@code HG_SOURCE} 가 없다. {@code preoutgoing} 에는
- * {@code HG_SOURCE=clone} 이 있다(표준 7.2 로 {@code hg clone} 의 원본 쪽 환경을 찍어 확인).
+ * S03 H-32: the {@code prelock} environment of a fork run on the source has only the common variables and no {@code HG_SOURCE}, while {@code preoutgoing}
+ * has {@code HG_SOURCE=clone} (confirmed by capturing the source-side environment of {@code hg clone} with standard 7.2).
  */
 class ForkHookEnvTest {
     @Test
@@ -68,8 +68,8 @@ class ForkHookEnvTest {
     }
 
     /**
-     * S03 H-23b: 보이는 changeset 만 옮기는 fork(원본에 secret 이 있어 pull 방식으로 만드는 것)도 원본의 {@code preoutgoing},
-     * {@code outgoing} 은 한 번씩만 돈다.
+     * S03 H-23b: a fork that moves only the visible changesets (built by pull because the source holds secret changesets) also runs the source's
+     * {@code preoutgoing} and {@code outgoing} hooks exactly once each.
      */
     @Test
     void aForkThatSkipsSecretChangesetsRunsTheSourceOutgoingHooksOnce() throws Exception {

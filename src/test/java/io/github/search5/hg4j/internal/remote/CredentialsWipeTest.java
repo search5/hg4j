@@ -22,7 +22,7 @@ import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
-/** S08 R-23a: 쓰고 난 비밀번호와 passphrase 의 char[] 복사본은 0 으로 덮고, 응용의 원본 배열은 건드리지 않는다. */
+/** S08 R-23a: the {@code char[]} copies of a password and passphrase are overwritten with zeros after use, and the application's original array is left untouched. */
 class CredentialsWipeTest {
     @Test
     void thePasswordCopyIsWipedAfterUseAndTheApplicationArrayIsNot() {

@@ -22,16 +22,16 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /**
- * 거절하는 LFS batch 요청의 남은 몸통은 1 MiB(또는 더 작은 본문 상한)까지만 버리며 읽고 답한다(느린 클라이언트가 응답을
- * 붙잡지 못하게). 짧은 몸통은 끝까지 읽는다.
+ * For a refused LFS batch request, the remaining body is drained only up to 1 MiB (or a smaller body limit) before the response is sent, so a slow client cannot hold the response
+ * back. A short body is read to the end.
  */
 class LfsBatchDrainTest {
     private static final String RC = "[web]\nallow-push = *\npush_ssl = false\n[extensions]\nlfs =\n";
-    private static final long SLACK = 256 << 10; // 해석기가 거절하기 전에 미리 읽는 버퍼
+    private static final long SLACK = 256 << 10; // buffer the parser reads ahead before it refuses
 
     private static long[] reject(S09Fx fx, int bodyBytes) throws Exception {
         byte[] body = new byte[bodyBytes];
-        Arrays.fill(body, (byte) 'x'); // JSON 객체가 아니므로 첫 글자에서 400
+        Arrays.fill(body, (byte) 'x'); // not a JSON object, so 400 at the first character
         Fakes.Req req = new Fakes.Req("POST", "/.git/info/lfs/objects/batch", null)
                 .header("Content-Type", "application/vnd.git-lfs+json").header("Accept", "application/vnd.git-lfs+json").body(body);
         Fakes.Res res = new Fakes.Res();
@@ -57,7 +57,7 @@ class LfsBatchDrainTest {
             assertThat(reject(fx, 2 << 20)[1]).isBetween(1L << 20, (1L << 20) + SLACK);
         }
         try (S09Fx fx = S09Fx.start("lfs", RC, HgLimits.builder().lfsBatchBodyMaxBytes(512 << 10).build())) {
-            // 상한이 작을 때: 본문이 JSON 이 아니라 400 으로 거절하고, 거절 뒤 비우는 양은 상한과 1 MiB 중 작은 값까지(읽던 조각만큼 더)
+            // small limit: the body is not JSON, so it is refused with 400, and the amount drained after the refusal is up to the smaller of the limit and 1 MiB (plus the chunk already being read)
             long[] r = reject(fx, 8 << 20);
             assertThat(r[1]).isLessThanOrEqualTo((1L << 20) + SLACK);
             assertThat(r[1]).as("비우는 양은 min(상한, 1 MiB) 에서 시작해 미리 읽은 버퍼만큼만 더한다").isBetween(512L << 10, (512L << 10) + SLACK);

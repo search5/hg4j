@@ -36,8 +36,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 받기(unbundle, pull, push 수신)에서 힙이 모자라면 병합, 조회와 같이 {@code OutOfMemoryError} 가 아니라
- * {@code RESOURCE} 로 끝나고 저장소는 그대로다. 주입 자리는 JVM 전체의 값이라 직렬이다.
+ * Running out of heap while receiving (unbundle, pull, push reception) ends with {@code RESOURCE} instead of an
+ * {@code OutOfMemoryError}, as it already does for merge and query, and the repository is left unchanged. Push reception
+ * answers with a rejection rather than throwing. Requires a real {@code hg} to build the source repository. The injection
+ * point is a JVM-wide setting, so the test runs serially.
  */
 @Tag("serial")
 class ReceiveHeapRuleTest {

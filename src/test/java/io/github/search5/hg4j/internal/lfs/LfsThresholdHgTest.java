@@ -32,8 +32,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code lfs.threshold} 의 값 문법과 뜻(S09 2절, R3b3-04)을 실제 hg(블랙박스)의 {@code hg commit} 과 견준다. 관찰: 0 은 "기준
- * 없음", 기준보다 <b>커야</b> LFS, 소수와 빈 값과 숫자 아님은 설정 오류로 커밋 실패, 음수도 실패, 단위 접미(KB 등)는 받는다.
+ * Compares the value syntax and meaning of {@code lfs.threshold} (S09 section 2, R3b3-04) with {@code hg commit} of a real hg
+ * used as a black box. Observed: 0 means "no threshold"; a file must be <b>larger</b> than the threshold to become LFS; a
+ * decimal, an empty value or a non-number is a configuration error that fails the commit; a negative value fails too; unit
+ * suffixes such as KB are accepted.
  */
 class LfsThresholdHgTest {
     private static final String[] VALUES = {"abc", "-1", "0", "10", "10MB", "10 B", "1.5", "5 b", "1k", "1 kb", "9223372036854775807",
@@ -55,7 +57,7 @@ class LfsThresholdHgTest {
         }
     }
 
-    /** hg 가 LFS 로 둔 크기 집합. 커밋을 거절하면 null. */
+    /** The file sizes that hg stored as LFS pointers; {@code null} when hg rejects the commit. */
     private List<Integer> viaHg(int n, String value) throws Exception {
         Path repo = tmp.resolve("r" + n);
         assertThat(TestHg.run(tmp, "init", repo.toString()).rc()).isZero();

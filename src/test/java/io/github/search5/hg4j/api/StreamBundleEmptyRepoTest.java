@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S04 E-88: changeset 이 하나도 없는 저장소는 stream 이 아닌 형식과 같게 stream bundle 도 파일을 만들지 않는다(표준 7.2:
- * {@code no changes found}, 상태 1, 파일 없음).
+ * S04 E-88: a repository with no changesets produces no file for a stream bundle, just as for the non-stream formats (standard 7.2:
+ * {@code no changes found}, status 1, no file).
  */
 class StreamBundleEmptyRepoTest {
     @Test
@@ -48,7 +48,7 @@ class StreamBundleEmptyRepoTest {
         }
     }
 
-    /** stream 에는 고르는 입력을 줄 수 없다. */
+    /** A stream bundle cannot take a selection of inputs. */
     @Test
     void aStreamBundleRefusesSelections() throws Exception {
         Path root = SafeFiles.newTempDir("sbe");

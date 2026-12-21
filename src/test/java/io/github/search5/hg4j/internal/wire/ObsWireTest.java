@@ -36,7 +36,7 @@ import java.util.List;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
-/** S17 U3, U4: 광고, {@code listkeys obsolete}, getbundle 의 {@code obsmarkers} 파트(RT-1, RT-2, RT-16, RT-17, RT-46, RT-14 의 규칙). */
+/** S17 U3, U4: capability advertisement, {@code listkeys obsolete}, and the {@code obsmarkers} part of getbundle (RT-1, RT-2, RT-16, RT-17, RT-46, and the rules of RT-14). */
 class ObsWireTest {
     private static final String Z = "0".repeat(40);
     private static final String TIP = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
@@ -93,7 +93,7 @@ class ObsWireTest {
         }
     }
 
-    /** 정답 observed-listkeys-obsolete.txt 의 기록 150개와 2개. */
+    /** The 150-record and 2-record dumps of the expectation file observed-listkeys-obsolete.txt. */
     @Test
     void listkeysObsoleteMatchesTheObservedDumps() throws Exception {
         Path vec = Path.of("vectors").toAbsolutePath();
@@ -199,7 +199,7 @@ class ObsWireTest {
             assertThat(getbundle(f, "V2").kinds()).doesNotContain("obsmarkers");
             assertThat(getbundle(f, "").kinds()).doesNotContain("obsmarkers");
             assertThat(getbundle(f, null).kinds()).doesNotContain("obsmarkers");
-            // 스위치를 끈다(파트가 없음은 아래의 기본 설정 fixture 에서 확인)
+            // Turn the switch off (the absence of the part is checked below with the default-configuration fixture)
             f.options.push.evolutionExchange = false;
         }
         try (WireFixture f = WireFixture.of("W1-linear", "")) {

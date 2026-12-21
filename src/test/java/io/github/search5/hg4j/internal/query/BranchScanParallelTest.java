@@ -35,8 +35,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * branches() 의 changelog 훑기: 여러 스레드로 나눠 읽어도 한 스레드로 읽은 것과 같은 branch 목록이어야 한다.
- * 나누는 문턱을 1 로 내려 작은 저장소에서 구간 나누기와 close 표시 합치기를 확인한다.
+ * The changelog scan behind {@code branches()}: splitting the read across several threads must produce the same branch list as
+ * a single-threaded read. The splitting threshold is lowered to 1 so that a small repository exercises range splitting and the
+ * merging of close markers.
  */
 class BranchScanParallelTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");

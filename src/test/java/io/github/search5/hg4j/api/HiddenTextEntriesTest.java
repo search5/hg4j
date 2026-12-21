@@ -41,9 +41,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 O-1 과 S14 C-17: hidden 개정을 병합 입력과 커밋 부모로 주면 거절 {@code HIDDEN} 이고 글은 S10 B-67 과 같다. 기준은 이름 해석(40자 node)이 내는
- * 글이다(그 글 자체를 hg 와 견주는 시험은 {@code HiddenTextHgTest}). 폐기(prune)된 개정과 대체된(rewritten) 개정 둘, 병합 p1, p2, tree 시험의 두 입력, 커밋
- * 부모, 태그의 부모와 대상을 본다. 실제 hg 가 있어야 저장소를 만든다.
+ * S13 O-1 and S14 C-17: passing a hidden revision as a merge input or a commit parent is rejected with {@code HIDDEN}, and the message equals S10 B-67.
+ * The reference is the message produced by name resolution (a 40-character node); comparing that message itself with hg is done by {@code HiddenTextHgTest}.
+ * Covered are two kinds of hidden revision (pruned and rewritten) used as merge p1 and p2, as both inputs of a tree merge, as a commit
+ * parent, and as the parent and the target of a tag. Real hg must be available to build the repository.
  */
 @Tag("serial")
 class HiddenTextEntriesTest {
@@ -96,8 +97,8 @@ class HiddenTextEntriesTest {
             for (int i = 0; i < 5; i++) {
                 n[i] = node(dir, i);
             }
-            hg(dir, "debugobsolete", n[1]); // 1 폐기
-            hg(dir, "debugobsolete", n[2], n[3]); // 2 -> 3 대체
+            hg(dir, "debugobsolete", n[1]); // 1 is pruned
+            hg(dir, "debugobsolete", n[2], n[3]); // 2 is rewritten as 3
             OpenOptions opts = OpenOptions.defaults().environment(HgEnvironment.builder()
                     .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
             try (Hg h = Hg.open(dir, opts)) {
@@ -115,7 +116,7 @@ class HiddenTextEntriesTest {
                             thrown(() -> h.treeMerge().setOurs(ok).setTheirs(bad).call()),
                             thrown(() -> h.commit().setParent(new ParentSpec.Node(bad)).setUser(USER).setMessage("c").setDate(WHEN)
                                     .addChange(new FileChange.Put("z", FileContent.of("z\n".getBytes(StandardCharsets.UTF_8)), null)).call()),
-                            // 태그의 부모(태그 커밋을 올릴 자리)와 대상도 같은 이름 해석을 거친다
+                            // the tag's parent (where the tag commit would be added) and its target go through the same name resolution
                             thrown(() -> h.tag().setParent(new ParentSpec.Node(bad)).setNames(List.of("tp")).setUser(USER).setMessage("t")
                                     .setDate(WHEN).setTarget(ok).call()),
                             thrown(() -> h.tag().setParent(new ParentSpec.Node(ok)).setNames(List.of("tt")).setUser(USER).setMessage("t")

@@ -48,7 +48,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S12 공개 API 서명 만들기: {@code hg.sign()}(서명 수단 콜백, 미리 만든 서명, 지역 서명, 동시성, 훅, rollback). */
+/** Public S12 API for creating signatures: {@code hg.sign()} (signer callback, prebuilt signatures, local signatures, concurrency, hooks, rollback). */
 class S12PublicSignApiTest {
     private static final HexFormat HEX = HexFormat.of();
     private static final String PARENT = "7dff41e292acfb2f75a060d8fdb6c61ca9d9897b";
@@ -121,7 +121,7 @@ class S12PublicSignApiTest {
         with("existing-commit", (repo, hg, v) -> {
             SignResult first = base(hg, v).setTargets(targets(v)).setSignatures(List.of(sig(v, 0))).call();
             assertThat(first.node().toString()).isEqualTo(((Map<?, ?>) v.get("expect")).get("node"));
-            assertThat(first.alreadyExisted()).isTrue(); // 이 저장소에는 같은 커밋이 이미 들어 있다(S-9)
+            assertThat(first.alreadyExisted()).isTrue(); // the repository already contains this very commit (S-9)
             SignResult again = base(hg, v).setTargets(targets(v)).setSignatures(List.of(sig(v, 0))).call();
             assertThat(again.node()).isEqualTo(first.node());
             assertThat(again.alreadyExisted()).isTrue();
@@ -155,7 +155,7 @@ class S12PublicSignApiTest {
     @Test
     void localSignatureAppendsToLocalsigsEvenWithLeftoverJournal() throws Exception {
         with("local", (repo, hg, v) -> {
-            Files.writeString(repo.resolve(".hg/store/journal"), "leftover"); // S02 A-43: 남은 트랜잭션이 있어도 거절하지 않는다
+            Files.writeString(repo.resolve(".hg/store/journal"), "leftover"); // S02 A-43: a leftover transaction journal does not cause a refusal
             byte[] storeBefore = Files.readAllBytes(repo.resolve(".hg/store/00changelog.i"));
             SignResult r = hg.sign().setLocal(true).setTargets(targets(v)).setSignatures(List.of(sig(v, 0), sig(v, 1))).call();
             assertThat(r.node()).isNull();
@@ -176,7 +176,7 @@ class S12PublicSignApiTest {
                     .setBookmark("main", new BookmarkExpectation.At(parent)).call();
             assertThat(one.bookmarkMoves()).hasSize(1);
             assertThat(TestHg.run(repo, "bookmarks").out()).contains("main").contains(one.node().toString().substring(0, 12));
-            // 같은 부모와 같은 기대 대상: bookmark 가 이미 옮겨졌으므로 늦은 쪽은 concurrent
+            // same parent and same expected target: the bookmark has already moved, so the later call fails as concurrent
             assertThatThrownBy(() -> base(hg, v).setTargets(targets(v)).setSignatures(List.of(sig(v, 0)))
                     .setBookmark("main", new BookmarkExpectation.At(parent)).setMessage("second").call())
                     .isInstanceOfSatisfying(HgRejectedException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.CONCURRENT));
@@ -245,7 +245,7 @@ class S12PublicSignApiTest {
             assertThat(lines.indexOf("pretxnclose-phase")).isLessThan(lines.indexOf("pretxnclose"));
             assertThat(lines.indexOf("txnclose-phase")).isLessThan(lines.indexOf("txnclose"));
             assertThat(lines.get(lines.size() - 1)).isEqualTo("commit");
-            // 거절하는 pretxncommit 은 아무것도 남기지 않는다
+            // a rejecting pretxncommit hook leaves nothing behind
             Files.writeString(rcFile, "[hooks]\npretxncommit = exit 1\n");
             String before = HEX.formatHex(Files.readAllBytes(repo.resolve(".hg/store/00changelog.i")));
             try (Hg hg = Hg.open(repo, OpenOptions.defaults().environment(env))) {

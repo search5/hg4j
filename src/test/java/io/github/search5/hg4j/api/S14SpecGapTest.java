@@ -39,7 +39,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 재감사 2차 ② 보강(S14): C-23a, C-34, P-5, H-9, H-4(거절하는 precommit). 실제 hg 가 필요 없는 라이브러리 시험. */
+/** Gap-filling tests for S14: C-23a, C-34, P-5, H-9 and H-4 (a rejecting precommit hook). Library-only tests that do not need real hg. */
 class S14SpecGapTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -91,10 +91,10 @@ class S14SpecGapTest {
                 NodeId base = commit(hg, new ParentSpec.Root(), "base", put("a", "a\n"));
                 var empty = hg.commit().setParent(new ParentSpec.Node(base)).setUser(USER).setMessage("e").setDate(WHEN);
                 assertThatThrownBy(empty::call).isInstanceOfSatisfying(HgException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.NOCHANGE));
-                // extra 만 다른 것은 변화가 아니다
+                // a differing extra alone is not a change
                 var extraOnly = hg.commit().setParent(new ParentSpec.Node(base)).setUser(USER).setMessage("e").setDate(WHEN).addExtra("k", new byte[] {1});
                 assertThatThrownBy(extraOnly::call).isInstanceOfSatisfying(HgException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.NOCHANGE));
-                // 같은 내용을 다시 올리는 것도 변화 없음
+                // re-submitting identical content is not a change either
                 var same = hg.commit().setParent(new ParentSpec.Node(base)).setUser(USER).setMessage("e").setDate(WHEN).addChange(put("a", "a\n"));
                 assertThatThrownBy(same::call).isInstanceOfSatisfying(HgException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.NOCHANGE));
             }

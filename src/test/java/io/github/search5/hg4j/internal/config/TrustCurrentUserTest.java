@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 C-33: 현재 프로세스 사용자는 {@code /proc/self} 의 소유자로 알고(읽지 못하면 {@code user.name}), 같은 사용자의 파일은 믿는다. 다른 사용자(root)가
- * 소유한 파일은 {@code [trusted]} 의 users, groups 가 허용할 때만 믿는다(C-21, C-22).
+ * S03 C-33: the current process user is taken to be the owner of {@code /proc/self} (or {@code user.name} if that cannot be read), and files of the same user are trusted. Files owned by another user (root)
+ * are trusted only when the users and groups of {@code [trusted]} allow it (C-21, C-22).
  */
 class TrustCurrentUserTest {
     @Test

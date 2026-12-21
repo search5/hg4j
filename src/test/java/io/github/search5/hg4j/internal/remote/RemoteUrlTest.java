@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** 원격 주소 해석(S08 3절, R-10, R-13, R-13a, R-14a). */
+/** Parsing of remote URLs (S08 section 3, R-10, R-13, R-13a, R-14a). */
 class RemoteUrlTest {
     @Test
     void parsesHttpParts() throws Exception {
@@ -31,7 +31,7 @@ class RemoteUrlTest {
         assertThat(u.scheme()).isEqualTo("http");
         assertThat(u.user()).isEqualTo("u");
         assertThat(u.password()).isEqualTo("p@ss");
-        assertThat(u.host()).isEqualTo("Example.org"); // http 의 host 는 쓴 그대로(S08 R-17, R-20)
+        assertThat(u.host()).isEqualTo("Example.org"); // the host of an http URL is kept as written (S08 R-17, R-20)
         assertThat(u.port()).isEqualTo(8080);
         assertThat(u.path()).isEqualTo("/a/b");
         assertThat(u.fragment()).isEqualTo("feat");
@@ -70,7 +70,7 @@ class RemoteUrlTest {
     @Test
     void hostIsTheTextAfterTheLastAtSign() throws Exception {
         assertThat(RemoteUrl.parse("http://example.com@127.0.0.1:81/").host()).isEqualTo("127.0.0.1");
-        // # 뒤는 host 판정에 섞지 않는다
+        // text after # does not take part in host detection
         assertThat(RemoteUrl.parse("http://127.0.0.1:81#@example.com/").host()).isEqualTo("127.0.0.1");
     }
 

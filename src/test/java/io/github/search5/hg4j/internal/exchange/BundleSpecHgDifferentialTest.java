@@ -33,11 +33,11 @@ import vectors.Json;
 import vectors.SafeFiles;
 
 /**
- * bundlespec 의 비정상 모양(S04 8.1, 읽기 규칙 빈틈 R3-17, V08)을 실제 hg 의 {@code hg bundle -t} 와 견준다. hg 가 받은 글은 같은
- * 파트 종류와 changegroup 판으로 받고, hg 가 거절하거나 비정상 종료한 글은 깨끗이 거절한다(D-1).
+ * Compares abnormal bundlespec shapes (S04 8.1, read-rule gap R3-17, V08) with real {@code hg bundle -t}. A spec that hg accepts is accepted with the same
+ * part kinds and changegroup version, and a spec that hg rejects or exits abnormally on is rejected cleanly (D-1).
  *
- * <p>정답 녹화: 평소에는 {@code src/test/resources/hg-recordings/bundlespec.jsonl.xz} 의 녹화(hg 가 만든 저장소 사진과 spec 마다 hg 의 수락 여부와 파트
- * 종류)를 재생한다. 모드와 키는 {@link HgRecording}({@code HG4J_HG_LIVE=1} 재녹화, {@code HG4J_HG_CHECK=1} 실제 hg 와 확인).
+ * <p>Reference recording: normally the test replays the recording in {@code src/test/resources/hg-recordings/bundlespec.jsonl.xz} (a snapshot of the repository hg made, and for each spec whether hg accepted it
+ * and the part kinds). The modes and keys are described in {@link HgRecording} ({@code HG4J_HG_LIVE=1} records again, {@code HG4J_HG_CHECK=1} checks against real hg).
  */
 class BundleSpecHgDifferentialTest {
     private static final String[] SPECS = {
@@ -50,7 +50,7 @@ class BundleSpecHgDifferentialTest {
         "none-v2;revbranchcache=FALSE", "none-v2;revbranchcache=no", "none-v2;tagsfnodescache=0", "none-v2;changegroup=no",
         "none-v2;changegroup=maybe", "none-v2;changegroup=", "none-v2;changegroup=false;phases=1", "--v2", "none-", "-v2",
         "none-v2-v3", "none-v2;", ";", "none-v2;;", "none--v2", "none-v3;cg.version=02", "none-v2;obsolescence=maybe",
-        // E-82: stream= 값과 v1 의 cg.version
+        // E-82: the stream= value and cg.version of v1
         "none-v2;stream=V2", "none-v2;stream=", "none-v2;stream=v1", "none-v2;stream=v3", "none-v1;cg.version=02",
         "none-v1;cg.version=01", "none-v1;cg.version=03", "none-v2;stream=v2;cg.version=02", "none-v1;stream=v2",
     };
@@ -58,7 +58,7 @@ class BundleSpecHgDifferentialTest {
     private static List<String> kinds(byte[] file) throws Exception {
         List<String> out = new ArrayList<>();
         if (file.length >= 4 && file[0] == 'H' && file[1] == 'G' && file[2] == '1' && file[3] == '0') {
-            return List.of("bundle1"); // 판 1 bundle 은 파트가 없다
+            return List.of("bundle1"); // a version 1 bundle has no parts
         }
         BundleReader r = BundleReader.open(new java.io.ByteArrayInputStream(file), ExchangeLimits.defaults()).raw();
         for (Part p = r.nextPart(); p != null; p = r.nextPart()) {
@@ -71,7 +71,7 @@ class BundleSpecHgDifferentialTest {
 
     private static final String BUILD = "hg init; hg debugbuilddag -m -o -n '+6 :a +3 <a +2 /a +1'";
 
-    /** hg 로 임시 저장소를 만들어 돌려준다(녹화로 재생하는 평소 실행에서는 만들지 않는다). */
+    /** Creates a temporary repository with hg and returns it (not created in a normal run that replays the recording). */
     private static Path buildRepoLive() throws Exception {
         Path repo = SafeFiles.newTempDir("s04-spec");
         assertThat(TestHg.run(repo, "init", repo.toString()).rc()).isZero();
@@ -94,7 +94,7 @@ class BundleSpecHgDifferentialTest {
         HgRecording rec = HgRecording.open("bundlespec", "/usr/bin/hg");
         Assumptions.assumeTrue(rec.hgAvailable() || rec.hasRecordings(), "hg 도 녹화도 없음");
         Path work = SafeFiles.newTempDir("s04-spec-out");
-        Path[] live = new Path[1]; // 실제 hg 로 돌아야 하는 장면이 있을 때만 만드는 저장소
+        Path[] live = new Path[1]; // created only when some scene has to run against real hg
         Path repo = SafeFiles.newTempDir("s04-spec-repo");
         try {
             Map<String, Object> repoData = rec.obtain("repo", BUILD + "; hg log -T '{node}\\n'", () -> {

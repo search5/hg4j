@@ -21,8 +21,8 @@ import io.github.search5.hg4j.server.HgServerPolicy;
 import java.nio.file.Path;
 
 /**
- * branch 캐시 재측정용 서버(시험이 아님; BMCACHE). 저장소를 열고 push 를 받는 HTTP 서버를 띄워 {@code PORT n} 을 한 줄 찍고 표준 입력이
- * 닫힐 때까지 기다린다. 요청 시간은 바깥에서 curl 로, push 는 실제 hg 로 한다. 사용: {@code BranchCacheBench 저장소}.
+ * Server for re-measuring the branch cache, not a test (BMCACHE). Opens a repository, starts an HTTP server that accepts pushes, prints one line {@code PORT n}, and waits until
+ * standard input is closed. Request timing is measured from outside with curl, and pushes are made with a real hg. Usage: {@code BranchCacheBench REPO}.
  */
 public final class BranchCacheBench {
     private BranchCacheBench() {}

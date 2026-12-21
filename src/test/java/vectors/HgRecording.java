@@ -37,22 +37,30 @@ import org.tukaani.xz.XZInputStream;
 import org.tukaani.xz.XZOutputStream;
 
 /**
- * 실제 hg(블랙박스)를 매번 부르는 느린 대조 시험을 위한 정답 녹화와 재생.
+ * Records and replays the observations of slow comparison tests that would otherwise run a real {@code hg} (as a black box) on
+ * every run.
  *
- * <p>시험은 장면마다 {@link #obtain} 에 (장면 이름, hg 에 시킨 대본 전체, 실제 hg 를 돌리는 코드)를 준다. 녹화의 키는 장면 이름과 hg 버전
- * 글(첫 줄 {@code hg --version}; 예 Python 판 {@code ... (version 7.2)}, Rust 판 {@code ... (version 7.2.4)})이고, 대본의 SHA-256 이 녹화와 다르면 낡은 녹화로 보고 실제 hg 로 돌린다. 모드는 환경 변수로 고른다.
+ * <p>For each scene a test passes {@link #obtain} the scene name, the complete script given to hg, and the code that runs the
+ * real hg. A recording is keyed by the scene name and the hg version string (the first line of {@code hg --version}, for example
+ * {@code ... (version 7.2)} for the Python build and {@code ... (version 7.2.4)} for the Rust build). If the SHA-256 of the
+ * script differs from the recorded one, the recording is considered outdated and the real hg runs instead. The mode is chosen
+ * with environment variables.
  * <ul>
- *   <li>기본(재생): 키가 맞는 녹화가 있으면 hg 를 부르지 않고 녹화를 돌려준다. 녹화가 없거나 대본이 바뀐 장면만 실제 hg 로 돌리고 알림을 남긴다.
- *   <li>{@code HG4J_HG_LIVE=1}: 모든 장면을 실제 hg 로 돌려 녹화를 다시 쓴다(고른 장면만 돌린 시험이면 나머지 녹화는 그대로 둔다).
- *   <li>{@code HG4J_HG_CHECK=1}: 모든 장면을 실제 hg 로 돌려 녹화와 견주고 다르면 {@link #mismatches()} 에 모은다(녹화는 바꾸지 않는다).
+ *   <li>Default (replay): when a recording with a matching key exists, it is returned without calling hg. Only scenes without a
+ *       recording, or whose script changed, run the real hg, and a notice is kept.
+ *   <li>{@code HG4J_HG_LIVE=1}: runs every scene with the real hg and rewrites the recordings (when a test ran only some scenes,
+ *       the other recordings are kept as they are).
+ *   <li>{@code HG4J_HG_CHECK=1}: runs every scene with the real hg, compares the result with the recording, and collects any
+ *       difference in {@link #mismatches()}; recordings are not modified.
  * </ul>
- * 값은 JSON 으로 쓸 수 있는 Map, List, String, Boolean, Long 만 쓴다. 녹화 파일은 {@code src/test/resources/hg-recordings/<이름>.jsonl.xz}
- * (한 줄에 장면 하나)이다. 재생과 실제 실행이 같은 값 모양을 돌려주므로 비교 코드는 시험이 한 벌만 갖는다.
+ * <p>Values must be representable as JSON: only {@code Map}, {@code List}, {@code String}, {@code Boolean} and {@code Long} are
+ * used. A recording file is {@code src/test/resources/hg-recordings/<name>.jsonl.xz} with one scene per line. Replay and live
+ * execution return values of the same shape, so a test needs only one set of comparison code.
  */
 public final class HgRecording {
     public enum Mode { REPLAY, LIVE, CHECK }
 
-    /** 실제 hg 를 돌려 장면의 관찰 값을 만드는 코드. */
+    /** Code that runs the real hg and produces the observed values of a scene. */
     @FunctionalInterface
     public interface Live {
         Map<String, Object> run() throws Exception;
@@ -91,7 +99,7 @@ public final class HgRecording {
         return "1".equals(System.getenv("HG4J_HG_CHECK")) ? Mode.CHECK : Mode.REPLAY;
     }
 
-    /** 이름은 녹화 파일 이름(확장자 없이), hgBin 은 실제 hg 실행 파일 경로. */
+    /** Opens (or returns the already opened) recording; {@code name} is the recording file name without extension and {@code hgBin} is the path of the real hg executable. */
     public static synchronized HgRecording open(String name, String hgBin) throws IOException {
         HgRecording r = OPEN.get(name + "\t" + hgBin);
         if (r == null) {
@@ -102,6 +110,7 @@ public final class HgRecording {
         return r;
     }
 
+    /** Returns the lowercase hex SHA-256 of the script text, used to detect outdated recordings. */
     public static String sha256(String script) {
         try {
             return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(script.getBytes(StandardCharsets.UTF_8)));
@@ -114,7 +123,7 @@ public final class HgRecording {
         return Files.isExecutable(Path.of(hgBin));
     }
 
-    /** 이 실행에서 쓰는 hg 의 버전 글(첫 줄). hg 가 없으면 환경 변수 HG4J_HG_VERSION, 없으면 경로로 어림한 값. */
+    /** The version string (first line of {@code hg --version}) of the hg used in this run; without an hg binary it is taken from the environment variable HG4J_HG_VERSION, and otherwise guessed from the path (a path containing {@code rust} means the Rust build). */
     public synchronized String version() {
         if (version == null) {
             String v = null;
@@ -139,13 +148,14 @@ public final class HgRecording {
         return version;
     }
 
-    /** 녹화가 하나라도 있는가(없고 hg 도 없으면 시험이 건너뛴다). */
+    /** Returns whether any recording exists (a test skips itself when there is none and no hg either). */
     public synchronized boolean hasRecordings() {
         return !records.isEmpty();
     }
 
     /**
-     * 장면의 관찰 값을 얻는다. 대본 해시는 hg 에 시킨 모든 것(셸 대본 전체)의 SHA-256 이다.
+     * Returns the observed values of a scene: the recorded ones in replay mode when key and script hash match, otherwise the
+     * result of {@code liveRun}. The script hash is the SHA-256 of everything given to hg (the complete shell script).
      */
     public synchronized Map<String, Object> obtain(String scene, String script, Live liveRun) throws Exception {
         String hash = sha256(script);
@@ -193,8 +203,9 @@ public final class HgRecording {
     }
 
     /**
-     * 재녹화 모드에서 파일을 쓴다. pruneUntouched 가 참이면 이번에 돌지 않은(이 hg 버전의) 녹화는 지운다(전체 장면을 돌았을 때만 참으로).
-     * 다른 모드에서는 아무것도 하지 않는다.
+     * Writes the recording file in live (re-record) mode; in other modes it does nothing. If {@code pruneUntouched} is true,
+     * recordings for this hg version that were not touched in this run are dropped, so pass true only after all scenes ran.
+     * The file is written as XZ-compressed JSON lines, sorted by hg version and scene.
      */
     public synchronized void flush(boolean pruneUntouched) throws IOException {
         if (mode() != Mode.LIVE) {
@@ -218,7 +229,7 @@ public final class HgRecording {
         }
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
         LZMA2Options opts = new LZMA2Options(6);
-        opts.setDictSize(8 << 20); // 시험 JVM 힙이 작아도 압축기가 죽지 않게
+        opts.setDictSize(8 << 20); // keep the compressor's memory small so it works even in a small test JVM heap
         try (OutputStream out = Files.newOutputStream(tmp);
                 XZOutputStream xz = new XZOutputStream(out, opts)) {
             xz.write(sb.toString().getBytes(StandardCharsets.UTF_8));
@@ -251,11 +262,12 @@ public final class HgRecording {
         }
     }
 
-    // ------------------------------------------------------------------ 저장소 사진
+    // ------------------------------------------------------------------ repository snapshots
 
     /**
-     * 실제 hg 가 만든 저장소 중 읽는 쪽이 쓰는 것(requires, bookmarks, hgrc, store 아래 undo 가 아닌 파일)을 {경로: base64} 로 뜬다.
-     * 캐시, dirstate, 작업 사본은 뺀다.
+     * Takes a snapshot of the parts of a repository created by the real hg that a reader uses (requires, bookmarks, hgrc, branch,
+     * and the files under store other than undo files), as a map from path (relative to {@code .hg}) to base64 text. Caches,
+     * the dirstate and the working copy are left out.
      */
     public static Map<String, Object> snapshotRepo(Path repo) throws IOException {
         Map<String, byte[]> files = new TreeMap<>();
@@ -279,7 +291,7 @@ public final class HgRecording {
         return out;
     }
 
-    /** fncache 는 항목 집합이고 줄 순서는 hg 가 실행마다 바꾼다(관찰): 정렬해 같은 저장소가 같은 값이 되게 한다. */
+    /** The fncache is a set of entries and hg varies its line order between runs (observed); sorting the lines makes equal repositories yield equal values. */
     public static byte[] sortedFncache(byte[] bytes) {
         List<String> lines = new ArrayList<>(new String(bytes, StandardCharsets.ISO_8859_1).lines().toList());
         java.util.Collections.sort(lines);
@@ -287,10 +299,13 @@ public final class HgRecording {
     }
 
     /**
-     * Rust hg 의 지속 nodemap 은 데이터 파일 이름 {@code <기준>-<uid>.nd} 의 uid(실행마다 무작위 16진)가 docket({@code <기준>.n}, 그 백업 {@code .n.bck},
-     * 보류 {@code .n.a})에도 적힌다(docket 의 두 번째 바이트가 uid 길이, 헤더 34바이트 뒤에 uid). 같은 저장소가 같은 값이 되게 uid 를 자리표시자로
-     * 바꾼다: docket 을 키 순서로 훑으며 처음 보는 uid 마다 {@code 00000000, 00000001, ...} 를 주고, 같은 uid 를 쓰는 데이터 파일 이름은 기준 이름과 상관없이 모두 바꾼다
-     * (죽은 실행이 남긴 보류 docket 은 다른 uid 를 가리켜 데이터 파일이 둘 남을 수 있다).
+     * Makes the persistent nodemap files of the Rust hg comparable between runs. The data file name {@code <base>-<uid>.nd}
+     * contains a random hexadecimal uid that differs on every run, and the same uid is also stored in the docket files
+     * ({@code <base>.n}, its backup {@code .n.bck} and the pending {@code .n.a}); the second byte of a docket is the uid length
+     * and the uid follows the 34-byte header. The uid is replaced by a placeholder: the dockets are visited in key order, each
+     * uid seen for the first time receives the next number ({@code 00000000, 00000001, ...}), and every data file named with
+     * that uid is renamed accordingly, whatever its base name. (A pending docket left by a run that died can point to a different
+     * uid, so two data files may remain.)
      */
     public static Map<String, byte[]> normalizeNodemapUid(Map<String, byte[]> files) {
         Map<String, byte[]> out = new TreeMap<>(files);
@@ -324,7 +339,7 @@ public final class HgRecording {
         return out;
     }
 
-    /** {@link #snapshotRepo} 로 뜬 것을 repo/.hg 아래에 되살린다(repo 는 새 폴더). */
+    /** Restores a snapshot taken by {@link #snapshotRepo} under {@code repo/.hg}; {@code repo} must be a new folder. */
     public static void restoreRepo(Map<String, Object> snapshot, Path repo) throws IOException {
         for (Map.Entry<String, Object> e : snapshot.entrySet()) {
             Path p = repo.resolve(".hg").resolve(e.getKey());
@@ -333,8 +348,9 @@ public final class HgRecording {
         }
     }
 
-    // ------------------------------------------------------------------ JSON 쓰기(키 정렬: 같은 값은 같은 글)
+    // ------------------------------------------------------------------ JSON writing (keys sorted, so equal values give equal text)
 
+    /** Encodes a value as canonical JSON text with map keys sorted, so equal values always produce identical text. */
     public static String encode(Object v) {
         StringBuilder sb = new StringBuilder();
         write(sb, v);

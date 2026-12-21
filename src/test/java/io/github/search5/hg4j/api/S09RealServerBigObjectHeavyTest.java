@@ -43,8 +43,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 실제 {@code hg serve} 에서 힙 상한(-Xmx256m)보다 큰 largefile 과 LFS 객체를 받는다. hg 는 {@code ulimit -v 4000000}
- * 과 시험 폴더의 HOME, 캐시로 실행한다.
+ * Receives a largefile and an LFS object larger than the heap limit (-Xmx256m) from a real {@code hg serve}. hg runs under
+ * {@code ulimit -v 4000000} with HOME and caches placed in the test folder.
  */
 @Tag("heavy")
 class S09RealServerBigObjectHeavyTest {
@@ -102,7 +102,7 @@ class S09RealServerBigObjectHeavyTest {
             String sha1 = digest("SHA-1", srv.resolve("big.bin"));
             String oid = digest("SHA-256", srv.resolve("data.lfs"));
             hg(srv, home, "add", "--large", "big.bin");
-            hg(srv, home, "add", "--normal", "data.lfs"); // 큰 파일은 largefiles 가 largefile 로 더하므로 --normal
+            hg(srv, home, "add", "--normal", "data.lfs"); // a big file would be added by largefiles as a largefile, hence --normal
             hg(srv, home, "commit", "-m", "one", "-d", "0 0");
             assertThat(srv.resolve(".hg/store/lfs/objects").resolve(oid.substring(0, 2)).resolve(oid.substring(2))).exists();
             SafeFiles.deleteTree(home.resolve("lfuc"));

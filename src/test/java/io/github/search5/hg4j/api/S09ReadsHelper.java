@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import vectors.Vectors;
 
-/** S09 {@code local.json.xz} 의 {@code reads} 묶음. */
+/** The {@code reads} group of S09 {@code local.json.xz}. */
 final class S09ReadsHelper {
     private S09ReadsHelper() {}
 

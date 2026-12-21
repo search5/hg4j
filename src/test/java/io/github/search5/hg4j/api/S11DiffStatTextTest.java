@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S11 DF-23(--stat): {@code DiffFormat.STAT} 의 글을 실제 hg 의 {@code hg diff --stat} 과 바이트로 견준다(막대 줄임, 이름 칸 폭, Bin, 이름 바꾸기). */
+/** S11 DF-23 (--stat): compares the text of {@code DiffFormat.STAT} byte for byte with real hg's {@code hg diff --stat} (bar shortening, name column width, Bin, renames). */
 class S11DiffStatTextTest {
     private static OpenOptions options() {
         return OpenOptions.defaults().environment(HgEnvironment.builder()

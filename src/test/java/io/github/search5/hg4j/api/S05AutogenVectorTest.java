@@ -34,9 +34,9 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S05 10a 의 clone bundle 자동 생성 정답(vectors/S05/autogen.json.xz, 장면 15, 단계 40): 설정, 커밋, 점검을 재생한다. */
+/** The recorded S05 10a clone bundle autogeneration vectors (vectors/S05/autogen.json.xz, scene 15, step 40): replays settings, commits and checks. */
 @Order(5)
-@Tag("slow") // 정답 재생이 몇 분씩 걸리는 클래스: slowTest 가 모아 둘 병렬로 돌린다(BUILD.md)
+@Tag("slow") // a class whose recording replay takes minutes: slowTest collects such classes and runs them in parallel (BUILD.md)
 class S05AutogenVectorTest {
     private static final String HEAD = "[extensions]\nclonebundles=\n[clone-bundles]\n";
 

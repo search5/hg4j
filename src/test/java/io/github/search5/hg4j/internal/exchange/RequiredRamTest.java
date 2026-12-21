@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** S08 R-85d: {@code REQUIREDRAM} 값 읽기와 물리 메모리 66% 경계(물리 메모리는 주입). */
+/** S08 R-85d: parsing of {@code REQUIREDRAM} values and the 66% physical-memory boundary (physical memory is injected). */
 class RequiredRamTest {
     private static final long GIB = 1073741824L;
 
@@ -37,7 +37,7 @@ class RequiredRamTest {
 
     @Test
     void acceptedShapes() {
-        // S08 R-85d(2026-12-08 정정): 십진수[.십진수] [단위], 둘레는 공백과 탭
+        // S08 R-85d: decimal[.decimal] [unit], optionally surrounded by spaces and tabs
         for (String v : new String[] {"20M", "20m", "692060K", "0.66G", "675M", "675 M", "675  M", "675\tM", " 675M ",
             "708669603.9B", "1.5MB", "0", "00012", " 5 "}) {
             assertThat(RequiredRam.allows(v, GIB)).as(v).isTrue();

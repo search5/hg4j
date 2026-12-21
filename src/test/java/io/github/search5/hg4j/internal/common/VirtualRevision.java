@@ -19,7 +19,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/** 0 으로 채운 가상 파일 하나짜리 개정(힙에 올리지 않고 흘려 준다). 끝에 {@code tail} 을 붙인다. */
+/** A revision holding one virtual file filled with zeros (streamed, never loaded into the heap), with {@code tail} appended at the end. */
 final class VirtualRevision implements Filesets.Revision {
     private final long size;
     private final byte[] tail;

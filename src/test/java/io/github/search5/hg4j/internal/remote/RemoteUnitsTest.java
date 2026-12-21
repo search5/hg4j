@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** 원격 전송층의 작은 규칙들: 자기 기능 글(R-41), clone bundle 의 거름과 정렬(R-85, R-87, R-88), JSON, batch 인용. */
+/** Small rules of the remote transport layer: the own-capabilities text (R-41), filtering and ordering of clone bundles (R-85, R-87, R-88), JSON, and batch quoting. */
 class RemoteUnitsTest {
     @Test
     void bundleCapsDoNotOfferRemoteChangegroupOrObsmarkers() {
@@ -44,11 +44,11 @@ class RemoteUnitsTest {
 
     @Test
     void cloneBundleSelectionDropsUnusableEntriesAndKeepsManifestOrder() {
-        String manifest = "http://h/a.hg BUNDLESPEC=xz-v2\n" // 모르는 압축
-                + "ftp://h/b.hg BUNDLESPEC=gzip-v2\n" // 모르는 scheme
-                + "largefile://abcdef BUNDLESPEC=gzip-v2\n" // 지원하지 않음(R-87)
-                + "file:///x.hg BUNDLESPEC=gzip-v2\n" // 원격이 정한 주소는 http 와 https 뿐(R-31)
-                + "http://h/s.hg BUNDLESPEC=none-v2%3Bstream%3Dv2\n" // stream 은 쓰지 않는다(R-88)
+        String manifest = "http://h/a.hg BUNDLESPEC=xz-v2\n" // unknown compression
+                + "ftp://h/b.hg BUNDLESPEC=gzip-v2\n" // unknown scheme
+                + "largefile://abcdef BUNDLESPEC=gzip-v2\n" // not supported (R-87)
+                + "file:///x.hg BUNDLESPEC=gzip-v2\n" // the remote may only name http and https URLs (R-31)
+                + "http://h/s.hg BUNDLESPEC=none-v2%3Bstream%3Dv2\n" // stream bundles are not used (R-88)
                 + "http://h/c.hg BUNDLESPEC=gzip-v2 x=1\n" + "https://h/d.hg BUNDLESPEC=zstd-v2 x=2\n"
                 + "peer-bundle-cache://in.hg BUNDLESPEC=bzip2-v1\n" + "http://h/e.hg\n";
         List<CloneBundleStep.Candidate> c = CloneBundleStep.selectText(manifest, List.of());
@@ -93,8 +93,8 @@ class RemoteUnitsTest {
     @Test
     void streamCloneBundlesStayInTheListOnlyWhenStreamIsOn() {
         String manifest = "http://h/s1.hg BUNDLESPEC=none-v2%3Bstream%3Dv2\n" + "http://h/s2.hg BUNDLESPEC=none-v2%3Bstream%3Dv2%3Brequirements%253Drevlogv1\n"
-                + "http://h/s3.hg BUNDLESPEC=none-streamv2\n" + "http://h/s4.hg BUNDLESPEC=gzip-v2%3Bstream%3Dv2\n" // 압축한 stream 은 쓰지 않음
-                + "http://h/s5.hg BUNDLESPEC=none-packed1%3Brequirements%253Drevlogv1\n" // packed1 은 보류
+                + "http://h/s3.hg BUNDLESPEC=none-streamv2\n" + "http://h/s4.hg BUNDLESPEC=gzip-v2%3Bstream%3Dv2\n" // compressed stream bundles are not used
+                + "http://h/s5.hg BUNDLESPEC=none-packed1%3Brequirements%253Drevlogv1\n" // packed1 is set aside
                 + "http://h/s6.hg BUNDLESPEC=none-v2%3Bstream%3Dv3-exp\n" + "http://h/c.hg BUNDLESPEC=gzip-v2\n";
         var entries = io.github.search5.hg4j.internal.exchange.ClonebundleManifest.parse(manifest.getBytes(StandardCharsets.ISO_8859_1));
         assertThat(CloneBundleStep.select(entries, List.of(), false)).extracting(CloneBundleStep.Candidate::url).containsExactly("http://h/c.hg");
@@ -112,9 +112,9 @@ class RemoteUnitsTest {
     }
 
     /**
-     * S08 R-85e, DIGEST 읽기(OBS-C3 재관찰, hg 7.2): 항목은 {@code 이름:16진} 이고 이름은 소문자 영숫자, 16진은 소문자 한 글자 이상이다.
-     * 길이는 sha256(64)과 sha512(128)만 검사하고 md5, sha1, 모르는 이름의 값은 길이를 보지 않는다. 같은 이름이 다른 값으로 둘이면 줄을 빼고,
-     * sha256 도 sha512 도 없으면 줄을 뺀다.
+     * S08 R-85e, DIGEST parsing (OBS-C3 re-observed, hg 7.2): an item is {@code name:hex}, the name is lowercase alphanumeric and the hex is at least one lowercase character.
+     * Only sha256 (64) and sha512 (128) have their length checked; values for md5, sha1 and unknown names are not length-checked. A name that appears twice with different values
+     * drops the line, and so does a list with neither sha256 nor sha512.
      */
     @Test
     void digestListFollowsTheObservedHgRule() {
@@ -122,7 +122,7 @@ class RemoteUnitsTest {
         String b64 = "b".repeat(64);
         String h512 = "c".repeat(128);
         String[][] cases = {
-            // {라벨, DIGEST 값, 받으면 true}
+            // {label, DIGEST value, true if accepted}
             {"strong plus short md5", "sha256:" + a64 + ",md5:aaaa", "true"},
             {"strong plus unknown algorithm", "sha256:" + a64 + ",foo:aa", "true"},
             {"strong plus odd-length sha1", "sha256:" + a64 + ",sha1:abc", "true"},

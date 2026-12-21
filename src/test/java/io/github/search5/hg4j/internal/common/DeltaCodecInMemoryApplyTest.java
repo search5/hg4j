@@ -24,8 +24,9 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 /**
- * P1: 메모리 판 {@code DeltaCodec.apply(byte[], byte[])} 가 흐름 판과 결과와 오류(종류와 글)가 같다. 개정마다 바탕을 두 번 복사하던 것을
- * 결과 크기를 먼저 정해 한 번에 만든다. 또 {@code changedRanges} 가 결과 글에서 바뀐 자리를 정확히 가리킨다.
+ * P1: the in-memory {@code DeltaCodec.apply(byte[], byte[])} returns the same result as the streaming version and fails with the same
+ * error (type and message). It determines the result size first and builds the result in one pass instead of copying the base twice per
+ * revision. The test also checks that {@code changedRanges} points exactly at the parts of the result that were replaced.
  */
 class DeltaCodecInMemoryApplyTest {
     private static byte[] streaming(byte[] base, byte[] delta) throws IOException {
@@ -70,7 +71,7 @@ class DeltaCodecInMemoryApplyTest {
         for (int i = 0; i < 400; i++) {
             byte[] base = randomText(r, r.nextInt(300));
             byte[] next = randomText(r, r.nextInt(300));
-            if (r.nextBoolean() && base.length > 20) { // 닮은 글: 가운데만 바뀜
+            if (r.nextBoolean() && base.length > 20) { // similar text: only the middle changes
                 next = base.clone();
                 int at = r.nextInt(next.length - 5);
                 next[at] = 'Z';
@@ -88,7 +89,7 @@ class DeltaCodecInMemoryApplyTest {
             byte[] base = randomText(r, 1 + r.nextInt(60));
             byte[] delta = new byte[r.nextInt(80)];
             r.nextBytes(delta);
-            if (delta.length >= 12 && r.nextBoolean()) { // 머리를 그럴듯하게: 위치는 작게, 길이는 남은 자료 안팎
+            if (delta.length >= 12 && r.nextBoolean()) { // make the header plausible: small offsets, and a length around the amount of remaining data
                 for (int k = 0; k < 3; k++) {
                     delta[k * 4] = 0;
                     delta[k * 4 + 1] = 0;
@@ -117,13 +118,13 @@ class DeltaCodecInMemoryApplyTest {
             byte[] delta = DeltaCodec.make(base, next, false);
             byte[] out = DeltaCodec.apply(base, delta);
             int[] ranges = DeltaCodec.changedRanges(base, delta);
-            // 바뀌지 않은 자리(범위 밖)의 바이트 수 + 지운 바탕의 바이트 수 = 바탕의 길이
+            // bytes outside the changed ranges + base bytes removed by the delta = base length
             int outside = out.length;
             for (int k = 0; k < ranges.length; k += 2) {
                 assertThat(ranges[k]).isLessThanOrEqualTo(ranges[k + 1]);
                 outside -= ranges[k + 1] - ranges[k];
             }
-            // delta 의 각 조각 [시작, 끝) 이 지우는 바탕 바이트 수를 조각 머리(시작, 끝, 길이 각 4바이트)에서 직접 센다
+            // Count the base bytes removed by each hunk [start, end) directly from the hunk headers (start, end and length, 4 bytes each)
             int deleted = 0;
             java.nio.ByteBuffer hunks = java.nio.ByteBuffer.wrap(delta);
             while (hunks.hasRemaining()) {
@@ -134,7 +135,7 @@ class DeltaCodecInMemoryApplyTest {
                 hunks.position(hunks.position() + len);
             }
             assertThat(outside).isGreaterThanOrEqualTo(0).isEqualTo(base.length - deleted);
-            // 범위 밖의 글은 바탕에서 차례로 복사한 것이다: 범위를 건너뛴 결과의 이음매를 바탕과 맞춰 본다
+            // Text outside the ranges was copied from the base in order, so skip the ranges in the result and compare what is left against the base
             ByteArrayOutputStream kept = new ByteArrayOutputStream();
             int at = 0;
             for (int k = 0; k < ranges.length; k += 2) {
@@ -143,7 +144,7 @@ class DeltaCodecInMemoryApplyTest {
             }
             kept.write(out, at, out.length - at);
             byte[] keptBytes = kept.toByteArray();
-            // 남은 바탕 조각은 바탕의 부분 수열이다(순서를 지킨 채 일부가 지워졌을 뿐)
+            // The retained bytes form a subsequence of the base (some bytes were removed, but the order is kept)
             int bi = 0;
             for (byte b : keptBytes) {
                 while (bi < base.length && base[bi] != b) {

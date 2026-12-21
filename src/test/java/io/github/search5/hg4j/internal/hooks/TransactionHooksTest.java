@@ -25,7 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S03 H-11~H-14: 트랜잭션 문맥(가짜)에서 훅 환경을 만든다. 시험은 S02 트랜잭션 없이 가짜 문맥으로 한다. */
+/** S03 H-11 to H-14: builds the hook environment from a transaction context. A fake context is used, so no real S02 transaction is needed. */
 class TransactionHooksTest {
     private static String hooksRc() {
         StringBuilder sb = new StringBuilder("[hooks]\n");
@@ -57,7 +57,7 @@ class TransactionHooksTest {
             h.fire("pretxnopen", Map.of(), null);
             h.fire("pretxnchangegroup", Map.of("HG_X", "1"), null);
             h.bookmarkMoved();
-            h.pendingWritten(); // pretxnclose 의 HG_PENDING 은 닫기 전 파일이 써진 뒤에만(8.3 표의 괄호)
+            h.pendingWritten(); // HG_PENDING for pretxnclose is set only after the pending files have been written (the parenthesis in the 8.3 table)
             h.fire("pretxnclose", Map.of(), null);
             h.phasesMoved();
             h.fire("txnclose", Map.of(), null);
@@ -69,7 +69,7 @@ class TransactionHooksTest {
                     "pretxnchangegroup id=" + id + " name=serve pending=" + real + " bm=unset ph=unset src=serve url=" + url + " x=1",
                     "pretxnclose id=" + id + " name=serve pending=" + real + " bm=1 ph=unset src=serve url=" + url + " x=unset",
                     "txnclose id=" + id + " name=serve pending=none bm=1 ph=1 src=serve url=" + url + " x=unset",
-                    // changegroup 과 incoming 에는 BOOKMARK_MOVED, PHASES_MOVED 가 없다(8.3 표, 정답 http-compat-off)
+                    // changegroup and incoming have no BOOKMARK_MOVED or PHASES_MOVED (8.3 table, reference scene http-compat-off)
                     "changegroup id=" + id + " name=serve pending=none bm=unset ph=unset src=serve url=" + url + " x=unset");
         }
     }

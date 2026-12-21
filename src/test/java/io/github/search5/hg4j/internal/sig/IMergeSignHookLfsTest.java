@@ -37,7 +37,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** S13 X-8a(graft, 태그, 서명 커밋의 {@code pretxncommit} 환경)와 S12 S-11a(LFS 추적 대상인 {@code .hgsigs}). */
+/** S13 X-8a (the {@code pretxncommit} environment for graft, tag and signing commits) and S12 S-11a ({@code .hgsigs} tracked by LFS). */
 class IMergeSignHookLfsTest {
     private static final HgUser USER = new HgUser("s <s@example.test>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -143,7 +143,7 @@ class IMergeSignHookLfsTest {
         }
     }
 
-    /** {@code .hgsigs} filelog(inline) 개정마다의 flags. */
+    /** The flags of each revision of the {@code .hgsigs} filelog (inline). */
     private static List<Integer> revisionFlags(Path r) throws IOException {
         byte[] b = Files.readAllBytes(r.resolve(".hg/store/data/~2ehgsigs.i"));
         List<Integer> out = new ArrayList<>();

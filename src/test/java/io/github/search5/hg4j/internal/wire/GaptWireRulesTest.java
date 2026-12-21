@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 
-/** S04 E-42(상대 {@code changegroup=} 목록과의 공통 중 가장 높은 판). 기대값은 실제 hg 7.2 {@code serve --stdio} 의 관찰(2026-12-09). */
+/** S04 E-42: highest changegroup version common with the peer's {@code changegroup=} list. Expected values were observed from real hg 7.2 {@code serve --stdio}. */
 class GaptWireRulesTest {
     private static final String TIP = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
 

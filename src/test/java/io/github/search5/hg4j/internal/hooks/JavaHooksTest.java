@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S03 8.7(H-21), 8.7a(H-21a), 10.3(J-1, J-5~J-8): python 과 java 훅. */
+/** S03 8.7 (H-21), 8.7a (H-21a) and 10.3 (J-1, J-5 to J-8): {@code python:} and {@code java:} hooks. */
 class JavaHooksTest {
     private final List<String> events = new ArrayList<>();
 
@@ -55,7 +55,7 @@ class JavaHooksTest {
         return f.runner(f.config(hgrc), request).run(type, Map.of("HG_X", "1"), ctx, out);
     }
 
-    /** 종류에 맞는 형의 문맥(실제로는 서버가 만들어 준다). */
+    /** A context of the type matching the hook kind (in production the server creates it). */
     private static HookContext typedContext(String type) {
         HookPoint point = HookKinds.javaPoint(type);
         Map<String, String> env = Map.of("HG_X", "1");
@@ -385,10 +385,10 @@ class JavaHooksTest {
     }
 
     /**
-     * R3b1-02, 실제 hg 7.2 관찰(pretxncommit): 접두어는 소문자 {@code python:} 만 파이썬 훅이다(뒤가 비어도, 공백이 있어도 파이썬 훅의
-     * 잘못된 값). {@code Python:x}, {@code JAVA:x} 처럼 대소문자가 다르면 셸 명령이고(없는 명령이라 상태 127), 앞 공백은 설정
-     * 값에서 이미 떼어진다. {@code java:} 는 이 라이브러리에만 있는 접두어로 소문자만 연결하고 이름이 비었거나 공백이 있으면 등록되지 않은
-     * 이름이다.
+     * R3b1-02, observed with hg 7.2 (pretxncommit): only the lowercase prefix {@code python:} makes a Python hook (even with an empty or whitespace-containing remainder it is a Python hook
+     * with an invalid value). A different case such as {@code Python:x} or {@code JAVA:x} is a shell command (status 127 because the command does not exist), and leading whitespace is already stripped from the configuration
+     * value. {@code java:} is a prefix that exists only in this library: it binds only in lowercase, and an empty name or a name containing whitespace is an unregistered
+     * name.
      */
     @Test
     void R3b1_02_접두어_모양은_소문자_python_만_파이썬_훅이고_java_는_소문자만_연결한다() throws Exception {
@@ -411,7 +411,7 @@ class JavaHooksTest {
         }
     }
 
-    /** 훅 하나를 돌리고 결과와 출력을 모으는 작은 도구. */
+    /** Small helper that runs one hook and collects its result and output. */
     private static final class Ran3 {
         final HookResult result;
         final String output;

@@ -33,9 +33,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code Hg.lfsFiles()} 의 changeset 지정(영 node, null 개정, secret, 접두). 실제 hg(표준판 7.2 와 Rust
- * 7.2.4)의 {@code files -r <지정> "set:lfs()"} 로 같은 저장소에서 같은 지정이 되는지 대조한다. secret 은 hg 에는 숨김이 없고 이 서버의
- * 기본 범위(S11 V-1)에서만 숨는 의도한 차이다(기본 범위 핸들은 모르는 개정으로 답하고 secret 포함 형제 핸들은 읽는다).
+ * Changeset selection of {@code Hg.lfsFiles()} (null node, null revision, secret, prefix). The same selection is checked against real hg
+ * (the standard 7.2 and the Rust 7.2.4 build) by running {@code files -r SELECTION "set:lfs()"} on the same repository. Secret changesets are not hidden in hg;
+ * they are hidden only in this server's default scope (S11 V-1), an intended difference (a default-scope handle answers as an unknown revision, and its sibling handle that includes secret reads it).
  */
 @Tag("serial")
 class LfsFilesRevisionSelectorHgTest {
@@ -73,7 +73,7 @@ class LfsFilesRevisionSelectorHgTest {
 
             String[] hgs = TestHg.rustAvailable() ? new String[] {"/usr/bin/hg", TestHg.RUST} : new String[] {"/usr/bin/hg"};
             for (String hg : hgs) {
-                // hg: null 개정은 빈 목록(종료 코드 1), 영 node 도 null 개정, 접두는 유일하면 풀림, secret 도 보임
+                // hg: the null revision gives an empty list (exit code 1), the zero node is also the null revision, a unique prefix resolves, and a secret revision is visible
                 assertThat(hgFiles(hg, repo, "null")).as(hg).isEqualTo("rc=1 ");
                 assertThat(hgFiles(hg, repo, "0000000000000000000000000000000000000000")).as(hg).isEqualTo("rc=1 ");
                 assertThat(hgFiles(hg, repo, n0.substring(0, 12))).as(hg).isEqualTo("rc=0 a");
@@ -88,13 +88,13 @@ class LfsFilesRevisionSelectorHgTest {
                             .as("접두 " + mode).containsExactly("a");
                     assertThat(list(hg, new RevisionSelector.Node(NodeId.fromHex(n0)), mode)).hasSize(1);
                 }
-                // 기본 범위에서 secret 개정은 없는 개정이다(모든 지정 방식)
+                // in the default scope a secret revision does not exist (for every way of selecting it)
                 assertThatThrownBy(() -> list(hg, new RevisionSelector.Node(NodeId.fromHex(n1)), LfsMode.ALL))
                         .isInstanceOf(HgLookupException.class);
                 assertThatThrownBy(() -> list(hg, new RevisionSelector.HexPrefix(n1.substring(0, 12)), LfsMode.CHANGED_BY))
                         .isInstanceOf(HgLookupException.class);
                 assertThatThrownBy(() -> list(hg, new RevisionSelector.Rev(1), LfsMode.ALL)).isInstanceOf(HgLookupException.class);
-                // secret 을 포함하는 형제 핸들은 같은 지정으로 읽는다(hg 와 같은 결과)
+                // the sibling handle that includes secret reads with the same selection (the same result as hg)
                 try (Hg sec = hg.includingSecret()) {
                     assertThat(paths(list(sec, new RevisionSelector.Node(NodeId.fromHex(n1)), LfsMode.ALL))).containsExactly("a", "z");
                     assertThat(paths(list(sec, new RevisionSelector.HexPrefix(n1.substring(0, 12)), LfsMode.CHANGED_BY)))

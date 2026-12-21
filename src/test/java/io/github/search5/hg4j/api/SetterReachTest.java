@@ -55,15 +55,15 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 시험이 한 번도 부르지 않던 setter 가 있었다(바이트코드 대조로 57개가 직접 호출 시험이 없었음). 이 시험은
- * {@code Hg} 의 모든 명령 객체의 모든 {@code set*}, {@code add*}, {@code include*} 메서드를 표본 인자로 한 번씩 부르고, 던지지 않고 같은 명령
- * 객체를 돌려주는지(체인)와 실행 뒤 거절하는 쪽이 아니라 실행 전 setter 가 받아들이는지를 확인한다. <b>효과</b>(그 값이 결과를 바꾸는지)는
- * 이 시험이 보지 않는다. 표본을 못 만든 인자 모양은 {@link #UNSAMPLED} 에 이름으로 남긴다.
+ * Guards against setters that no test calls directly. For every command object of {@code Hg}, this test calls each {@code set*}, {@code add*}
+ * and {@code include*} method once with a sample argument and checks that it neither throws nor returns anything but the same command object
+ * (chaining), i.e. that the setter accepts the value up front rather than leaving a rejection to execution. It does not check the <b>effect</b>
+ * (whether the value changes the result). Argument types for which no sample can be built are listed by name in {@link #UNSAMPLED}.
  */
 class SetterReachTest {
     private static Hg hg;
     private static Path work;
-    /** 표본을 만들지 못해 이 시험이 부르지 못하는 인자 모양(없어야 한다). */
+    /** Argument types for which no sample could be built, so this test cannot call those setters (expected to be empty). */
     private static final List<String> UNSAMPLED = List.of();
 
     @BeforeAll

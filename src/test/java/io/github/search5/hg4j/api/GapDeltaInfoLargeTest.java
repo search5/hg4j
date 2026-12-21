@@ -43,8 +43,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 F-24a 의 큰 파일 길과 F-24b 의 분리 전환 롤백: 힙에 올리지 않는 길(32 MiB 초과의 받기)도 {@code \1\n} 머리 개정에 0x0800 을 켜고,
- * 분리 전환한 커밋을 rollback 하면 inline 헤더 {@code 000f0001} 과 원래 바이트로 돌아온다.
+ * S01 F-24a for large files and F-24b for rollback of a split conversion: the path that does not load data into the heap
+ * (receiving more than 32 MiB) also sets 0x0800 on a revision with a {@code \1\n} header, and rolling back a commit that
+ * converted a revision from inline to split storage restores the inline header {@code 000f0001} and the original bytes.
  */
 class GapDeltaInfoLargeTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");

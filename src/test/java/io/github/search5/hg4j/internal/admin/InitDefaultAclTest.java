@@ -27,9 +27,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S15 I-3a: 기본 POSIX ACL 이 있는 부모에서 init 한 {@code requires} 두 파일은 다른 파일과 같은 마스크를 물려받는다. */
+/** S15 I-3a: when {@code init} runs under a parent with a default POSIX ACL, the two {@code requires} files inherit the same ACL mask as the other files. Needs {@code setfacl}/{@code getfacl} and Linux {@code /proc}. */
 class InitDefaultAclTest {
-    /** {@code umask 077} 로 띄운 JVM 이 하는 일. */
+    /** Entry point of the child JVM, which is started under {@code umask 077}: creates a repository with the default configuration. */
     public static final class Child {
         public static void main(String[] args) throws Exception {
             RepoInit.create(Path.of(args[0]), RepoInit.specFrom(new io.github.search5.hg4j.internal.config.EffectiveConfig(new io.github.search5.hg4j.internal.config.ConfigSet(), java.util.Map.of())));

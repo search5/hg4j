@@ -19,7 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
 
-/** 환경 시험의 작은 저장소(실제 hg 로 만든다). */
+/** Small repositories for the environment tests (made with real hg). */
 final class EnvRepos {
     private EnvRepos() {}
 
@@ -27,7 +27,7 @@ final class EnvRepos {
         return DockerEnv.ok(DockerEnv.hg(work, args)).out();
     }
 
-    /** {@code name} 파일에 {@code bytes} 바이트의 압축 안 되는 내용을 커밋한다. */
+    /** Commits to file {@code name} {@code bytes} bytes of incompressible content. */
     static void commit(Path work, Path repo, String name, int bytes, long seed) throws Exception {
         byte[] b = new byte[bytes];
         new Random(seed).nextBytes(b);

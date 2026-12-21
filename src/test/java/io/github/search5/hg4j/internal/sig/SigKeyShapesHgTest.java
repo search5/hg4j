@@ -36,8 +36,10 @@ import org.bouncycastle.openpgp.PGPUserAttributeSubpacketVectorGenerator;
 import org.junit.jupiter.api.Test;
 
 /**
- * 드문 키와 서명 모양(NUL 과 긴 user id, 사진 속성, user id 없음, user id 인증의 만료, 만든 시각 없는 서명, 같은 키 id 가
- * 두 고리에 있는 경우, 수 MiB 키)을 실제 hg(gpg)의 {@code sigs} 와 견준다. 키는 BouncyCastle 로 만들고 정답은 hg 가 낸다.
+ * Compares unusual key and signature shapes against the {@code sigs} command of a real hg backed by gpg: a NUL and a
+ * very long user id, a photo attribute, a key without a user id, an expiring user id certification, a signature without
+ * a creation time, the same key id in two keyrings, and keys of several MiB. The keys are built with BouncyCastle and
+ * hg supplies the expected verdicts.
  */
 class SigKeyShapesHgTest {
     private record Case(String name, byte[] key, byte[] signature) {}
@@ -62,7 +64,7 @@ class SigKeyShapesHgTest {
         return KeyForge.withExtraCert(ring, pub);
     }
 
-    /** user id 인증에 서명 만료(하위 packet 3)를 건 키. */
+    /** Builds a key whose user id certification carries a signature expiration time (subpacket 3). */
     private static byte[] expiredUidKey(org.bouncycastle.openpgp.PGPKeyPair master, String uid) throws Exception {
         PGPSignatureSubpacketGenerator h = new PGPSignatureSubpacketGenerator();
         h.setKeyFlags(false, org.bouncycastle.bcpg.sig.KeyFlags.CERTIFY_OTHER | org.bouncycastle.bcpg.sig.KeyFlags.SIGN_DATA);
@@ -75,7 +77,10 @@ class SigKeyShapesHgTest {
         return new PGPPublicKeyRing(List.of(pub)).getEncoded();
     }
 
-    /** 만든 시각 하위 packet 이 없는 판 4 EdDSA 서명: 라이브러리 생성기는 늘 넣으므로 하위 packet 을 뺀 영역으로 직접 서명한다. */
+    /**
+     * Signs with a version 4 EdDSA signature that has no creation-time subpacket. The library generator always adds
+     * one, so the hashed area is assembled by hand without it.
+     */
     private static byte[] signWithoutTime(org.bouncycastle.openpgp.PGPKeyPair k, byte[] text) throws Exception {
         long id = k.getPublicKey().getKeyID();
         ByteArrayOutputStream head = new ByteArrayOutputStream();
@@ -109,8 +114,9 @@ class SigKeyShapesHgTest {
     }
 
     /**
-     * 같은 키 id 가 두 고리에 있는 경우: 남의 서명 키를 하위 키로 붙인 고리(교차 인증을 만들 수 없다)가 목록 앞에 있어도 서명은 원래
-     * 주인의 지문과 user id 로 판정한다.
+     * Same key id in two keyrings: a ring that attaches another party's signing key as a subkey (a cross-certification
+     * cannot be built) is listed first, yet the signature is still judged by the fingerprint and user id of its
+     * original owner.
      */
     @Test
     void aKeyAttachedToAnotherRingDoesNotTakeOverItsSignatures() throws Exception {
@@ -163,7 +169,9 @@ class SigKeyShapesHgTest {
                 SigLab.HgSigs hg = lab.hgSigs(r, keyHome);
                 List<SignatureEntry> es = lab.lib(r, Instant.now(), List.of(c.key()));
                 String uid = es.isEmpty() || es.get(0).userId() == null ? "-" : es.get(0).userId();
-                // gpg 는 아주 긴 user id(2038바이트까지 받음)를 버려 키를 못 쓰고, 이 서버는 2 MiB 를 넘는 사진 속성의 키를 읽지 않는다
+                // gpg discards a very long user id (it accepts up to 2038 bytes) and cannot use the key, and this
+                // server does not read a key whose photo attribute exceeds 2 MiB, so those two cases are excluded from
+                // the comparison with hg.
                 if (!c.name().equals("long-uid-5000") && !c.name().equals("photo-3mib")) {
                     assertThat(SigLab.valid(es)).as(c.name() + " " + hg.out()).isEqualTo(hg.valid());
                 } else {
@@ -172,7 +180,7 @@ class SigKeyShapesHgTest {
                 report.add(c.name() + " | gpg import rc=" + imported.rc() + " | hg rc=" + hg.rc() + " valid=" + hg.valid() + " "
                         + hg.out().strip().replace('\n', ' ').replaceAll("(.)\\1{20,}", "$1...") + " | ours "
                         + es.stream().map(e -> e.status().name()).toList() + " uid=" + uid.replaceAll("(.)\\1{20,}", "$1..."));
-                // 판정 시각이 음수여도 예외 없이 상태를 낸다
+                // A negative evaluation time must still produce a status without throwing.
                 assertThat(lab.lib(r, Instant.ofEpochSecond(-1), List.of(c.key()))).hasSameSizeAs(es);
             }
             System.out.println(String.join("\n", report));

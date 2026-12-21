@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** S03 C-2a: {@code HGRCPATH} 의 항목 구분자는 Windows 에서 {@code ;} 다. */
+/** S03 C-2a: the entry separator of {@code HGRCPATH} is {@code ;} on Windows. */
 class HgrcPathSeparatorTest {
     @Test
     void splitsByPlatformSeparator() {

@@ -35,16 +35,16 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * bundle2 파트 파라미터 값의 부호화(S04 E-11: 값은 가공하지 않은 바이트). 실제 hg 7.2 가 만든 {@code ERROR:ABORT} 파트의 파라미터 바이트와
- * 우리가 만든 바이트를 견주고, 우리가 만든 bundle 을 hg 가 읽은 결과를 견준다. 관찰은 정답 녹화 {@code partparam-encoding.jsonl.xz}
- * (재생이 기본, {@code HG4J_HG_LIVE=1} 이면 실제 hg 로 다시 녹화).
+ * Verifies the encoding of bundle2 part parameter values (S04 E-11: values are raw bytes). The parameter bytes of an {@code ERROR:ABORT} part produced by a real hg 7.2
+ * are compared with the bytes this library writes, and a bundle written by this library is read back by hg and the result compared. The observations come from the recording {@code partparam-encoding.jsonl.xz}
+ * (replayed by default; with {@code HG4J_HG_LIVE=1} the scenes are re-recorded against a real hg).
  */
 class PartParamEncodingHgTest {
     private static final String HG = "/usr/bin/hg";
     private static final String MESSAGE = "한글 café end";
     private static final String HINT = "é한 hint";
 
-    /** hg 서버의 pretxnchangegroup 훅이 낸 abort 를 hg 클라이언트가 ssh 로 받을 때 서버가 보낸 바이트 중 message 부터 끝까지(16진). */
+    /** The bytes (hex) a server sent from the {@code message} parameter onward when an hg client over ssh received an abort raised by the server's {@code pretxnchangegroup} hook. */
     private static Map<String, Object> hgWrites(Path work) throws Exception {
         Path srv = work.resolve("srv");
         Path cli = work.resolve("cli");

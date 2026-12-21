@@ -56,9 +56,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * stream 받기(S08 10절, R-88, R-89)를 실제 hg 의 {@code hg serve} 에서 받는 교환 시험: 켜면 revlog 파일이 바이트까지 같게 오고, 기본은
- * 꺼져 있고, 맞지 않으면 보통 pull 로 돌아가며, 받은 저장소를 실제 hg 가 verify 한다. 틀린 stream(모르는 요구 사항, 저장소 밖 이름,
- * 개수 불일치, 중간 끊김, 상한, 마감)에서는 저장소에 아무 흔적이 없다.
+ * Exchange tests for stream receiving (S08 section 10, R-88, R-89) against real hg's {@code hg serve}: when enabled, revlog files
+ * arrive byte for byte; it is off by default; when it does not apply, the pull falls back to a plain pull; and real hg verifies
+ * the received repository. A malformed stream (unknown requirement, a name outside the repository, a count mismatch, a cut
+ * midway, a size cap, a deadline) leaves no trace in the repository.
  */
 class S08StreamPullTest {
     private static RepoBundle repos;
@@ -84,7 +85,7 @@ class S08StreamPullTest {
         SafeFiles.deleteTree(work);
     }
 
-    // ---- 도구
+    // ---- helpers
 
     private Path copy(String name, String as) throws IOException {
         Path src = repos.master().resolve(name);
@@ -171,7 +172,7 @@ class S08StreamPullTest {
         return out;
     }
 
-    /** 원본의 revlog 파일이 받은 저장소에 바이트까지 같게 있다. */
+    /** The source's revlog files exist byte for byte in the received repository. */
     private static int assertSameStoreFiles(Path src, Path dst) throws Exception {
         Path ss = src.resolve(".hg/store");
         int n = 0;
@@ -202,7 +203,7 @@ class S08StreamPullTest {
         }
     }
 
-    // ---- 켜면 stream 으로 받는다
+    // ---- when enabled, the data is received as a stream
 
     @Test
     void streamIsReceivedAsRevlogFilesByteForByte() throws Exception {
@@ -220,11 +221,11 @@ class S08StreamPullTest {
         assertSameStoreFiles(src, dst);
         assertThat(sortedLines(dst.resolve(".hg/store/fncache"))).isEqualTo(sortedLines(src.resolve(".hg/store/fncache")));
         assertThat(hg(dst, "verify", "-q")).isEmpty();
-        // 게시 서버에서 받은 것은 모두 public 이다(서버 쪽 저장소 파일에는 draft 가 있어도)
+        // everything received from a publishing server is public (even if the server-side repository files contain drafts)
         assertThat(hg(dst, "log", "-T", "{phase}\n", "-r", "all()")).isEqualTo("public\n".repeat(5));
         assertThat(hg(dst, "bookmarks")).isEqualTo(hg(src, "bookmarks"));
         assertNoLeftovers(dst);
-        // 한 트랜잭션: rollback 은 bookmark 까지 작업 전(빈 저장소)으로 돌린다(R-89)
+        // one transaction: rollback restores everything, bookmarks included, to the state before the operation (an empty repository) (R-89)
         TestHg.Out rb = TestHg.run(work, "-R", dst.toString(), "--config", "ui.rollback=1", "rollback", "-f");
         assertThat(rb.rc()).as(rb.out()).isZero();
         assertThat(hg(dst, "log", "-T", "{node}\n")).isEmpty();
@@ -251,13 +252,13 @@ class S08StreamPullTest {
     void whenStreamDoesNotFitTheCommandPullsNormally() throws Exception {
         Path src = copy("src", "src");
         RemoteFixtures.Proxy proxy = remote(src, List.of(), Map.of());
-        // 비어 있지 않은 저장소
+        // non-empty repository
         Path part = copy("part", "dstPart");
         try (Hg h = open(part)) {
             assertThat(h.pull().setSource(url(proxy)).setStream(true).call().newNodes()).isNotEmpty();
         }
         assertThat(hg(part, "verify", "-q")).isEmpty();
-        // 받을 개정을 고른 pull, secret 으로 받기
+        // a pull with selected revisions, and receiving as secret
         Path d2 = copy("empty", "d2");
         try (Hg h = open(d2)) {
             h.pull().setSource(url(proxy)).setStream(true).setBranches(List.of("default")).call();
@@ -297,7 +298,7 @@ class S08StreamPullTest {
         assertThat(Files.exists(dst.resolve(".hg/store/data/big.bin.d"))).isTrue();
         assertThat(hg(dst, "verify", "-q")).isEmpty();
         assertThat(sortedLines(dst.resolve(".hg/store/fncache"))).isEqualTo(sortedLines(old.resolve(".hg/store/fncache")));
-        // 받은 저장소에 이어서 쓰기가 된다: 원격에 개정이 늘면 보통 pull 로 증분
+        // writing continues on the received repository: when the remote gains revisions, a plain pull fetches them incrementally
         Files.writeString(old.resolve("more"), "m\n");
         assertThat(TestHg.run(old, "-R", old.toString(), "ci", "-qAm", "three", "-d", "2 0").rc()).isZero();
         try (Hg h = open(dst)) {
@@ -321,7 +322,7 @@ class S08StreamPullTest {
         assertThat(hg(dst, "bookmarks")).isEqualTo(hg(src, "bookmarks"));
         assertThat(hg(dst, "log", "-T", "{phase}\n", "-r", "0")).isEqualTo("public\n");
         assertNoLeftovers(dst);
-        // 끄면 같은 원격에서 보통 pull
+        // when disabled, a plain pull from the same remote
         Path d2 = copy("empty", "d2");
         try (Hg h = open(d2)) {
             h.pull().setSource(url(proxy)).call();
@@ -329,7 +330,7 @@ class S08StreamPullTest {
         assertThat(cmds(proxy).stream().filter(c -> c.equals("stream_out")).count()).isEqualTo(1);
     }
 
-    // ---- 믿지 않는 stream: 아무 흔적이 없다
+    // ---- an untrusted stream: no trace is left
 
     private static byte[] craft(String requirements, long bytecount, long filecount, Object... nameData) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -388,7 +389,7 @@ class S08StreamPullTest {
     void wrongCountsAndTruncatedStreamsAreRejected() throws Exception {
         expectCleanRejection(Map.of("replace", List.of("getbundle", craft("revlogv1", 1, 2, "data/a.i", "x"))), HgFormatException.class);
         expectCleanRejection(Map.of("replace", List.of("getbundle", craft("revlogv1", 9, 1, "data/a.i", "x"))), HgFormatException.class);
-        // 실제 응답의 중간에서 끊김
+        // cut off in the middle of the actual response
         for (int pct : new int[] {-10, -50, -95}) {
             expectCleanRejection(Map.of("truncate", List.of("getbundle", pct)), HgException.class);
         }
@@ -444,14 +445,14 @@ class S08StreamPullTest {
         List<String> lines = Files.readAllLines(log);
         assertThat(lines).contains("pretxnclose pull", "txnclose pull", "bookmark main", "bookmark side")
                 .doesNotContain("changegroup", "incoming", "pretxnchangegroup");
-        // HG_TXNNAME 은 pull + 줄바꿈 + 원본 URL 이다(S03 8.3)
+        // HG_TXNNAME is pull + newline + the source URL (S03 8.3)
         assertThat(lines).anyMatch(l -> l.startsWith("pretxnopen pull http://"));
         assertThat(lines.stream().filter(l -> l.startsWith("pretxnopen")).count()).isEqualTo(1);
     }
 
-    // ---- clone bundle 의 stream 형식(R-88: 명시할 때만)
+    // ---- stream format of a clone bundle (R-88: only when requested explicitly)
 
-    /** S04 E-55c: clone bundle 의 stream 파일이 담은 {@code phaseroots} 는 받는 쪽의 게시 설정과 무관하게 놓인다. */
+    /** S04 E-55c: the {@code phaseroots} carried in the stream file of a clone bundle are placed regardless of the receiver's publishing setting. */
     @Test
     void aStreamCloneBundleWithPhaseRootsKeepsTheDraftPhase() throws Exception {
         Path src = copy("src", "src");
@@ -509,7 +510,7 @@ class S08StreamPullTest {
         TestHg.Out rb = TestHg.run(work, "-R", dst.toString(), "--config", "ui.rollback=1", "rollback", "-f");
         assertThat(rb.rc()).as(rb.out()).isZero();
         assertThat(hg(dst, "log", "-T", "{node}\n")).isEmpty();
-        // 끄면(기본) 목록에서 걸러 보통 pull 로 받는다
+        // when disabled (the default), the entry is filtered out of the list and a plain pull is used
         Path off = copy("empty", "off");
         proxy.log.clear();
         try (Hg h = open(off)) {

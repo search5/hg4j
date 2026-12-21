@@ -31,7 +31,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S16 E-4: store 없는 배치에서 파일 이름 인코딩으로 풀 수 없는 이름의 파일은 다른 이름의 파일을 만들지 말고 오류로 끝낸다.
+ * S16 E-4: in a layout without a store, a file whose name cannot be expressed by the file-name encoding fails with an error instead of creating a
+ * file under a different name.
  */
 class S16FlatStoreByteNameTest {
     @Test

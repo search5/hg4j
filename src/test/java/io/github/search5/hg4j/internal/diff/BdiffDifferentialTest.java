@@ -24,8 +24,8 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 /**
- * 구간 단위로 다시 짠 {@link Bdiff} 가 명세를 글자 그대로 옮긴 느린 기준 구현({@link BdiffReference})과 블록 목록이 원소 하나하나 같음을 무작위 입력으로 본다.
- * 입력 계열: 작은 어휘(중복 줄이 많음), 인기 줄 상한이 걸리는 큰 글(31000 줄 이상), 창(30000 줄)을 넘는 글.
+ * Uses random inputs to check that {@link Bdiff}, reworked to operate on ranges, yields a block list identical element by element to the slow reference implementation ({@link BdiffReference}), which transcribes the spec literally.
+ * Input families: a small vocabulary (many duplicate lines), large texts that hit the popular-line limit (31000 lines or more), and texts larger than the window (30000 lines).
  */
 class BdiffDifferentialTest {
     private static byte[] join(List<String> lines, boolean endNl) {
@@ -48,7 +48,7 @@ class BdiffDifferentialTest {
         return out;
     }
 
-    /** 원본 줄들에서 끼움, 지움, 바꿈, 구간 복제, 구간 이동을 섞어 두 번째 글을 만든다. */
+    /** Builds the second text from the original lines by mixing insertions, deletions, replacements, range duplication and range moves. */
     private static List<String> mutate(Random r, List<String> src, int edits, int vocab) {
         List<String> t = new ArrayList<>(src);
         for (int e = 0; e < edits && !t.isEmpty(); e++) {
@@ -99,7 +99,7 @@ class BdiffDifferentialTest {
 
     @Test
     void 중간_크기_무작위_입력_200쌍() {
-        // 기준 구현이 느려서 입력을 줄였다(이전: 500~4500 줄).
+        // inputs are kept small because the reference implementation is slow (500 to 4500 lines before)
         Random r = new Random(77);
         for (int n = 0; n < 200; n++) {
             int vocab = 2 + r.nextInt(400);
@@ -109,9 +109,9 @@ class BdiffDifferentialTest {
     }
 
     /**
-     * 31000 줄 이상이면 인기 줄 상한(nb/1000)이 걸리고, 30000 줄 이상이면 창이 영역보다 작아진다. 기준 구현이 느려서 줄 수가
-     * 큰 쪽은 거의 모든 줄이 서로 다른 글(어휘 크게)과 편집 몇 개로 줄이고, 어휘가 작은 글은 시험하지 않는다
-     * (이전: 6개 크기 x 어휘 2종, 최대 10만 줄). 어휘가 작은 큰 입력은 정답 large/ 와 BdiffLargeVectorTest 가 본다.
+     * At 31000 lines or more the popular-line limit (nb/1000) applies, and at 30000 lines or more the window becomes smaller than the region. Because the reference implementation is slow,
+     * the large cases use texts whose lines are almost all distinct (a large vocabulary) with a few edits, and small-vocabulary texts are not tried here
+     * (before: 6 sizes by 2 vocabularies, up to 100,000 lines). Large inputs with a small vocabulary are covered by the reference {@code large/} cases and BdiffLargeVectorTest.
      */
     @Test
     void 인기_줄_상한과_창이_걸리는_큰_입력() {
@@ -123,7 +123,7 @@ class BdiffDifferentialTest {
         }
     }
 
-    /** 맞는 줄이 길게 이어진 글(작은 편집 몇 개). 이전에는 9만 줄이었으나 기준 구현이 느려서 3000 줄로 줄였다. */
+    /** A text with long runs of matching lines and a few small edits. It was 90,000 lines before and is cut to 3000 lines because the reference implementation is slow. */
     @Test
     void 길게_이어진_글에서도_같다() {
         Random r = new Random(11);

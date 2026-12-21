@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S16 M-6f(따옴표 글의 {@code set:})와 T-3 보충(콜론 없는 12시간제는 거절)의 경계. 기대값은 hg 7.2 관찰과 명세 문장. */
+/** Boundaries of S16 M-6f ({@code set:} inside a quoted string) and the T-3 supplement (a 12-hour time without a colon is rejected). Expected values come from hg 7.2 observations and the spec text. */
 class S16AuditRulesTest {
     private static final Map<String, byte[]> FILES = Map.of("bin", new byte[] {'a', 0}, "t.txt", new byte[] {'t', '\n'});
 
@@ -87,7 +87,7 @@ class S16AuditRulesTest {
         assertThatThrownBy(() -> match("'set:zz()'")).hasMessageContaining("unknown identifier");
     }
 
-    /** 콜론 없는 12시간제는 hg 7.2 처럼 거절한다. 콜론 있는 12시간제와 콜론 없는 24시간제는 받는다. */
+    /** A 12-hour time without a colon is rejected as in hg 7.2; a 12-hour time with a colon and a 24-hour time without a colon are accepted. */
     @Test
     void aClockWithoutColonsDoesNotTakeTheTwelveHourForm() {
         for (String text : new String[] {"2006-12-06 0118pm", "2006-12-06T011829am", "2006-12-06 118pm"}) {

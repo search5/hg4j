@@ -35,11 +35,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3-23(S08 6절, 위험 상)의 남은 부분: 원격 답이 틀린 모양일 때. {@code heads} 와 {@code known} 의 batch 답은
- * {@code S08ResponseShapesTest} 가 다뤘고, 여기서는 {@code pull -r} 이 첫 batch 로 보내는 {@code lookup} 의 답을 바꾼다
- * ({@link TamperProxy} 의 열쇠 {@code batch:lookup}). 같은 변조를 실제 hg 7.2 클라이언트와 이 라이브러리에 주어 성패, 받은 개정,
- * verify 결과를 견준다. 관찰: 실제 hg 클라이언트는 {@code batch} 를 광고에서 빼도 batch 로 보내므로(두 판) batch 가 아닌 명령별
- * 경로({@code heads}, {@code known}, {@code listkeys phases} 단독)는 실제 hg 로 관찰할 수 없다. 우리가 hg 보다 엄격한 곳은
+ * Read-rule candidate R3-23 (S08 section 6, high risk), the remaining part: when the remote answer has the wrong shape. The batch answers of {@code heads} and {@code known}
+ * were covered by {@code S08ResponseShapesTest}; this test alters the answer to {@code lookup}, which {@code pull -r} sends as the first batch
+ * (key {@code batch:lookup} of {@link TamperProxy}). The same tampering is given to a real hg 7.2 client and to this library, and the outcome, the received revisions
+ * and the verify result are compared. Observation: a real hg client sends over batch even when {@code batch} is removed from the advertisement (in both versions), so the per-command
+ * paths that are not batch ({@code heads}, {@code known}, {@code listkeys phases} alone) cannot be observed with real hg. The places where this library is stricter than hg are listed in
  * {@link #STRICTER}.
  */
 class RemoteAnswerShapesHgTest {
@@ -123,17 +123,17 @@ class RemoteAnswerShapesHgTest {
                 "0 " + tip + " x\n", "0  " + tip + "\n", "2 " + tip + "\n", "0 " + rev1 + "\n", "garbage", "0\n", "0 " + "0".repeat(40) + "\n",
                 "1 " + tip.substring(0, 38) + "\n", "1  " + tip + "\n", " 1 " + tip + "\n", "+1 " + tip + "\n", "01 " + tip + "\n", "1_0 " + tip + "\n",
                 "-1 " + tip + "\n", "1\t" + tip + "\n", "1 " + tip + "\r\n", "1 " + tip + "\n\n", "1 " + tip + "x", "1 " + tip + " \n", "1 " + tip + "\nx",
-                // R-40a: 성공으로 읽히지만 원격이 모르는 node
+                // R-40a: reads as a success but the node is unknown to the remote
                 "1 " + "e".repeat(40) + "\n"};
         int i = 0;
         for (String l : lookups) {
-            // batch 의 결과: listkeys bookmarks(빈 값) ; lookup
+            // results of the batch: listkeys bookmarks (empty value); lookup
             m.put("lookup-" + (i++), new Case(Map.of("batch:lookup", b(";" + l)), "3"));
         }
         return m;
     }
 
-    /** 우리가 hg 보다 엄격하거나 다르게 가기로 한 모양과 이유. */
+    /** The shapes where this library deliberately is stricter than, or differs from, hg, with the reasons. */
     private static final Map<String, String> STRICTER = Map.of(
             "lookup-14", "R-40a(2026-12-08): 성공 칸은 1 만", "lookup-22", "+1", "lookup-23", "01", "lookup-24", "1_0", "lookup-25", "-1",
             "lookup-29", "끝은 개행 하나여야 함");

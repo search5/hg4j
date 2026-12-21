@@ -31,7 +31,7 @@ import java.util.zip.InflaterInputStream;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S05 W-37c: inline bundle 의 이름은 요청의 바이트 그대로의 파일 이름이다(비 ASCII, 비 UTF-8; hg 7.2 HTTP 관찰). */
+/** S05 W-37c: the name of an inline bundle is the file name taken byte for byte from the request (non-ASCII and non-UTF-8 included; as observed on hg 7.2 over HTTP). */
 class InlineBundleByteNamesTest {
     @Test
     void namesAreTheRequestBytes() throws Exception {
@@ -41,7 +41,7 @@ class InlineBundleByteNamesTest {
             HgEnvironment env = HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build();
             Hg.init().setDirectory(repo).setOptions(OpenOptions.defaults().environment(env)).call().close();
             Path cache = Files.createDirectories(repo.resolve(".hg/bundle-cache"));
-            // 바이트 이름은 Java 의 글로 만들 수 없으므로 셸로 만든다. 마지막은 밖을 가리키는 링크
+            // byte names cannot be created from Java strings, so use a shell; the last entry is a link pointing outside
             Files.writeString(work.resolve("outside"), "secret");
             Process p = new ProcessBuilder("bash", "-c", "set -e; cd \"$1\"; printf abc > $'x\\xff.hg'; printf de > $'\\xc3\\xa9.hg';"
                     + " mkdir $'d\\xfe'; printf f > $'d\\xfe/y'; ln -s \"$2\" $'l\\xfd'", "sh", cache.toString(),

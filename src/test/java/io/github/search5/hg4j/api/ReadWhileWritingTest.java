@@ -34,9 +34,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 A-54, A-56: 쓰는 동안(덧붙이기, 인라인에서 분리로의 전환 포함) 다른 열기가 같은 저장소를 읽어도 덜 쓰인 항목 때문에
- * 오류가 나거나 이미 읽은 색인과 모순되는 바이트를 읽지 않는다. 쓰는 쪽은 개정마다 압축이 안 되는 1 KiB 를 커밋해 인라인 한도(128 KiB)를 넘긴다.
- * 읽는 쪽은 매번 새로 열어 tip 의 글이 그 개정이 써 둔 글과 같은지 본다.
+ * S02 A-54, A-56: while a writer is appending (including the switch from inline to split storage), another open reading the same repository neither fails on a partially written entry
+ * nor reads bytes that contradict the index it has already read. The writer commits 1 KiB of incompressible data per revision to exceed the inline limit (128 KiB).
+ * Each reader opens the repository afresh and checks that the text of tip equals the text that revision wrote.
  */
 @Tag("slow")
 class ReadWhileWritingTest {
@@ -81,7 +81,7 @@ class ReadWhileWritingTest {
                 NodeId parent = null;
                 for (int i = 0; i < 260; i++) {
                     if (i == 1) {
-                        for (Thread t : readers) { // 첫 개정이 생긴 뒤에 읽기 시작(빈 저장소의 tip 은 읽기 시험이 아니다)
+                        for (Thread t : readers) { // readers start only after the first revision exists (the tip of an empty repository is not a read test)
                             t.start();
                         }
                     }

@@ -1,8 +1,8 @@
-# {obsfate}(가장 가까운 대체)와 오류 글(최종 대체)의 차이, prune 과 rewrite 가 한 node 에 함께, 자기 자신을 가리키는 marker 의 거절.
+# Difference between {obsfate} (nearest replacement) and the error text (final replacement); prune and rewrite on the same node; rejection of a marker pointing at itself.
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 rm -rf $B/e2; mkdir $B/e2; cd $B/e2; H init -q; echo 0 > f; H add f; H commit -q -d "1000 0" -m 0; H phase -q -p 0
 for i in 1 2 3 4 5 6; do H update -q 0; echo $i > f$i; H add f$i; H commit -q -d "100$i 0" -m c$i; done
-# 1..6 은 모두 0 의 자식(형제). 8->9->가지치기 의 대용으로 1->2->가지치기, 3 에는 prune+rewrite(3->∅, 3->4)
+# 1..6 are all children of 0 (siblings). Stand-in for 8->9->prune: 1->2->prune, and 3 gets both prune and rewrite (3->nothing, 3->4)
 nd() { H --hidden log -r $1 -T '{node}'; }
 H debugobsolete -d "2000 0" -u "m <m@x>" $(nd 1) $(nd 2) >/dev/null
 H debugobsolete -d "2001 0" -u "m <m@x>" $(nd 2) >/dev/null

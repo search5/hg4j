@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 A-92: recover 도 트랜잭션 전부터 있던 bookmarks 를 남기고 그 사실을 알린다. */
+/** S02 A-92: recover also keeps the bookmarks that existed before the transaction and reports that fact. */
 class RecoverBookmarksKeptTest {
     @Test
     void recoverSaysThatBookmarksWereNotRolledBack() throws Exception {

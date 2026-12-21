@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 마감과 취소 시험용 합성 저장소(실제 hg 로 만든 빈 저장소에 {@link StoreWriter} 로 한 트랜잭션에 쓴다; 만드는 법은
- * {@link TraceChainStore} 와 같다). 모두 파일 이름은 {@link #BIG} 이거나 {@code f0..f19} 다.
+ * Synthetic repositories for deadline and cancellation tests (written in one transaction with {@link StoreWriter} into an empty repository
+ * created by real hg; the way of building is the same as {@link TraceChainStore}). Every file name is {@link #BIG} or {@code f0..f19}.
  */
 public final class DeadlineRepos {
     private DeadlineRepos() {}
@@ -44,7 +44,7 @@ public final class DeadlineRepos {
     }
 
     /**
-     * 파일 하나({@link #BIG}, {@code lines} 줄)에 개정 {@code revs} 개: 개정마다 줄 하나만 바꿔 저장 delta 가 아주 작다(연쇄가 길게 이어짐).
+     * One file ({@link #BIG}, {@code lines} lines) with {@code revs} revisions: each revision changes a single line, so the stored delta is tiny (the chain grows long).
      */
     public static Path longChain(int revs, int lines) throws Exception {
         RepoBuilder rb = new RepoBuilder();
@@ -53,7 +53,7 @@ public final class DeadlineRepos {
             StoreWriter sw = new StoreWriter(tx);
             rb.commitIn(sw, Map.of(BIG, text[0]), -1, -1, 1_420_070_400L);
             for (int i = 1; i < revs; i++) {
-                // 줄 하나의 내용만 바꾼 글(길이는 비슷하게 유지)
+                // A text with the content of one line changed (the length stays similar)
                 String s = new String(text[0], StandardCharsets.US_ASCII);
                 int at = (i * 37) % lines;
                 int from = 0;
@@ -71,8 +71,8 @@ public final class DeadlineRepos {
     }
 
     /**
-     * 파일 하나({@link #BIG}, {@code lines} 줄)에 개정 {@code revs} 개: 개정 0 은 그대로, 개정 k(k 가 1 이상)는 {@code every} 줄마다 한 줄이
-     * 개정 번호를 담도록 바뀐다(연속한 두 개정이 줄 수의 {@code 1/every} 만큼 다름: 큰 파일의 diff, cat, annotate 비용 측정용).
+     * One file ({@link #BIG}, {@code lines} lines) with {@code revs} revisions: revision 0 is as is, and revision k (k at least 1) changes one line in every
+     * {@code every} lines to hold the revision number (two consecutive revisions differ by {@code 1/every} of the lines; for measuring the cost of diff, cat and annotate on a large file).
      */
     public static Path bigFile(int lines, int revs, int every) throws Exception {
         RepoBuilder rb = new RepoBuilder();
@@ -87,7 +87,7 @@ public final class DeadlineRepos {
         return rb.root;
     }
 
-    /** 파일 하나({@link #BIG}, {@code lines} 줄)의 두 개정: 둘째는 {@code every} 줄마다 한 줄씩 바뀐다(영역이 아주 많은 한 파일 diff). */
+    /** Two revisions of one file ({@link #BIG}, {@code lines} lines): the second changes one line in every {@code every} lines (a single-file diff with very many hunks). */
     public static Path bigDiff(int lines, int every) throws Exception {
         RepoBuilder rb = new RepoBuilder();
         try (Transaction tx = Transaction.open(rb.layout(), "commit", List.of(), 0)) {
@@ -100,8 +100,8 @@ public final class DeadlineRepos {
     }
 
     /**
-     * 병합이 많은 이력: 줄기에서 곁가지 둘을 내어 다시 병합하기를 {@code groups} 번 되풀이한다(개정 {@code 1 + 3 * groups} 개, 병합 {@code groups} 개).
-     * 개정마다 작은 파일({@code f0..f19}) 하나를 고친다. 개정 0 은 모든 파일을 만든다.
+     * A merge-heavy history: from the trunk, branch off two side lines and merge them back, repeated {@code groups} times ({@code 1 + 3 * groups} revisions,
+     * {@code groups} merges). Each revision edits one small file ({@code f0..f19}). Revision 0 creates all the files.
      */
     public static Path mergeHeavy(int groups) throws Exception {
         RepoBuilder rb = new RepoBuilder();

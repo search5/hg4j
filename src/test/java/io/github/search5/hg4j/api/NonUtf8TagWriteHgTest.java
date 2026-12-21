@@ -34,7 +34,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** UTF-8 아닌 이름이 든 {@code .hgtags} 에 태그를 옮기고 지우는 쓰기를 실제 hg 7.2 와 견준다. */
+/** Compares with real hg 7.2 the writes that move and remove tags in a {@code .hgtags} containing names that are not UTF-8. */
 class NonUtf8TagWriteHgTest {
     private static final HgUser USER = new HgUser("u");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(1970, 1, 1, 0, 0, 1, 0, ZoneOffset.UTC);
@@ -48,7 +48,7 @@ class NonUtf8TagWriteHgTest {
         return o.out();
     }
 
-    /** latin-1 바이트 {@code caf\xe9} 와 {@code other} 를 단 태그 커밋이 있는 저장소. */
+    /** A repository with tag commits carrying the latin-1 bytes {@code caf\xe9} and {@code other}. */
     private static Path repository(Path dir, String hgrc) throws Exception {
         Path repo = dir.resolve("r");
         hg(dir, "init", repo.toString());
@@ -85,7 +85,7 @@ class NonUtf8TagWriteHgTest {
             }
             byte[] want;
             if (remove) {
-                // hg 7.2 는 이 지우기에서 KeyError 로 죽는다(hg 의 버그, 따르지 않음): 보통의 지우기 모양인 두 줄을 기대한다.
+                // hg 7.2 dies with a KeyError on this removal (an hg bug, not followed): the usual two-line form of a removal is expected instead.
                 ByteArrayOutputStream b = new ByteArrayOutputStream();
                 b.write(tagFileAtTip(theirs));
                 String node = hg(theirs, "log", "-r", "0", "-T", "{node}").strip();

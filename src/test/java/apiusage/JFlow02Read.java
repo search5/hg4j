@@ -37,11 +37,11 @@ import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/** 흐름 2~4: 이름 해석, 태그, bookmark, branch, 조회와 쪽매김, 폴더, 파일 읽기. */
+/** Flows 2-4: name resolution, tags, bookmarks, branches, changeset queries and paging, directory listing, and file reads. */
 public final class JFlow02Read {
     private JFlow02Read() {}
 
-    /** 이름 해석: 못 찾으면 null, 모호하면 예외. */
+    /** Name resolution: returns {@code null} when nothing matches and throws when the name is ambiguous. */
     static @Nullable NodeId resolve(Hg hg, String spec) throws HgException {
         if (spec.startsWith("refs/heads/")) {
             String n = spec.substring("refs/heads/".length());

@@ -37,9 +37,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * pushkey 의 모르는 이름공간에서도 {@code prepushkey}, {@code pushkey} 훅이 돌고(사후 HG_RET=0, 답 0), phases 의 old, new 는
- * 파이썬 {@code int()} 처럼 앞뒤 공백, 밑줄, 아주 큰 수를 받는다. 같은 입력을 실제 hg 7.2 의 {@code serve --stdio} 와 이 서버에 보내 답과
- * 훅이 받은 값을 견준다(2026-12-05 관찰).
+ * For pushkey in an unknown namespace the {@code prepushkey} and {@code pushkey} hooks still run (HG_RET=0 after the
+ * command, answer 0), and the old and new values of phases accept leading and trailing whitespace, underscores and very
+ * large numbers, as Python {@code int()} does. The same input is sent to {@code serve --stdio} of real hg 7.2 and to
+ * this server, and the answers and the values the hooks received are compared.
  */
 class PushkeyHooksDifferentialTest {
     private static String frame(String cmd, String... kv) {

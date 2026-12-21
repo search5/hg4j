@@ -42,9 +42,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V22: 지역 태그({@code .hg/localtags})와 전역 태그가 같은 이름일 때의 앞 줄 값과 존재 검사(S14 6.4 의 "정답 없음" 항목). 같은 저장소 사본에서
- * 실제 hg(블랙박스)의 {@code tag} 와 이 라이브러리의 태그가 같은 changeset node 를 만들거나 둘 다 거절해야 한다. 관찰(2026-12-04, 표준판과
- * Rust 판): hg 는 지역 파일을 전역 표 뒤에 파일 하나를 더 합치듯 얹는다.
+ * V22: when a local tag ({@code .hg/localtags}) and a global tag share a name, which value wins and how existence checks behave
+ * (the "no reference vectors" item of S14 6.4). On copies of the same repository, the real hg {@code tag} (black box) and this
+ * library's tag command must either create the same changeset node or both reject the request. Observed behavior of the real hg
+ * (standard and Rust builds): the local file is layered on the global table as if it were one more file merged after it.
+ * Skipped without hg.
  */
 class V22TagLocalOverlayHgTest {
     private static final HgUser USER = new HgUser("t");
@@ -55,7 +57,7 @@ class V22TagLocalOverlayHgTest {
                 .environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
     }
 
-    /** 장면: 개정 0~3 을 만든 뒤 {@code setup} 의 hg 명령을 차례로 실행하고, {@code local} 을 {@code .hg/localtags} 로 둔다({n} 은 개정 n 의 node). */
+    /** A scene: after creating revisions 0 to 3, the hg commands in {@code setup} run in order and {@code local} is written as {@code .hg/localtags}; {@code {n}} stands for the node of revision n. */
     private record Scene(String name, List<List<String>> setup, String local, List<String> names, int target, boolean force, boolean remove,
             HgErrorKind refused) {}
 
@@ -115,7 +117,7 @@ class V22TagLocalOverlayHgTest {
                 copyTree(src, viaHg);
                 copyTree(src, viaLib);
 
-                // 실제 hg
+                // The real hg
                 run(viaHg, "update", "-q", "-r", tip);
                 List<String> tagCmd = new ArrayList<>(List.of("tag"));
                 if (s.force()) {
@@ -131,7 +133,7 @@ class V22TagLocalOverlayHgTest {
                 TestHg.Out hgOut = TestHg.run(viaHg, tagCmd.toArray(String[]::new));
                 assertThat(hgOut.rc() == 0).as(label + "hg: " + hgOut.out()).isEqualTo(s.refused() == null);
 
-                // 이 라이브러리
+                // This library
                 try (Hg hg = Hg.open(viaLib, options())) {
                     var cmd = hg.tag().setParent(new ParentSpec.Node(NodeId.fromHex(tip))).setNames(s.names()).setUser(USER)
                             .setDate(EPOCH).setMessage("m").setForce(s.force()).setRemove(s.remove());
@@ -176,7 +178,7 @@ class V22TagLocalOverlayHgTest {
         }
     }
 
-    /** 같은 장면의 {@code tags} 목록(이름, 개정, local 표시)이 실제 hg 의 {@code tags -v} 와 같다(S11 T-8 과 지역 태그 얹기). */
+    /** For the same scenes, the {@code tags} listing (name, revision and local marker) equals the real hg {@code tags -v} output (S11 T-8 and local-tag layering). */
     @Test
     void 지역_태그를_얹은_목록이_실제_hg_와_같다() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import vectors.RepoBundle;
 
-/** {@link S06Scenes}(패키지 비공개)를 다른 시험 패키지에 여는 다리. */
+/** Bridge that exposes the package-private {@link S06Scenes} to other test packages. */
 public final class S06ScenesBridge {
     private S06ScenesBridge() {}
 
@@ -45,7 +45,7 @@ public final class S06ScenesBridge {
         return S06Scenes.stateText(home, repo);
     }
 
-    /** 실제 hg 블랙박스 실행. */
+    /** Runs a real hg as a black box. */
     public record Run(int code, String out, String err) {}
 
     public static Run hg(String binary, Path home, Path cwd, List<String> args, int timeoutSeconds) throws IOException, InterruptedException {

@@ -33,7 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S12 읽기 규칙의 빈틈(R3b3-26, 27, C1): secret 대상 줄, 서명 0개인 줄의 두 층, 한 줄의 여러 문제 우선순위. 실제 hg 의 반응과 견준다. */
+/** Gaps in the S12 read rules (R3b3-26, 27, C1): the secret-target line, the two layers of a line with zero signatures, and the priority among several problems on one line. Compared with the reaction of real hg. */
 class S12ReadRulesTest {
     private static final String GARBAGE = SigLab.b64(new byte[] {1, 2, 3, 4});
 
@@ -47,7 +47,7 @@ class S12ReadRulesTest {
             lab.writeLocal(r, lab.node1 + " 0 " + GARBAGE + "\n" + absent + " 0 " + GARBAGE + "\n" + lab.node0 + " 0 " + GARBAGE + "\n");
             List<SignatureEntry> plain = lab.lib(r, Instant.now(), List.of());
             assertThat(plain).hasSize(3);
-            // secret 대상 줄은 저장소에 없는 node 의 줄과 필드까지 같다(존재가 새지 않는다; R-10, D-16)
+            // a secret-target line is identical, field by field, to the line of a node that is not in the repository (its existence does not leak; R-10, D-16)
             SignatureEntry secretLine = plain.get(0);
             SignatureEntry absentLine = plain.get(1);
             assertThat(secretLine.status()).isEqualTo(SignatureEntry.Status.UNKNOWN_NODE);
@@ -57,11 +57,11 @@ class S12ReadRulesTest {
             assertThat(secretLine.userId()).isEqualTo(absentLine.userId());
             assertThat(secretLine.signature()).isEqualTo(absentLine.signature());
             assertThat(plain.get(2).status()).isNotEqualTo(SignatureEntry.Status.UNKNOWN_NODE);
-            // secret 포함이면 대상이 보이고(서명이 쓰레기라 BAD_LINE) 더는 모르는 node 가 아니다
+            // with secrets included the target is visible (the signature is garbage, so BAD_LINE) and is no longer an unknown node
             List<SignatureEntry> withSecret = lab.lib(r, Instant.now(), List.of(), true);
             assertThat(withSecret.get(0).status()).isEqualTo(SignatureEntry.Status.BAD_LINE);
             assertThat(withSecret.get(0).targetRevision()).isEqualTo(1);
-            // node 직접 지정은 secret 포함이 아니다: 서명이 있든 없든 UNKNOWN
+            // naming a node directly does not include secrets: UNKNOWN whether or not a signature exists
             try (Hg hg = Hg.open(r)) {
                 org.assertj.core.api.Assertions.assertThatThrownBy(() -> hg.signatures().setTarget(NodeId.fromHex(lab.node1)).call())
                         .isInstanceOfSatisfying(HgLookupException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.UNKNOWN));
@@ -75,14 +75,14 @@ class S12ReadRulesTest {
         try (SigLab lab = new SigLab()) {
             Path r = lab.newRepo("c1");
             lab.writeLocal(r, lab.node0 + " 0 " + GARBAGE + "\n" + lab.node0 + " 0 \n");
-            // R-12(순수 줄 해석): 서명 바이트가 서명 packet 이 아니어도 정상 항목, 빈 서명 칸만 EMPTY_SIGNATURE
+            // R-12 (pure line parsing): an entry is normal even if the signature bytes are not a signature packet; only an empty signature column gives EMPTY_SIGNATURE
             List<SigLine> lines = new ArrayList<>();
             SigLineParser p = new SigLineParser(SigFileKind.LOCALSIGS, lines::add);
             byte[] raw = (lab.node0 + " 0 " + GARBAGE + "\n" + lab.node0 + " 0 \n").getBytes(StandardCharsets.US_ASCII);
             p.write(raw, 0, raw.length);
             p.finish();
             assertThat(lines).extracting(SigLine::state).containsExactly(SigLine.State.OK, SigLine.State.EMPTY_SIGNATURE);
-            // 항목 질의(판정까지 하는 쪽): 서명 0개이면 두 줄 모두 BAD_LINE 한 항목, hg 는 둘 다 조용히 지나감
+            // entry query (the side that also gives verdicts): with zero signatures both lines are a single BAD_LINE entry each, while hg passes over both silently
             List<SignatureEntry> entries = lab.lib(r, Instant.now(), List.of());
             assertThat(entries).extracting(SignatureEntry::status).containsExactly(SignatureEntry.Status.BAD_LINE,
                     SignatureEntry.Status.BAD_LINE);
@@ -98,7 +98,7 @@ class S12ReadRulesTest {
         try (SigLab lab = new SigLab()) {
             String absent = "0".repeat(39) + "1";
             String ok = lab.node0;
-            // 줄, 기대하는 우리 상태(앞의 문제부터), 실제 hg 의 반응
+            // line, the state we expect (starting from the first problem), real hg's reaction
             Object[][] cases = {
                 {"two-fields-and-bad-node", "zzz 0", SignatureEntry.Status.BAD_LINE},
                 {"bad-node-and-bad-version", "zzz 7 " + GARBAGE, SignatureEntry.Status.BAD_LINE},
@@ -124,7 +124,7 @@ class S12ReadRulesTest {
         }
     }
 
-    /** R3b3-29: sigcheck 의 대상. 영 node 는 hg 도 빈 결과(null 개정), 저장소에 없는 node 는 UNKNOWN 오류(hg: unknown revision). */
+    /** R3b3-29: the target of sigcheck. The zero node gives an empty result in hg too (a null revision), and a node absent from the repository gives an UNKNOWN error (hg: unknown revision). */
     @Test
     void targetOfASingleCheck() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -143,7 +143,7 @@ class S12ReadRulesTest {
         }
     }
 
-    /** R3b2-31: .hg/localsigs 가 폴더이거나 읽을 수 없을 때(hg 는 오류로 끝난다): 예외 종류를 고정한다. */
+    /** R3b2-31: when .hg/localsigs is a directory or unreadable (hg ends with an error): pins down the exception kind. */
     @Test
     void localsigsThatIsAFolderFailsAsARepositoryError() throws Exception {
         assumeThat(TestHg.available()).isTrue();
@@ -151,7 +151,7 @@ class S12ReadRulesTest {
             Path r = lab.newRepo("f");
             java.nio.file.Files.createDirectory(r.resolve(".hg/localsigs"));
             Throwable t = org.assertj.core.api.Assertions.catchThrowable(() -> lab.lib(r, Instant.now(), List.of()));
-            // 읽는 도중의 입출력 오류는 커서의 오류로 알린다(저장소 상태가 아니라 환경의 문제; 다른 서명 읽기 오류와 같다)
+            // an I/O error while reading is reported as a cursor error (an environment problem, not repository state; same as other signature read errors)
             assertThat(t).isInstanceOf(io.github.search5.hg4j.errors.HgCursorException.class);
         }
     }

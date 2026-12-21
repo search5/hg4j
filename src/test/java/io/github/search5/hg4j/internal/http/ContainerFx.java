@@ -35,9 +35,9 @@ import java.util.Random;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 시험 전용: 저장소 하나를 편 폴더, 열린 {@code Hg}, 응용 서블릿, 컨테이너를 한 묶음으로 열고 닫는다. */
+/** Test-only fixture that opens and closes, as one unit, an unpacked repository folder, an open {@code Hg}, the application servlet and the container. */
 final class ContainerFx implements AutoCloseable {
-    /** 컨테이너를 만드는 쪽(Tomcat, Jetty). */
+    /** Factory for the container (Tomcat or Jetty). */
     interface Maker {
         ContainerHost make(ContainerApp app, Path baseDir, int headerLimit) throws Exception;
     }
@@ -68,13 +68,13 @@ final class ContainerFx implements AutoCloseable {
         return "http://" + user + ":pw@127.0.0.1:" + port() + "/";
     }
 
-    /** 정답 저장소 {@code W1-linear}(개정 5개)로 연다. {@code limits} 가 null 이면 기본 한도. */
+    /** Opens the fixture on the reference repository {@code W1-linear} (5 revisions). A {@code null} {@code limits} means the default limits. */
     static ContainerFx linear(Maker maker, HgLimits limits, int headerLimit) throws Exception {
         Path repo = S06Scenes.unpack(Map.of("repo", "W1-linear", "hgrc", ServerFixture.BASE_RC), S06Scenes.repos());
         return open(maker, repo, limits, headerLimit, LfsServing.FOLLOW_CONFIG);
     }
 
-    /** S09 정답 저장소 {@code lfs}(LFS 확장이 켜진 저장소)로 연다. */
+    /** Opens the fixture on the S09 reference repository {@code lfs} (a repository with the LFS extension enabled). */
     static ContainerFx lfs(Maker maker) throws Exception {
         return lfs(maker, null);
     }
@@ -94,7 +94,7 @@ final class ContainerFx implements AutoCloseable {
         }
     }
 
-    /** 개정이 없는 빈 저장소(push 를 받는 쪽). */
+    /** An empty repository with no revisions (the receiving side of a push). */
     static ContainerFx empty(Maker maker) throws Exception {
         Path work = SafeFiles.newTempDir("cont-empty-");
         try {
@@ -108,12 +108,12 @@ final class ContainerFx implements AutoCloseable {
         }
     }
 
-    /** 무작위 내용의 {@code mib} MiB 파일 하나가 든 저장소(압축이 안 되어 응답이 입력만큼 크다). */
+    /** A repository holding one file of {@code mib} MiB of random content (it does not compress, so the response is as large as the input). */
     static ContainerFx big(Maker maker, HgLimits limits, int mib) throws Exception {
         return big(maker, limits, mib, false);
     }
 
-    /** {@code pattern} 이면 줄이 되풀이되는 파일(압축이 잘 됨), 아니면 무작위. */
+    /** If {@code pattern} is set, a file of repeated lines (compresses well); otherwise random content. */
     static ContainerFx big(Maker maker, HgLimits limits, int mib, boolean pattern) throws Exception {
         Path work = SafeFiles.newTempDir("cont-big-");
         try {
@@ -127,7 +127,7 @@ final class ContainerFx implements AutoCloseable {
     }
 
     /**
-     * 큰 파일이 든 저장소 폴더를 만든다. {@code pattern} 이면 줄이 되풀이되는 파일(압축이 잘 됨, 빨리 만듦), 아니면 무작위.
+     * Creates a repository folder holding a large file. If {@code pattern} is set, the file consists of repeated lines (compresses well and is quick to create); otherwise it is random.
      */
     static void bigRepo(Path repo, Path work, int mib, boolean pattern) throws Exception {
         run(S06Scenes.hg(S06Scenes.HG, work, work, List.of("init", repo.toString(), "--config", "format.use-persistent-nodemap=false"), 120), "init");
@@ -194,7 +194,7 @@ final class ContainerFx implements AutoCloseable {
         }
     }
 
-    /** 실제 hg 클라이언트 실행(디버그와 역추적, 지속 nodemap 끔). */
+    /** Runs a real hg client (with debug output and tracebacks, and persistent nodemap disabled). */
     static S06Scenes.Run hg(String binary, Path dir, Path cwd, String... args) throws Exception {
         List<String> a = new ArrayList<>(List.of("--debug", "--traceback", "--config", "format.use-persistent-nodemap=false", "--config",
                 "storage.revlog.persistent-nodemap.slow-path=allow"));
@@ -202,7 +202,7 @@ final class ContainerFx implements AutoCloseable {
         return S06Scenes.hg(binary, dir, cwd, a, 300);
     }
 
-    /** 응용 서블릿이 처리를 마친 횟수가 {@code n} 에 닿기를 기다린다(세마포어, 제한 시간 안에). */
+    /** Waits, within a time limit and using the semaphore, until the application servlet has finished handling {@code n} requests. */
     boolean awaitFinished(int n, long millis) throws InterruptedException {
         return app.finishedSignal.tryAcquire(n, millis, java.util.concurrent.TimeUnit.MILLISECONDS);
     }

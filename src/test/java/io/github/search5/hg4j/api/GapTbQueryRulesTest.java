@@ -28,7 +28,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** 238.1 의 시험 공백: S11 H-6(조상 여부), DF-5(설정은 diff 에 영향 없음). */
+/** Test coverage gaps in query rules: S11 H-6 (ancestry test) and DF-5 (configuration does not affect diff). */
 class GapTbQueryRulesTest {
     @TempDir
     Path repo;
@@ -59,7 +59,7 @@ class GapTbQueryRulesTest {
         hg("merge", "-q", "1");
         hg("commit", "-q", "-m", "m", "-u", "t", "-d", "0 0");
         hg("update", "-q", "null");
-        commit("other", "o\n"); // 두 번째 뿌리
+        commit("other", "o\n"); // a second root
         List<NodeId> all = new ArrayList<>();
         for (String r : new String[] {"null", "0", "1", "2", "3", "4"}) {
             all.add(node(r));

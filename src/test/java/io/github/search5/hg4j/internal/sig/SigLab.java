@@ -33,11 +33,13 @@ import java.util.concurrent.TimeUnit;
 import vectors.SafeFiles;
 
 /**
- * S12 의 실제 gpg 와 실제 hg 비교 시험 도구(블랙박스). 임시 GNUPGHOME 마다 키를 만들고 내보내고, 저장소에 {@code .hg/localsigs} 줄을 써
- * 놓고 hg 의 {@code sigs} 와 이 라이브러리의 판정을 나란히 얻는다. 끝나면 {@link #close} 가 쓴 GNUPGHOME 의 gpg-agent 만 끈다.
+ * Black-box test harness for the S12 comparison of the real gpg and the real hg. For each temporary GNUPGHOME it
+ * creates and exports keys, writes lines into {@code .hg/localsigs} of a repository, and returns the {@code sigs}
+ * output of hg next to the verdicts of this library. {@link #close} stops only the gpg-agent of the GNUPGHOME
+ * directories it used.
  */
 final class SigLab implements AutoCloseable {
-    /** hg 의 {@code sigs} 결과: 종료 코드, 유효 줄 수, 전체 출력. */
+    /** Result of {@code sigs} in hg: exit code, number of valid lines, and the whole output. */
     record HgSigs(int rc, int valid, String out) {}
 
     final Path root;
@@ -48,7 +50,9 @@ final class SigLab implements AutoCloseable {
     String node0;
     String node1;
 
-    /** 대조할 hg 실행 파일(기본은 표준판). Rust 판 재확인이 바꾼다. */
+    /**
+     * The hg executable to compare against (the standard build by default); a re-check with the Rust build changes it.
+     */
     String hgBin = "/usr/bin/hg";
 
     SigLab() throws Exception {
@@ -60,7 +64,7 @@ final class SigLab implements AutoCloseable {
         node1 = hgOut(repo, null, "log", "-r", "1", "-T", "{node}").strip();
     }
 
-    /** 커밋 둘이 있는 새 저장소. */
+    /** Creates a new repository with two commits. */
     Path newRepo(String name) throws Exception {
         Path r = root.resolve(name);
         Files.createDirectories(r);
@@ -87,7 +91,7 @@ final class SigLab implements AutoCloseable {
         e.put("LC_ALL", "C");
         e.put("HGRCPATH", hgrc.toString());
         e.put("HGPLAIN", "1");
-        e.put("XDG_CACHE_HOME", root.resolve("xdg-cache").toString()); // hg 의 lfs 가 사용자 캐시에 쓰지 않게
+        e.put("XDG_CACHE_HOME", root.resolve("xdg-cache").toString()); // keeps the lfs extension of hg from writing to the user cache
         return e;
     }
 
@@ -104,7 +108,7 @@ final class SigLab implements AutoCloseable {
             try {
                 err.writeBytes(p.getErrorStream().readAllBytes());
             } catch (IOException e) {
-                // 오류 출력은 버려도 된다
+                // The error output may be discarded.
             }
         });
         t.start();
@@ -115,7 +119,7 @@ final class SigLab implements AutoCloseable {
                 }
                 p.getOutputStream().close();
             } catch (IOException e) {
-                // 읽지 않고 끝난 프로세스
+                // The process ended without its output being read.
             }
         });
         w.start();
@@ -147,7 +151,10 @@ final class SigLab implements AutoCloseable {
         return runFull(root, env(home), stdin, cmd.toArray(String[]::new));
     }
 
-    /** 키를 만들고 주 키 지문(대문자 16진)을 돌려준다. {@code extra} 는 gpg 앞 옵션(예: {@code --compliance=gnupg}). */
+    /**
+     * Generates a key and returns the primary key fingerprint in upper-case hex. {@code extra} holds gpg options placed
+     * first (for example {@code --compliance=gnupg}).
+     */
     String genKey(Path home, String uid, String algo, String expire, String... extra) throws Exception {
         List<String> a = new ArrayList<>(List.of(extra));
         a.addAll(List.of("--quick-generate-key", uid, algo, "sign", expire));
@@ -183,7 +190,7 @@ final class SigLab implements AutoCloseable {
         return java.util.Base64.getEncoder().encodeToString(b);
     }
 
-    /** {@code .hg/localsigs} 를 쓴다. */
+    /** Writes {@code .hg/localsigs}. */
     void writeLocal(Path r, String content) throws IOException {
         Files.writeString(r.resolve(".hg").resolve("localsigs"), content, StandardCharsets.ISO_8859_1);
     }
@@ -204,7 +211,7 @@ final class SigLab implements AutoCloseable {
         return hgSigs(r, home, Map.of());
     }
 
-    /** 이 라이브러리의 모든 항목(상태 포함). */
+    /** All entries of this library, including their status. */
     List<SignatureEntry> lib(Path r, Instant now, List<byte[]> keys, boolean secret) throws Exception {
         List<SignatureEntry> got = new ArrayList<>();
         try (Hg base = Hg.open(r)) {
@@ -235,7 +242,7 @@ final class SigLab implements AutoCloseable {
             try {
                 runFull(root, env(h), null, "gpgconf", "--kill", "gpg-agent");
             } catch (Exception e) {
-                // 이미 없음
+                // Already gone.
             }
         }
         try {

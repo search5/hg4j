@@ -41,7 +41,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 명세 S01, S02 전수 대조(B1a)에서 찾은 어긋남. */
+/** Discrepancies found in the exhaustive cross-check of specifications S01 and S02 (B1a). */
 class AuditB1aS01S02Test {
     private static byte[] ascii(String s) {
         return s.getBytes(StandardCharsets.ISO_8859_1);

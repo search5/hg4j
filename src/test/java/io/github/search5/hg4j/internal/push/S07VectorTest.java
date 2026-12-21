@@ -40,19 +40,21 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S07 정답(278 장면, 297 단계)을 push 의미 요청으로 바꿔 재생한다(명세 18절의 판정: same, error, reject, nochange, record). 정답이
- * 실제 hg 와 이 서버가 다른 곳(15절의 D 항목)은 정답의 {@code reject} 표시를 따른다. 장면 하나만: 환경 변수 {@code S07_ONLY=<이름 일부>},
- * 묶음만: {@code S07_GROUP=bm,check}.
+ * Replays the S07 reference vectors (278 scenes, 297 steps) as push-semantics requests and judges them by the rules of spec
+ * section 18 (same, error, reject, nochange, record). Where a real hg and this server intentionally differ (the D entries of
+ * section 15), the vector's {@code reject} marker decides. Requires a real hg executable ({@code S07Replay.HG}); skipped without
+ * it. Environment variables narrow the run: {@code S07_ONLY=name-fragment} for a single scene and {@code S07_GROUP=bm,check}
+ * for named groups.
  */
 @Order(3)
-@Tag("slow") // 정답 재생이 몇 분씩 걸리는 클래스: slowTest 가 모아 둘 병렬로 돌린다(BUILD.md)
+@Tag("slow") // replaying the vectors takes minutes, so the slowTest task gathers such classes and runs them in parallel (BUILD.md)
 class S07VectorTest {
     /**
-     * 정답과 의도적으로 다르게 정한 장면(명세 R-114a: 감춘 changeset 을 가리키는 bookmarks 파트는 거절). 정답의 기대는 hg 의 기록이라
-     * 거절과 저장소 불변으로 바꾸어 본다.
+     * Scenes that intentionally deviate from the vector (spec R-114a: a bookmarks part that points at a hidden changeset is
+     * rejected). The vector's expectation records what hg did, so these are judged as a rejection with the repository unchanged.
      */
     private static final Set<String> FORCE_REJECT = Set.of("bm-rev-hidden-obsolete-part");
-    /** 재생할 수 없는 장면과 이유(보류 목록). */
+    /** Scenes that cannot be replayed, with the reason (the held list). */
     private static final Map<String, String> HELD = Map.of();
 
     @Test
@@ -100,7 +102,7 @@ class S07VectorTest {
             }
         }
         System.out.println("S07 장면(단계): " + passed + " / " + total + ", 보류 " + held.size());
-        // S10 B-57(2026-12-08, 277회차): 개정으로 읽힐 수 있는 bookmark 이름은 hg 와 달리 거절한다
+        // S10 B-57: unlike hg, a bookmark name that could be read as a revision is refused, so exactly these five scenes fail on purpose
         List<String> refusedNames = failures.stream().filter(f -> f.startsWith("bm-name-") && f.contains("invalid bookmark name")).toList();
         assertThat(refusedNames).hasSize(5);
         failures.removeAll(refusedNames);
@@ -109,7 +111,7 @@ class S07VectorTest {
         assertThat(failures).as("실패한 단계").isEmpty();
     }
 
-    /** 장면의 저장소 복사본에 설정과 파일을 깔고 그 경로를 돌려준다(두 프로세스 시험 S07TwoProcessTest 도 쓴다). */
+    /** Prepares a copy of the scene's repository with its configuration and files, and returns its path (also used by the two-process test S07TwoProcessTest). */
     static Path prepare(Map<String, Object> sc, RepoBundle repos, Path work) throws Exception {
         Path copy = repos.freshCopy(Json.str(sc.get("repo")));
         Path repo = work.resolve("r");
@@ -258,7 +260,7 @@ class S07VectorTest {
         }
     }
 
-    /** 겹친 push: 첫 요청은 훅 안에서 3초 머문다(.hg/gate). 같은 JVM 의 두 스레드. */
+    /** Overlapping pushes: the first request stays inside a hook for 3 seconds (gated by .hg/gate) while a second one runs; both are threads of the same JVM. */
     private static List<String> parallel(Map<String, Object> sc, Path repo, List<Object> steps, PushReceiver receiver)
             throws Exception {
         Map<String, Object> first = Json.map(steps.get(0));
@@ -283,7 +285,7 @@ class S07VectorTest {
         return parallelVerdict(first, second, g0.get(), g1.get(), repo);
     }
 
-    /** 겹친 두 요청의 판정(명세 18절): 첫 요청은 성공, 둘째는 정답이 거절이면 거절 아니면 성공, 끝 상태는 정답과 같다. */
+    /** Verdict for two overlapping requests (spec section 18): the first must succeed, the second is rejected exactly when the vector says so and succeeds otherwise, and the final state equals the vector's. */
     static List<String> parallelVerdict(Map<String, Object> first, Map<String, Object> second, Got first0, Got second0, Path repo)
             throws Exception {
         AtomicReference<Got> g0 = new AtomicReference<>(first0);

@@ -30,7 +30,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S11 R-2~R-5: 태그 이름이 개정 번호, node, 접두, 예약 이름과 같은 글일 때와 감춘 개정을 가리키는 태그의 우선순위(hg 7.2 대조). */
+/** S11 R-2 to R-5: priority when a tag name equals a revision number, node, prefix or reserved name, and for tags that point at a hidden revision (compared with hg 7.2). */
 class TagPriorityHgTest {
 
     private static String hg(Path dir, String... args) throws Exception {
@@ -92,14 +92,14 @@ class TagPriorityHgTest {
         for (String name : names) {
             local.append(n0).append(' ').append(name).append('\n');
         }
-        local.append(n3).append(" pinned\n"); // 감출 개정을 가리키는 지역 태그는 그 개정을 보이게 붙든다
+        local.append(n3).append(" pinned\n"); // a local tag pointing at a revision that would be hidden keeps that revision visible
         Files.writeString(dir.resolve(".hg/localtags"), local.toString());
         hg(dir, "debugobsolete", "-d", "1 0", n3);
         List<String> probes = new ArrayList<>(names);
         probes.add("pinned");
         compare(dir, probes);
 
-        // 전역 태그: 접두와 같은 이름은 태그가 이기고, 감춘 개정만 가리키는 태그는 없는 이름이라 접두로 넘어간다
+        // Global tags: a tag wins over a prefix with the same name, while a tag that points only at a hidden revision is a nonexistent name and falls through to prefix lookup
         Files.delete(dir.resolve(".hg/localtags"));
         String visibleTag = n1.substring(0, 6);
         String hiddenTag = n1.substring(0, 7);

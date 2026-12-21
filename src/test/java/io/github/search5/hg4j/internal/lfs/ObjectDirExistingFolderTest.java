@@ -24,7 +24,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** 실패한 올리기는 있던 폴더를 지우지 않는다(S09 2026-12-09 보충). */
+/** A failed upload does not delete a folder that was already there (S09 supplement of 2026-12-09). */
 class ObjectDirExistingFolderTest {
 
     @Test

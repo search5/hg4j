@@ -40,8 +40,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S06 의 구현 시험 항목(정답에 없는 규칙): T-1, T-2, T-4, T-5, T-7, T-8, T-10, T-20, T-24c(쓰기 허가), T-29a, T-30, T-31, T-32, T-37, T-67, T-68, 동시 요청 허가, 훅의 HG_URL. */
-// 직렬 전용: 요청 관문 대기 300ms 를 재는 시험(docs BUILD.md)
+/** Implementation tests for S06 rules that the reference vectors do not cover: T-1, T-2, T-4, T-5, T-7, T-8, T-10, T-20, T-24c (write permits), T-29a, T-30, T-31, T-32, T-37, T-67, T-68, concurrent-request permits and the hook {@code HG_URL}. */
+// serial only: some tests measure the 300 ms request-gate wait
 @Tag("serial")
 class HttpServerRulesTest {
     private static final String HEADS = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7 b6ff8ee0391d469b7f2d52e5314f6f413b0c6ab8\n";
@@ -207,7 +207,7 @@ class HttpServerRulesTest {
         }
     }
 
-    // ---- T-68: 읽기 요청과 거절한 요청은 임시 파일을 남기지 않는다 ----
+    // ---- T-68: read requests and refused requests leave no temporary files ----
 
     private static java.util.Set<String> files(Path root) throws IOException {
         try (var w = java.nio.file.Files.walk(root)) {
@@ -326,7 +326,7 @@ class HttpServerRulesTest {
         }
     }
 
-    // ---- 동시 요청 허가 ----
+    // ---- concurrent request permits ----
 
     @Test
     void anonymousReadsAreLimitedAndOthersAreNot() throws Exception {
@@ -373,11 +373,11 @@ class HttpServerRulesTest {
         }
     }
 
-    // ---- 쓰기 요청의 허가(S06 T-24c) ----
+    // ---- permits for write requests (S06 T-24c) ----
 
     private static final String PUSHKEY = "cmd=pushkey&namespace=bookmarks&old=&new=" + NODE + "&key=";
 
-    /** 응답을 쓰다 멈추는 응답(허가를 쥔 요청). */
+    /** Response that stalls while writing, keeping its permit held. */
     private static Fakes.Res stalled(CountDownLatch inside, CountDownLatch release) {
         Fakes.Res res = new Fakes.Res();
         res.sink = new java.io.OutputStream() {
@@ -440,7 +440,7 @@ class HttpServerRulesTest {
         }
     }
 
-    // ---- T-10: 서블릿 자리가 저장소 주소 ----
+    // ---- T-10: the servlet position is the repository address ----
 
     @Test
     void servletPositionIsTheRepositoryAddressWithoutBasePath() throws Exception {
@@ -462,7 +462,7 @@ class HttpServerRulesTest {
         }
     }
 
-    // ---- 훅의 HG_URL ----
+    // ---- hook HG_URL ----
 
     @Test
     void hookUrlCarriesAddressAndUserOfTheRequest() throws Exception {

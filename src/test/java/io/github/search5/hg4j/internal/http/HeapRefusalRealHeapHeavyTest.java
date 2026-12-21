@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S06 T-24d: 주입이 아니라 작은 {@code -Xmx} 의 서버에서 큰 getbundle 을 동시에 받아 힙을 실제로 고갈시킨다. 거절은 500 이
- * 아니라 503 이고(본문은 {@code 0\nserver busy\n}, 경로나 스택이 없다), 거절 뒤에도 같은 JVM 이 다음 요청에 정상으로 답한다.
+ * S06 T-24d: without injecting anything, concurrent large getbundle requests against a server with a small {@code -Xmx} really exhaust the heap. The refusal is 503 rather than 500
+ * (the body is {@code 0\nserver busy\n}, with no path or stack trace), and after the refusal the same JVM answers the next request normally.
  */
 @Tag("heavy")
 class HeapRefusalRealHeapHeavyTest {
@@ -78,7 +78,7 @@ class HeapRefusalRealHeapHeavyTest {
         }
     }
 
-    /** 별도 JVM: 인자는 저장소. 동시에 getbundle 을 요청해 상태를 센 뒤 heads 가 정상인지 본다. */
+    /** Separate JVM; the argument is the repository. Issues getbundle requests concurrently, counts the statuses and then checks that heads still works. */
     public static void main(String[] args) throws Exception {
         try (Hg hg = Hg.open(Path.of(args[0]))) {
             HgHttpServer server = HgHttpServer.builder(hg, HgServerPolicy.defaults()).build();

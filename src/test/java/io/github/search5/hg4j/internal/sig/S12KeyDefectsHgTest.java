@@ -38,11 +38,11 @@ import org.bouncycastle.openpgp.operator.bc.BcKeyFingerprintCalculator;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S12 11절 2: 키 결함(교차 인증 없는 하위 키, 자체 서명 없음, 위조 폐기, 지정 폐기자)을 gpg 와 실제 hg 에 견준다(정답 없음 항목). */
+/** S12 section 11 item 2: compares key defects (a subkey without cross-certification, no self-signature, a forged revocation, a designated revoker) against gpg and real hg (no expected answer). */
 @Tag("serial")
-@SuppressWarnings("deprecation") // 시험 도구
+@SuppressWarnings("deprecation") // test tool
 class S12KeyDefectsHgTest {
-    /** 실제 gpg 와 hg 로 관찰한 결과에서 정한 기대 상태(gpg 의 ERRSIG 는 UNKNOWN_KEY 나 UNSUPPORTED, REVKEYSIG 는 REVOKED). */
+    /** The expected status taken from what real gpg and hg showed (gpg's ERRSIG maps to UNKNOWN_KEY or UNSUPPORTED, REVKEYSIG to REVOKED). */
     private static final Map<String, String> EXPECTED = new LinkedHashMap<>();
 
     static {
@@ -86,18 +86,18 @@ class S12KeyDefectsHgTest {
             for (int type : new int[] {2, 0x10, 0x13, 0x18, 0x1f, 0x20, 0x28, 0x30, 0x40}) {
                 all.add(new Scenario("master-type-" + Integer.toHexString(type), List.of(plain.pub()), KeyForge.sign(plain.signing(), type, text)));
             }
-            // 자체 서명이 없는 주 키
+            // a primary key without a self-signature
             var bare = KeyForge.ring("bare <bare@example.test>", KeyForge.Sub.NONE);
             all.add(new Scenario("no-self-signature", List.of(KeyForge.bareKeyWithUid(bare.master(), "bare <bare@example.test>")),
                     KeyForge.sign(bare.signing(), 0, text)));
-            // 위조 폐기: 다른 키가 서명했지만 발행자는 주 키로 적음
+            // a forged revocation: another key signed it but the issuer is written as the primary key
             var victim = KeyForge.ring("victim <v@example.test>", KeyForge.Sub.NONE);
             var other = KeyForge.ring("other <o@example.test>", KeyForge.Sub.NONE);
             all.add(new Scenario("forged-revocation-claims-issuer", List.of(revoke(victim, other, true)),
                     KeyForge.sign(victim.signing(), 0, text)));
             all.add(new Scenario("foreign-revocation", List.of(revoke(victim, other, false)), KeyForge.sign(victim.signing(), 0, text)));
             all.add(new Scenario("self-revocation", List.of(revoke(victim, victim, true)), KeyForge.sign(victim.signing(), 0, text)));
-            // 지정 폐기자
+            // a designated revoker
             var target = KeyForge.ring("target <t@example.test>", KeyForge.Sub.NONE);
             var revoker = KeyForge.ring("revoker <r@example.test>", KeyForge.Sub.NONE);
             byte[] designated = designate(target, revoker);
@@ -132,7 +132,7 @@ class S12KeyDefectsHgTest {
         }
     }
 
-    /** 폐기 서명을 더한 공개키. claimMaster 면 발행자 key id 를 주 키로 적는다(서명은 revoker 의 것). */
+    /** A public key with a revocation signature added. With claimMaster the issuer key id is written as the primary key (the signature is the revoker's). */
     private static byte[] revoke(KeyForge.Forged victim, KeyForge.Forged revoker, boolean claimMaster) throws Exception {
         PGPPublicKeyRing ring = new PGPPublicKeyRing(victim.pub(), new BcKeyFingerprintCalculator());
         PGPPublicKey master = ring.getPublicKey();
@@ -147,7 +147,7 @@ class S12KeyDefectsHgTest {
         return PGPPublicKeyRing.insertPublicKey(ring, PGPPublicKey.addCertification(master, rev)).getEncoded();
     }
 
-    /** target 의 주 키에 revoker 를 지정 폐기자로 하는 직접 키 서명을 더한다. */
+    /** Adds to the primary key of target a direct-key signature that names revoker as a designated revoker. */
     private static byte[] designate(KeyForge.Forged target, KeyForge.Forged revoker) throws Exception {
         PGPPublicKeyRing ring = new PGPPublicKeyRing(target.pub(), new BcKeyFingerprintCalculator());
         PGPPublicKey master = ring.getPublicKey();

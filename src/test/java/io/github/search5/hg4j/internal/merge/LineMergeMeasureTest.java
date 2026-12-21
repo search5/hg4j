@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 측정용(태그 measure): 글 바이트 배열에서 Bdiff 와 줄 병합만 직접 잰다(저장소 커밋 시간을 뺀다).
- * 환경 변수 MEASURE_MIB(글 하나의 크기, 기본 16), MEASURE_LINE(줄 길이, 기본 64).
+ * For measurement (tag measure): times only Bdiff and the line merge directly on text byte arrays (repository commit time is excluded).
+ * Environment variables: MEASURE_MIB (size of one text, default 16) and MEASURE_LINE (line length, default 64).
  */
 class LineMergeMeasureTest {
     static byte[] text(long size, int lineLen, int variant) {
@@ -72,7 +72,7 @@ class LineMergeMeasureTest {
         Assumptions.assumeTrue(true);
     }
 
-    /** 환경 변수 MEASURE_MIB, MEASURE_LINE: 같은 글에서 만든 두 글(첫 줄과 마지막 줄만 다름)의 unified diff(S11) 를 잰다. */
+    /** Environment variables MEASURE_MIB and MEASURE_LINE: times the unified diff (S11) of two texts made from the same text (only the first and last lines differ). */
     @Test
     @Tag("measure")
     void diff_재기() {

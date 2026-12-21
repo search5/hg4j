@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-26(S11 H-7b, TR-7 와 그 아래 정리): 저장소 경로가 될 수 없는 문자열을 경로 입력이 있는 질의마다 주었을 때의 결과를 한 곳에서
- * 고정한다.
+ * Read-rule candidate R3b2-26 (S11 H-7b, TR-7 and the cleanup under it): pins in one place the result of giving a string that cannot be a repository path
+ * to every query that takes a path input.
  */
 class ReadPathShapesAllQueriesTest {
     private static final List<String> SHAPES =
@@ -104,7 +104,7 @@ class ReadPathShapesAllQueriesTest {
             String file = "cat=len2 annotate=ok findOne=true status=1 tree=NOT_A_FOLDER log=1 diff=some copy=false";
             String folder = "cat=NOT_A_FILE annotate=NOT_A_FILE findOne=true status=1 tree=1 log=1 diff=some copy=UNKNOWN";
             Map<String, String> want = new LinkedHashMap<>();
-            // 빈 글: 파일 하나를 묻는 질의에는 없는 파일(S16 P-5), 폴더를 받는 질의(트리, 이력)에는 루트(hg log "" 와 같다)
+            // empty string: queries about a single file get a missing file (S16 P-5); queries that take a folder (tree, history) get the root (same as hg log "")
             want.put("", "cat=UNKNOWN annotate=UNKNOWN findOne=false status=0 tree=1 log=1 diff=none copy=UNKNOWN");
             for (String p : List.of(".", "..", "/d/f", "d/../d/f", "/", "d\\0f")) {
                 want.put(p, none);

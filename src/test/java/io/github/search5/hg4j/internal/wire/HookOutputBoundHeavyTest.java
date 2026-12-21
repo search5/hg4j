@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** S03 H-17a: 조회 요청의 훅 출력도 힙에 모두 모으지 않는다(16 MiB 에서 자르고 알림; -Xmx256m 에서 훅이 600 MiB 를 씀). */
+/** S03 H-17a: hook output of a query request is not accumulated in the heap either (truncated at 16 MiB with a notice; the hook writes 600 MiB under -Xmx256m). */
 @Tag("heavy")
 class HookOutputBoundHeavyTest {
     private static final String NOTICE = "warning: hook output truncated at 16 MiB\n";
@@ -40,7 +40,7 @@ class HookOutputBoundHeavyTest {
         }
     }
 
-    /** listkeys 말고 다른 조회 훅(preoutgoing, outgoing)도 같은 상한이다. */
+    /** Other query hooks besides listkeys (preoutgoing, outgoing) have the same limit. */
     @Test
     void getbundle_의_preoutgoing_과_outgoing_훅_출력도_자른다() throws Exception {
         try (WireFixture f = WireFixture.of("W1-linear",

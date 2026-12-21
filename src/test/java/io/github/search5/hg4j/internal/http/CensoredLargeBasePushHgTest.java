@@ -24,7 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
-/** 10401, 10404(S01 F-37b): 바탕이 8 MiB 를 넘는 검열 개정을 실제 hg 의 HTTP push 로 받아도 검열 표시와 부모가 보낸 쪽과 같다. */
+/** 10401 and 10404 (S01 F-37b): when a real hg pushes over HTTP a censored revision whose base exceeds 8 MiB, the received revision keeps the same censorship marker and parents as the sender's. */
 class CensoredLargeBasePushHgTest {
     private static String ok(ContainerFx fx, Path cwd, String... args) throws Exception {
         S06Scenes.Run r = ContainerFx.hg(S06Scenes.HG, fx.dir, cwd, args);

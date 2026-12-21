@@ -32,7 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 서버가 요청마다 새로 연 저장소의 이벤트도 응용이 연 {@code Hg} 의 표시 이름과 세부 속성을 싣는다(S05 W-31). */
+/** Events from a repository the server opens afresh for each request carry the display name and detail properties of the application's own {@code Hg} (S05 W-31). */
 class ServerEventDisplayNameTest {
     @Test
     void skippedPullBundleLinesCarryTheDisplayNameLineAndReason() throws Exception {

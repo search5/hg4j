@@ -31,11 +31,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * P3: 두 커밋 사이(범위) status 의 복사 원본이 파일 이력의 복사 기록을 따라 구해진다는 규칙을 실제 hg 와 모든 쌍(조상 관계, 반대 방향,
- * 갈라진 쌍, 병합 낀 범위)에서 견준다. 이름이 여러 번 바뀌고, 복사 뒤 원본이 지워지고, 병합이 끼고, 옛 이름으로 되돌아가는 이력.
+ * P3: checks against real hg, over every pair (ancestor relation, reverse direction, diverged pair, range containing a merge), the rule that the copy sources in the status of a range between two commits
+ * are derived by following the copy records in the file history. The histories include repeated renames, a source deleted after a copy, merges, and a return to an old name.
  */
 class P3CopyRangeHgTest {
-    /** 환경 변수 {@code P3_HG=<hg 실행 파일>} 로 Rust 판과 견준다. */
+    /** Setting the environment variable {@code P3_HG} to an hg executable compares with the Rust build. */
     private static final String HG = System.getenv().getOrDefault("P3_HG", "/usr/bin/hg");
 
     private static void sh(Path d, String... args) throws Exception {
@@ -59,7 +59,7 @@ class P3CopyRangeHgTest {
         sh(d, "commit", "-A", "-m", msg, "-u", "t", "-d", "0 0");
     }
 
-    /** hg 의 {@code debugpathcopies} 글({@code 원본 -> 대상} 줄들)을 {@code 대상 <- 원본} 집합으로. */
+    /** Turns the lines of hg's {@code debugpathcopies} output ({@code SOURCE -> TARGET} lines) into a set of {@code TARGET <- SOURCE} entries. */
     private static TreeSet<String> parse(String out) {
         TreeSet<String> s = new TreeSet<>();
         for (String line : out.split("\n")) {

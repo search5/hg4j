@@ -26,7 +26,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S03 C-13a: {@code %include} 대상의 경로 중간이 보통 파일이면 오류, 중간 폴더가 없으면 무시. */
+/** S03 C-13a: a {@code %include} target whose path passes through an ordinary file is an error; one whose middle directory is missing is ignored. */
 class ConfigIncludeNotADirectoryTest {
     @Test
     void aFileInTheMiddleOfTheIncludedPathIsAnError() throws Exception {
@@ -45,7 +45,7 @@ class ConfigIncludeNotADirectoryTest {
             }
             Files.writeString(hg.resolve("hgrc"), "[x]\n%include nodir/x\nk=2\n");
             assertThat(ConfigLoader.load(Map.of("HGRCPATH", ""), d.resolve("repo")).config().get("x", "k")).isEqualTo("2");
-            // 최상위 설정 파일이 "파일/x" 이면 건너뛴다(C-6)
+            // if the top-level config file is "file/x" it is skipped (C-6)
             Files.writeString(hg.resolve("hgrc"), "[x]\nk=3\n");
             assertThat(ConfigLoader.load(Map.of("HGRCPATH", hg.resolve("m.rc/x").toString()), d.resolve("repo")).config()
                     .get("x", "k")).isEqualTo("3");

@@ -41,8 +41,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S14 M-8b: sign 의 반영 전 힙 부족은 저장소 불변의 {@code RESOURCE} 오류이고, 트랜잭션을 닫은 뒤의 힙 부족은 반영된
- * 결과를 실패로 바꾸지 않는다. commit, tag, bookmark, phase 의 반영 전 힙 부족과 commit, tag, bookmark 의 반영 뒤 힙 부족은 {@code WriteHeapAndAppliedRuleTest} 가 본다. 주입 자리는 JVM 전체의 값이라 직렬이다.
+ * S14 M-8b: an out-of-memory condition in sign before the result is applied ends in a {@code RESOURCE} error that leaves the repository
+ * unchanged, while one after the transaction has closed does not turn the applied result into a failure. The same conditions for commit, tag,
+ * bookmark and phase before applying, and for commit, tag and bookmark after applying, are covered by {@code WriteHeapAndAppliedRuleTest}.
+ * The injection point is a JVM-wide value, so this test runs serially.
  */
 @Tag("serial")
 class SignHeapRuleTest {

@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * persistent nodemap 을 새 uid 로 다시 쓰면 옛 데이터 파일({@code 00changelog-<uid>.nd})을 지운다(S01 F-75). 다시 쓰는 까닭이 "낭비가
- * 많음"일 때도 같다(예전에는 도킷이 쓸 수 없다고 판정하면 옛 uid 를 잊어 파일이 남았다).
+ * Rewriting a persistent nodemap with a new uid deletes the old data file ({@code 00changelog-UID.nd}) (S01 F-75). The same holds when the reason for the rewrite
+ * is "too much wasted space" (a docket judged unusable used to make the old uid get forgotten, which left the file behind).
  */
 class NodemapOldFilesTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -65,7 +65,7 @@ class NodemapOldFilesTest {
                 counts.add(dataFiles(repo).size());
             }
             assertThat(dataFiles(repo)).as(dataFiles(repo) + " " + counts).hasSize(1);
-            assertThat(counts).doesNotContain(0).allMatch(n -> n <= 2); // 커밋 직후에도 많아야 둘이고, 모두 끝나면 위 단언대로 하나
+            assertThat(counts).doesNotContain(0).allMatch(n -> n <= 2); // at most two right after a commit, and exactly one once everything has finished, as asserted above
         } finally {
             SafeFiles.deleteTree(work);
         }
@@ -88,7 +88,7 @@ class NodemapOldFilesTest {
                                 .of(("v" + i).getBytes(java.nio.charset.StandardCharsets.UTF_8)), null))
                         .call().node();
                 List<String> after = dataFiles(repo);
-                if (i > 0 && !after.equals(before)) { // 새 uid 로 다시 썼다
+                if (i > 0 && !after.equals(before)) { // rewritten with a new uid
                     hg.rollback().call();
                     assertThat(hg.tip().call()).isEqualTo(parent);
                     var report = hg.verify().call();

@@ -31,8 +31,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * stream 묶음의 secret 판정은 저장소 잠금 안에서 한다. 다른 프로세스가 잠금을 쥔 채 secret changeset 을 넣는 중에
- * 시작한 만들기는 그 changeset 을 보고 거절한다.
+ * The secret check of a stream bundle is made inside the repository lock. A build that starts while another process holds the lock and
+ * is adding a secret changeset sees that changeset and refuses.
  */
 @Tag("serial")
 class StreamSecretRaceTest {
@@ -55,7 +55,7 @@ class StreamSecretRaceTest {
             hg(repo, "add", "-q", "b");
             Path mark = work.resolve("mark");
             Path go = work.resolve("go");
-            // 훅은 changeset 을 쓴 뒤 잠금을 쥔 채 go 를 기다린다(최대 30초)
+            // After writing the changeset, the hook holds the lock and waits for go (up to 30 seconds)
             String hold = "touch " + mark + "; for i in $(seq 1 600); do [ -e " + go + " ] && exit 0; sleep 0.05; done; exit 1";
             CompletableFuture<Integer> commit = CompletableFuture.supplyAsync(() -> {
                 try {

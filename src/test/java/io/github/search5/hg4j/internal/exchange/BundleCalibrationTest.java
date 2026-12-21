@@ -37,9 +37,9 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 보정 지표 C-1(파트 순서), C-2(bundle 크기), C-4(캐시 파트 바이트), 전체 바이트 일치(S04 3절, 5.2절)를 정답 bundle
- * 파일(실제 hg 가 만든 압축 없는 파일)과 견준다. 어긋남은 장면별로 출력하고, 파트 순서와 캐시 파트는 모두 같아야 하며
- * 모든 장면이 바이트까지(압축한 것은 푼 내용까지) 같고 크기는 hg 의 1.25배 + 4096 이내여야 한다고 단언한다(V08).
+ * Compares the calibration metrics C-1 (part order), C-2 (bundle size), C-4 (cache part bytes) and whole-byte equality (S04 sections 3 and 5.2) with the reference bundle
+ * files (uncompressed files made by real hg). Differences are printed per scene. The test asserts that the part order and cache parts are always equal, and that
+ * every scene is equal down to the bytes (down to the decompressed content for compressed ones) with a size within 1.25 times that of hg plus 4096 (V08).
  */
 class BundleCalibrationTest {
     private static Path work;
@@ -69,7 +69,7 @@ class BundleCalibrationTest {
         return r.bundle1Body().readAllBytes();
     }
 
-    /** STREAM2 파트의 {@code s} 항목을 (이름, 자료의 해시) 순서대로. */
+    /** The {@code s} entries of a STREAM2 part, in order of (name, hash of the data). */
     private static List<String> streamStoreEntries(byte[] file) throws Exception {
         List<String> out = new ArrayList<>();
         BundleReader r = BundleReader.open(new ByteArrayInputStream(file), ExchangeLimits.defaults()).raw();
@@ -174,7 +174,7 @@ class BundleCalibrationTest {
             ours += mine.length;
             theirs += hg.length;
             if (!spec.startsWith("none-")) {
-                // 압축한 파일은 압축기가 달라 바이트가 같을 수 없으니 풀어서 견준다(파트마다 종류, 파라미터, payload)
+                // compressed files cannot be byte-equal because the compressors differ, so they are compared after decompression (per part: kind, parameters, payload)
                 if (hg[2] == '1' ? Arrays.equals(body1(mine), body1(hg)) : sameParts(parts(mine), parts(hg))) {
                     identical++;
                 } else {
@@ -233,16 +233,16 @@ class BundleCalibrationTest {
         assertThat(total).isEqualTo(28);
         assertThat(orderBad).isZero();
         assertThat(differ).isZero();
-        // 모든 장면이 바이트까지(압축한 것은 푼 내용까지) 같아야 한다. 어긋나면 어느 지표(C-1, C-2, C-4)인지 위 줄이 말한다
+        // every scene must be equal down to the bytes (down to the decompressed content for compressed ones); on a mismatch the line above says which metric (C-1, C-2, C-4) failed
         assertThat(identical).isEqualTo(total);
         assertThat(cacheBad).isZero();
         assertThat(ours).isLessThanOrEqualTo((long) (theirs * 1.25) + 4096);
     }
 
     /**
-     * 실제 hg 의 {@code debugbuilddag} 가 만든 저장소(여러 head, 병합, 파일이 여럿)에서 {@code hg bundle -a} 가 만든 파일과
-     * 이 라이브러리가 만든 파일을 바이트까지 견준다(C-1, C-2, C-4). 저장 delta 의 바탕이 부모가 아닌 경우와 전체 글로 저장된
-     * 개정, 병합 개정이 여기서 나온다.
+     * In a repository made by real hg {@code debugbuilddag} (several heads, merges, several files), compares the file made by {@code hg bundle -a} with the file made by
+     * this library down to the bytes (C-1, C-2, C-4). This produces stored deltas whose base is not the parent, revisions stored as full texts,
+     * and merge revisions.
      */
     @Test
     void generatedDagRepositoriesMatchRealHgBundleBytes() throws Exception {
@@ -250,7 +250,7 @@ class BundleCalibrationTest {
         compareDags("/usr/bin/hg");
     }
 
-    /** Rust 판 hg(7.2.4)는 persistent-nodemap 저장소를 기본으로 만든다(C-5 의 nodemap 항목 순서). */
+    /** The Rust build of hg (7.2.4) creates persistent-nodemap repositories by default (the order of the nodemap entries of C-5). */
     @Test
     void generatedDagRepositoriesMatchRustHgBundleBytes() throws Exception {
         Assumptions.assumeTrue(TestHg.rustAvailable());
@@ -262,7 +262,7 @@ class BundleCalibrationTest {
             "+12 :m1 +8 <m1 +10 /m1 +6 *+5 /+0 +7",
             "+30 :a +25 <a +20 /a +3 :b +40 <a +15 /b +10",
             "+3 :x +2 <x +2 <x +2 /3 +2",
-            // 긴 delta 연쇄와 병합이 섞인 큰 이력: manifest 를 이어서 읽는 경로(P2)가 실제 hg 와 같은 바이트를 내는지
+            // a large history mixing long delta chains and merges: checks that the path reading the manifest incrementally (P2) produces the same bytes as real hg
             "+150 :a +110 <a +90 /a +60 :b +80 <b +70 /b +50 *+10 /+0 +40",
         };
         String[] specs = {"none-v1", "none-v2", "none-v3", "none-streamv2"};
@@ -295,7 +295,7 @@ class BundleCalibrationTest {
                     Files.write(Path.of(System.getenv("CALIB_SAVE"), "dag" + n + "-hg-" + spec), y);
                 }
                 if (spec.contains("stream") && streamStoreEntries(x).equals(streamStoreEntries(y))) {
-                    // C-5 같음. hg 는 .hg/cache 의 파일을 `c` 항목으로 더 싣지만 이 서버는 싣지 않는다(C-6, E-56)
+                    // C-5 matches. hg additionally ships the files of .hg/cache as c entries, but this server does not (C-6, E-56)
                     continue;
                 }
                 if (!Arrays.equals(x, y)) {

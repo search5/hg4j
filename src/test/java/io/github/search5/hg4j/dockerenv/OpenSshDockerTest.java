@@ -43,9 +43,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 실제 OpenSSH sshd(이미지 {@code src/test/resources/dockerenv}: hg 7.2.6 표준판과 Rust 판, JRE 21).
+ * Runs against a real OpenSSH sshd (image under {@code src/test/resources/dockerenv}: hg 7.2.6 standard and Rust builds, JRE 21).
  * 
- * 400번과 419번(우리 SSH 서버를 sshd 의 ForceCommand 로 세션마다 한 프로세스로 띄운 때의 끊김, 동시 push).
+ * <p>Cases 400 and 419: dropped connections and concurrent pushes when our SSH server is started by sshd as a ForceCommand, one
+ * process per session.
  */
 @Tag("serial")
 class OpenSshDockerTest {
@@ -182,7 +183,7 @@ class OpenSshDockerTest {
                 e -> System.out.println("SSH restricted: " + e.kind() + " " + e.getMessage()));
         configure("ForceCommand eval \"$SSH_ORIGINAL_COMMAND\"\n");
         assertThat(pull("k_ed", null)).isEqualTo(remoteNodes());
-        // 로그인 셸이나 motd 가 stdout 에 먼저 쓰는 경우
+        // the case where a login shell or motd writes to stdout first
         configure("ForceCommand echo 'Welcome to the machine'; echo; eval \"$SSH_ORIGINAL_COMMAND\"\n");
         DockerEnv.Run theirs = DockerEnv.hg(work, "--config", "ui.ssh=" + ssh("k_ed"), "clone", "-U", url("//srv/repo"),
                 work.resolve("noise" + (seq++)).toString());
@@ -196,7 +197,7 @@ class OpenSshDockerTest {
         assertThat(ours.equals("OK")).as(ours).isEqualTo(theirs.code() == 0);
     }
 
-    // ----- 우리 서버를 sshd 뒤에
+    // ----- our server behind sshd
 
     private static void ourServer() throws Exception {
         Files.writeString(work.resolve("ourhg"), "#!/bin/sh\nset -- $SSH_ORIGINAL_COMMAND\nexec /opt/java/openjdk/bin/"
@@ -268,7 +269,7 @@ class OpenSshDockerTest {
         }
     }
 
-    /** 잠금을 남이 쥔 동안 push 하다 클라이언트가 죽는다: 서버 프로세스가 끝나는지, 저장소가 어떻게 되는지를 실제 hg 서버와 견준다. */
+    /** Push while someone else holds the lock, then the client dies: compares with a real hg server whether the server process ends and what becomes of the repository. */
     private String disconnectWhileWaiting(String name) throws Exception {
         String url = url(repo(name));
         Path c = clientWithCommit(url, 77);

@@ -40,14 +40,18 @@ import vectors.HgRecording;
 import vectors.Json;
 
 /**
- * 실제 hg(블랙박스; {@code hg serve})의 LFS batch 답 가운데 정답 장면이 담지 않은 것을 녹화로 견준다(정답 녹화는
- * {@code hg-recordings/s09-lfs-batch-env.jsonl.xz}, {@link HgRecording}).
+ * Compares LFS batch behavior that the reference scenes do not cover against a real hg (black box, run with
+ * {@code hg serve}); the hg answers are replayed from the recording
+ * {@code hg-recordings/s09-lfs-batch-env.jsonl.xz} through {@link HgRecording} when hg is not installed. Covered cases:
  * <ul>
- *   <li>객체 파일을 읽을 수 없을 때(권한 000): 항목마다 {@code {"code":500,"message":"Permission denied"}} 이고 전체 상태는 200.
- *   <li>{@code TZ} 가 UTC 가 아닐 때의 {@code expires_at}: hg 는 지역 시각에 10분을 더하고 끝에 {@code Z} 를 붙인다. 이 서버는 항상
- *       UTC 로 쓴다(S09 D-2 의도적 차이).
- *   <li>읽지 못하는 객체가 다른 객체와 한 요청에 있을 때, 객체 자리가 폴더이거나 객체 폴더를 읽을 수 없을 때의 batch 항목 code 와 객체 GET 상태.
- *   <li>객체 자리를 쓸 수 없거나 이상할 때의 {@code PUT} 상태와, 임시 파일을 남기지 않음.
+ *   <li>An unreadable object file (mode 000): every item is {@code {"code":500,"message":"Permission denied"}} while
+ *       the overall status stays 200.
+ *   <li>{@code expires_at} when {@code TZ} is not UTC: hg adds 10 minutes to the local time and appends {@code Z}; this
+ *       server always writes UTC (intentional difference S09 D-2).
+ *   <li>The batch item {@code code} and the object GET status when an unreadable object shares a request with other
+ *       objects, when the object path is a directory, and when the object folder cannot be read.
+ *   <li>The {@code PUT} status when the object path cannot be written or has an unexpected shape, and that no
+ *       temporary file is left behind.
  * </ul>
  */
 @Tag("serial")
@@ -66,7 +70,7 @@ class S09LfsBatchEnvHgTest {
                 body(op).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** 실제 hg 를 {@code hg serve} 로 띄워 저장소를 서빙한다(TZ 를 줄 수 있다). 닫으면 프로세스 번호로 끝낸다. */
+    /** Serves a repository with a real {@code hg serve} (optionally with a given {@code TZ}); closing it terminates the process by its pid. */
     private static final class HgServe implements AutoCloseable {
         private final Process process;
         final int port;
@@ -124,7 +128,7 @@ class S09LfsBatchEnvHgTest {
         assertThat(rec.mismatches()).isEmpty();
     }
 
-    /** 읽지 못하는 객체와 다른 객체가 한 요청에 있을 때, 객체 자리가 폴더이거나 객체 폴더를 읽을 수 없을 때. */
+    /** An unreadable object requested together with other objects, an object path that is a directory, and an unreadable object folder. */
     @Test
     void otherReadFailuresAndTheOtherItemsOfTheSameRequest() throws Exception {
         HgRecording rec = HgRecording.open("s09-lfs-batch-env", "/usr/bin/hg");
@@ -154,7 +158,7 @@ class S09LfsBatchEnvHgTest {
                                     return items(batch(s.port, request));
                                 }
                             });
-                    // 합격 조건은 code 다(S09 L-26): 권한 외 오류의 글은 이 서버가 일반 글을 낸다
+                    // Only the code has to match (S09 L-26): for errors other than permission problems this server emits a generic message
                     assertThat(codes(items(batch(fx.port(), request)))).as(shape).isEqualTo(codes(hg));
                     String url = "/.hg/lfs/objects/" + S09Support.oid(A);
                     Map<String, Object> get = rec.obtain("object-get-" + shape,
@@ -177,7 +181,7 @@ class S09LfsBatchEnvHgTest {
         assertThat(rec.mismatches()).isEmpty();
     }
 
-    /** 객체 자리에 쓸 수 없거나 이상한 것이 있을 때의 {@code PUT} 상태와, 임시 파일을 남기지 않음. */
+    /** The {@code PUT} status when the object path is unwritable or holds something unexpected, and that no temporary file is left behind. */
     @Test
     void putStatusWhenTheObjectPlaceIsUnusable() throws Exception {
         HgRecording rec = HgRecording.open("s09-lfs-batch-env", "/usr/bin/hg");
@@ -220,7 +224,7 @@ class S09LfsBatchEnvHgTest {
                         Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
                     }
                     if (Files.isDirectory(folder)) {
-                        prepare.run(); // 녹화 중에 hg 가 바꾼 자리를 되돌린다
+                        prepare.run(); // restore the path that hg altered during the recording
                     }
                     assertThat((long) RawHttp.send(fx.port(), "PUT", url, List.<String[]>of(), A).status()).as(shape)
                             .isEqualTo(((Number) hg.get("status")).longValue());
@@ -241,7 +245,7 @@ class S09LfsBatchEnvHgTest {
         assertThat(rec.mismatches()).isEmpty();
     }
 
-    /** 상태와 항목마다의 (oid, 오류 code). */
+    /** Summarises an answer as its status plus the (oid, error code) pair of each item. */
     private static String codes(Map<String, Object> answer) {
         StringBuilder sb = new StringBuilder(String.valueOf(((Number) answer.get("status")).longValue()));
         for (Object o : Json.list(answer.get("objects"))) {
@@ -297,7 +301,7 @@ class S09LfsBatchEnvHgTest {
         return Json.str(Json.map(Json.map(o.get("actions")).get("download")).get("expires_at"));
     }
 
-    /** expires_at 을 그 구역의 지역 시각으로 읽었을 때 지금보다 몇 분 뒤인가(반올림). */
+    /** Reads {@code expires_at} as local time in the given zone and returns how many minutes it lies ahead of the current time, rounded. */
     private static Map<String, Object> minutesAhead(RawHttp.Response r, ZoneId zone) {
         String stamp = expires(r);
         Instant asLocal = LocalDateTime.parse(stamp, STAMP).atZone(zone).toInstant();

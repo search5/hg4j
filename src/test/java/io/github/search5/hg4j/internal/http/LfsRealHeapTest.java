@@ -35,10 +35,10 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S06 T-24d, S09 L-34e: 주입이 아니라 작은 {@code -Xmx}(16 MiB)의 서버 JVM 에서 상한(32 MiB) 가까운 batch 본문을 보내 힙을 실제로
- * 고갈시킨다. 객체 수십만 개를 모으다가 {@code OutOfMemoryError} 가 되면 응답은 503 + {@code Retry-After: 1} 과 빈 본문이고,
- * 오류가 서블릿으로 나가지 않으며, 같은 JVM 이 이어서 정상 요청(batch, 객체 GET)에 답한다. 본문의 크기와 힙의 비가 크게 어긋나 있어
- * (본문 약 31 MB(29.6 MiB), 모은 객체는 그 몇 배의 힙) 실행마다 달라지지 않는다.
+ * S06 T-24d, S09 L-34e: without injecting anything, a batch body close to the 32 MiB limit is sent to a server JVM with a small {@code -Xmx} (16 MiB) to really
+ * exhaust the heap. When collecting several hundred thousand objects ends in {@code OutOfMemoryError}, the response is 503 with {@code Retry-After: 1} and an empty body,
+ * the error does not escape to the servlet, and the same JVM goes on to answer normal requests (batch, object GET). The body size and the heap differ by a wide margin
+ * (body of about 31 MB (29.6 MiB), whose collected objects need several times that in heap), so the outcome does not vary between runs.
  */
 class LfsRealHeapTest {
     private static final String LFSJSON = "application/vnd.git-lfs+json";
@@ -70,7 +70,7 @@ class LfsRealHeapTest {
             Files.move(copy.resolve("lfs"), repo);
             Files.writeString(repo.resolve(".hg/hgrc"), S09Support.LFS_RC.replace("{usercache}", work.resolve("usercache").toString()),
                     StandardCharsets.UTF_8);
-            // 글 응답(listkeys)용: 책갈피 수십만 개(작은 힙에서 목록과 본문을 만들 수 없는 크기)
+            // for the text response (listkeys): several hundred thousand bookmarks, too many to build the listing and body in a small heap
             String tipHex;
             try (Hg hg = Hg.open(repo)) {
                 tipHex = hg.tip().call().toString();
@@ -95,13 +95,13 @@ class LfsRealHeapTest {
                 assertThat(after.status()).as("고갈 뒤 같은 JVM 이 정상: " + round).isEqualTo(200);
                 assertThat(RawHttp.get(port, "/.hg/lfs/objects/" + "0".repeat(63) + "1").status()).as("없는 객체").isEqualTo(404);
             }
-            // 같은 서버 JVM 에서 책갈피를 불린다(열려 있는 핸들이 다시 읽는다)
+            // grow the bookmarks while the server JVM keeps running (the open handle re-reads them)
             StringBuilder marks = new StringBuilder();
             for (int i = 0; i < 400_000; i++) {
                 marks.append(tipHex).append(" bookmark-number-").append(i).append('\n');
             }
             Files.writeString(repo.resolve(".hg/bookmarks"), marks, StandardCharsets.US_ASCII);
-            // 글 응답: 목록과 본문을 만들다 힙이 모자라면 503 + Retry-After: 1 + 같은 본문 규약이고 같은 JVM 이 이어서 답한다
+            // text response: running out of heap while building the listing and body gives 503 with Retry-After: 1 under the same body convention, and the same JVM keeps answering
             for (int round = 0; round < 3; round++) {
                 RawHttp.Response r = RawHttp.get(port, "/?cmd=listkeys&namespace=bookmarks");
                 assertThat(r.status()).as("글 응답의 고갈 " + round).isEqualTo(503);
@@ -111,12 +111,12 @@ class LfsRealHeapTest {
             Files.delete(repo.resolve(".hg/bookmarks"));
             assertThat(RawHttp.get(port, "/?cmd=heads").status()).as("글 응답 고갈 뒤 같은 JVM 이 정상").isEqualTo(200);
             assertThat(RawHttp.get(port, "/?cmd=listkeys&namespace=bookmarks").status()).isEqualTo(200);
-            // 자식에게 끝내라고 알리고 서블릿으로 나간 오류가 없었는지 받는다
+            // tell the child to finish and collect whether any error escaped to the servlet
             try (BufferedWriter in = new BufferedWriter(new OutputStreamWriter(p.getOutputStream(), StandardCharsets.UTF_8))) {
                 in.write("done\n");
             }
             String last;
-            String logged = ""; // 서버의 경고 기록도 같은 출력에 섞인다
+            String logged = ""; // the server's warning log is mixed into the same output
             while ((last = out.readLine()) != null && !last.startsWith("ESCAPED")) {
                 logged += last + "\n";
             }
@@ -131,7 +131,7 @@ class LfsRealHeapTest {
         }
     }
 
-    /** 별도 JVM: 서버를 띄워 포트를 알리고 표준 입력이 올 때까지 산다. 서블릿으로 나간 {@code Error} 를 기록한다. */
+    /** Separate JVM: starts the server, reports its port and stays alive until standard input arrives. Records any {@code Error} that escaped to the servlet. */
     public static void main(String[] args) throws Exception {
         AtomicReference<Throwable> escaped = new AtomicReference<>();
         try (Hg hg = Hg.open(Path.of(args[0]))) {

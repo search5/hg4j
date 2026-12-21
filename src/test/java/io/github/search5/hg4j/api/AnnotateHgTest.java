@@ -38,10 +38,11 @@ import vectors.Json;
 import vectors.SafeFiles;
 
 /**
- * annotate(S11 14절 AN-1~AN-13)를 실제 hg(Python 7.2 와 Rust 7.2.4)의 {@code hg annotate -T json -nucdlf} 와 장면마다 견준다(15절 장면 표와 무작위
- * 이력). 장면의 저장소(hg 가 만든 changelog, manifest, filelog)와 호출마다의 hg 출력은 정답 녹화 {@code annotate-hg.jsonl.xz} 에 있고 평소에는 이것을
- * 재생한다(모드와 키는 {@link HgRecording}). 호출은 장면의 모든 줄(글, node, 개정 번호, 사용자, 시각, 경로, 기원 줄 번호)을 견주고 오류는 종류를 견준다.
- * 폴더 인자는 hg 가 아래 파일을 이어 내지만 서버는 {@code NOT_A_FILE}(D-27)이라 따로 본다.
+ * Compares annotate (S11 section 14, AN-1 to AN-13) scene by scene with the output of {@code hg annotate -T json -nucdlf} from a real hg (Python 7.2 and Rust 7.2.4), using the
+ * scene table of section 15 plus random histories. Each scene's repository (changelog, manifest, and filelog written by hg) and the hg output of every call are stored in the reference
+ * recording {@code annotate-hg.jsonl.xz}, which is replayed by default (modes and keys are described in {@link HgRecording}). Every call compares all lines of the scene
+ * (text, node, revision number, user, date, path, origin line number), and for failures compares the error kind. A directory argument makes hg print all files below it, whereas this library
+ * reports {@code NOT_A_FILE} (D-27), so that case is checked separately.
  */
 class AnnotateHgTest {
     private static final String RUST = System.getProperty("user.home") + "/.cache/hg4j/hg-rust-7.2.4/bin/hg";
@@ -55,7 +56,7 @@ class AnnotateHgTest {
             hg init .
             """;
 
-    /** 호출: hg annotate 의 인자(경로 포함), 폴더이면 서버는 NOT_A_FILE. */
+    /** One call: the arguments of hg annotate (including the path); for a directory this library reports NOT_A_FILE. */
     private record Call(List<String> args, boolean folder) {
         static Call of(String... a) {
             return new Call(List.of(a), false);
@@ -66,7 +67,7 @@ class AnnotateHgTest {
         }
     }
 
-    /** 장면: 저장소를 만드는 대본, 정해진 호출, 모든 개정에서 부를 파일들(무작위 장면). */
+    /** One scene: the script that builds the repository, the fixed calls, and the files to annotate at every revision (random scenes). */
     private record Scene(String name, String script, List<Call> calls, List<String> everyRev, boolean unique) {
         static Scene of(String name, String script, Call... calls) {
             return new Scene(name, script, List.of(calls), List.of(), false);
@@ -113,7 +114,7 @@ class AnnotateHgTest {
                 Call.of("crlf.txt"), Call.of("cr.txt")));
         SCENES.add(Scene.of("binary", "printf 'a\\0b\\nc\\n' > bin.dat; c r0; printf 'a\\0b\\nc\\nd\\n' > bin.dat; c r1; ",
                 Call.of("bin.dat"), Call.of("-a", "bin.dat"), Call.of("-a", "-r", "0", "bin.dat")));
-        // 이진 판정의 범위(S11 AN-5): 보는 개정에만 거는가, NUL 외의 조건이 있는가
+        // Scope of the binary check (S11 AN-5): whether it applies only to the revision being viewed, and whether conditions other than NUL matter
         SCENES.add(Scene.of("binx-mid", "printf 'a\\nb\\n' > f; c r0; printf 'a\\0b\\nc\\n' > f; c r1; printf 'a\\nc\\nd\\n' > f; c r2; ",
                 Call.of("f"), Call.of("-r", "0", "f"), Call.of("-r", "1", "f"), Call.of("-a", "f"), Call.of("-a", "-r", "1", "f")));
         SCENES.add(Scene.of("binx-late", "{ yes 'line of text' | head -n 20000; printf 'z\\0z\\n'; } > f; c r0; printf 'tail\\n' >> f; c r1; "
@@ -122,7 +123,7 @@ class AnnotateHgTest {
                 Call.of("f"), Call.of("-r", "0", "f")));
         SCENES.add(Scene.of("binx-nulstart", "printf '\\0\\n' > f; c r0; printf 'ok\\n' > f; c r1; printf 'ok\\n\\0' > g; c r2; printf 'ok\\n' > g; c r3; ",
                 Call.of("f"), Call.of("-r", "0", "f"), Call.of("g"), Call.of("-r", "2", "g")));
-        // AN-5 의 병합: 한쪽 부모만 이진인 병합 결과의 기원
+        // AN-5 merge case: line origins of a merge result where only one parent is binary
         String binSide = "printf 'a\\nb\\nc\\n' > f; c r0; printf 'a\\n\\0\\nb\\nc\\nbin\\n' > f; c r1; at 0; printf 'a\\nb\\nc\\ntext\\n' > f; c r2; ";
         SCENES.add(Scene.of("binx-merge-p2", binSide + "hg merge -q -r 1 --tool :local >/dev/null 2>&1; printf 'a\\nb\\nc\\nbin\\ntext\\n' > f; hg resolve -q -m f; c m3; ",
                 Call.of("f"), Call.of("-r", "1", "f"), Call.of("-a", "-r", "1", "f")));
@@ -171,11 +172,11 @@ class AnnotateHgTest {
         SCENES.add(Scene.of("same-content-two-branches",
                 "printf 'p\\nq\\n' > f; c r0; at 0; printf 'p\\nq\\nsame\\n' > g; c r1; at 0; printf 'p\\nq\\nsame\\n' > g; c r2; mg 1; c m3; ",
                 Call.of("g"), Call.of("-r", "1", "g"), Call.of("-r", "2", "g")));
-        // 무작위 이력: 중복 줄이 많은 작은 줄 집합, 가지와 병합
+        // Random histories: a small set of lines with many duplicates, with branches and merges
         for (int seed = 1; seed <= 24; seed++) {
             SCENES.add(new Scene("random-" + seed, randomScript(seed, false), List.of(), List.of("f"), false));
         }
-        // 줄마다 만든 개정 번호가 글에 든 무작위 이력: hg 와 견주는 것 말고도 모든 줄의 기원이 글에 적힌 개정이어야 한다
+        // Random histories where each line embeds the revision that created it: besides matching hg, every line origin must be the revision written in its text
         for (int seed = 1; seed <= 16; seed++) {
             SCENES.add(new Scene("unique-" + seed, randomScript(seed, true), List.of(), List.of("f"), true));
         }
@@ -199,7 +200,7 @@ class AnnotateHgTest {
             if (r.nextInt(5) == 0 && revs > 2) {
                 int other = r.nextInt(revs);
                 sb.append("at ").append(parent).append("; mg ").append(other).append("; ");
-                // 병합 결과는 hg 가 정한 내용에 한 줄을 바꾸거나 그대로(내용이 같으면 커밋이 안 되므로 줄을 하나 더한다)
+                // The merge result either keeps the content hg chose or changes one line (a line is appended so the commit is never empty, since an unchanged commit would not be created)
                 sb.append("printf '").append(unique ? "t" + revs + "_m" : "M" + s).append("\\n' >> f; c m").append(s).append("; ");
                 contents.add(new ArrayList<>(contents.get(parent)));
                 revs++;
@@ -241,7 +242,7 @@ class AnnotateHgTest {
         sb.append("' > f; ");
     }
 
-    // ------------------------------------------------------------------ 실제 hg
+    // ------------------------------------------------------------------ real hg
 
     private static List<Call> callsFor(Scene s, List<Integer> revs) {
         List<Call> calls = new ArrayList<>(s.calls());
@@ -316,7 +317,7 @@ class AnnotateHgTest {
         }
     }
 
-    // ------------------------------------------------------------------ 우리 쪽과 견주기
+    // ------------------------------------------------------------------ comparison with this library
 
     private static AnnotatedFile ours(Hg hg, List<String> args) throws Exception {
         AnnotateCommand c = hg.annotate();
@@ -405,7 +406,7 @@ class AnnotateHgTest {
         }
         assertThat(f.isBinary()).isFalse();
         if (unique) {
-            // 줄 글이 만든 개정 번호를 담고 있다: 모든 줄의 기원은 그 개정이어야 한다
+            // Each line text embeds the revision that created it, so every line origin must be that revision
             for (int i = 0; i < f.lineCount(); i++) {
                 java.util.regex.Matcher mt = java.util.regex.Pattern.compile("^t(\\d+)_").matcher(new String(f.lineBytes(i), StandardCharsets.UTF_8));
                 if (!mt.find() || f.origin(i).rev() != Integer.parseInt(mt.group(1))) {

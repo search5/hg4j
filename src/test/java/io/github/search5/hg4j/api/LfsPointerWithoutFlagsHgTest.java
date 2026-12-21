@@ -34,7 +34,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
-/** S09 L-15a: flags 칸이 없는 01, 02 changegroup 으로 온 LFS 포인터 글. */
+/** S09 L-15a: LFS pointer text that arrives through a version 01 or 02 changegroup, which has no flags field. */
 class LfsPointerWithoutFlagsHgTest {
     private static final String CONTENT = "real content\n";
 
@@ -59,11 +59,11 @@ class LfsPointerWithoutFlagsHgTest {
         return Files.readAllBytes(out);
     }
 
-    /** changegroup 안에서 파일 {@code f} 개정의 delta 를 {@code text} 전체로 바꾼다(node 는 그대로). */
+    /** Replaces the delta of file {@code f}'s revision in the changegroup with the whole {@code text} (the node stays the same). */
     private static byte[] rewriteFile(byte[] cg, int headerLength, String text) {
         ByteBuffer in = ByteBuffer.wrap(cg);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        int groups = 0; // 0: changelog, 1: manifest, 그 뒤는 파일
+        int groups = 0; // 0: changelog, 1: manifest, after that: files
         boolean named = false;
         while (in.hasRemaining()) {
             int len = in.getInt();

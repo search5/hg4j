@@ -40,8 +40,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * Windows 처럼 심볼릭 링크, POSIX 권한, 링크 수를 쓸 수 없는 파일 시스템에서의 동작. Windows 가 없으므로 같은 것을 지원하지 않는 JDK 의
- * zip 파일 시스템으로 흉내 낸다. Windows 이름 규칙은 판정 함수로 본다.
+ * Behavior on a file system that cannot use symbolic links, POSIX permissions or link counts, as on Windows. With no Windows
+ * available, it is imitated with the JDK zip file system, which supports none of these. The Windows naming rules are checked through
+ * the predicate function.
  */
 class WindowsLikeFileSystemTest {
     private interface InZip {

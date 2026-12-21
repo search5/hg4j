@@ -34,10 +34,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@code journal.backupfiles} 의 줄 모양(S02 A-40, 14절 3번): 실제 hg 가 닫기 직전에 죽어 남긴 진짜 journal 을 바탕으로
- * 백업 목록을 손으로 고친 모양들(캐시 표시 1, 표시 없음, 첫 줄 판 번호, 위치 칸, 칸 수, 사본 없음, {@code ..} 경로, 빈 파일)을
- * 실제 hg {@code recover} 와 라이브러리 {@code recover} 에 같은 사본으로 먹여 결과를 견준다. 둘 다 성공하면 같은 저장소여야 하고
- * (캐시 표시 1 은 둘 다 0 처럼 복원), 라이브러리가 더 엄격하게 거절하는 것은 {@code STRICTER} 로 기록한다(원본보다 엄격, A-40).
+ * Line shapes of {@code journal.backupfiles} (S02 A-40, section 14 item 3): starting from a real journal left by real hg dying just before close,
+ * the backup list is edited by hand into various shapes (cache flag 1, no flag, version number on the first line, location column, column count, missing copy,
+ * a {@code ..} path, empty file) and the same copy is fed to real hg {@code recover} and to the library {@code recover}. If both succeed the repositories must match
+ * (cache flag 1 is restored like 0 by both); where the library rejects more strictly it is recorded in {@code STRICTER} (stricter than the original, A-40).
  */
 @Tag("serial")
 class JournalBackupfilesShapesTest {
@@ -59,8 +59,8 @@ class JournalBackupfilesShapesTest {
         before = ProcSupport.files(repo);
         Files.writeString(repo.resolve("a"), "a\nb\n");
         Files.writeString(repo.resolve("n"), "n\n");
-        // 실제 hg 가 커밋 도중에 죽어 남긴 journal: 사본(fncache, branch, dirstate 등)이 실제로 쓰인 뒤 지점을 뒤에서부터 찾는다
-        // (닫기 직전에 멈추면 backupfiles 에는 "없던 파일" 임시 항목뿐이라 캐시 표시가 든 사본 줄을 못 본다)
+        // a journal left by real hg dying mid-commit: scan backwards for the point after the copies (fncache, branch, dirstate and so on) were really written
+        // (stopping just before close leaves only temporary "file did not exist" entries in backupfiles, so no copy line with a cache flag would be seen)
         List<String> cmd = ProcSupport.hgCommand("commit", "-A", "-m", "two");
         Path counting = root.resolve("counting");
         ProcSupport.copyTree(repo, counting);
@@ -101,7 +101,7 @@ class JournalBackupfilesShapesTest {
         Files.write(repo.resolve(".hg/store/journal.backupfiles"), text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    /** 목록의 한 줄마다 바꾼다(첫 줄은 그대로). */
+    /** Rewrites each line of the list in turn (the first line is kept). */
     private static UnaryOperator<String> perEntry(UnaryOperator<String> f) {
         return text -> {
             String[] l = text.split("\n", -1);
@@ -181,7 +181,7 @@ class JournalBackupfilesShapesTest {
             String cls = hg.ok && lib.ok ? (sameState ? "SAME" : "DIFF-STATE") : !hg.ok && !lib.ok ? "BOTH-REFUSE" : hg.ok ? "STRICTER" : "LENIENT";
             table.add(v.getKey() + " | hg " + (hg.ok ? "ok" : "refuse") + " (" + trim(hg.note) + ") | lib " + (lib.ok ? "ok" : "refuse") + " ("
                     + trim(lib.note) + ") | " + cls);
-            // 끝 줄바꿈 없는 줄 버림(A-84)의 알려진 차이: hg 는 마지막 줄을 읽어 그 파일을 되돌리고 라이브러리는 버린다(그 줄의 파일만 다르다)
+            // known difference for dropping a last line without a trailing line feed (A-84): hg reads that last line and restores its file, the library drops it (only that line's file differs)
             String[] origLines = orig.split("\n");
             String[] lastEntry = origLines[origLines.length - 1].split("\0", -1);
             String lastKey = (lastEntry[0].equals("plain") ? "" : "store/") + lastEntry[1];
@@ -198,7 +198,7 @@ class JournalBackupfilesShapesTest {
                 assertThat(ProcSupport.diff(before, hg.state)).isNull();
             }
         }
-        // 필요한 사본 파일이 없어진 경우(사본이 지워짐, A-40 의 "목록의 사본이 없음"): 이름을 바꾼 변형이 아니라 실제 파일을 지운다
+        // a required copy file is gone (copy deleted; the "copy in the list is missing" case of A-40): the real file is deleted rather than renaming a variant
         for (String bck : new String[] {"store/journal.backup.fncache.bck", "journal.backup.branch.bck"}) {
             Path a = root.resolve("a-del-" + bck.replace('/', '_'));
             Path b = root.resolve("b-del-" + bck.replace('/', '_'));

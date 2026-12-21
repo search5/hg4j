@@ -25,8 +25,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S05 W-22a 재감사(2차) ② 공백: 보낼 changeset 의 manifest 가 가리키는 파일 개정은 linkrev 가 보낼 집합 밖(안 보이는 secret 의 changeset)이어도 보내고
- * linknode 는 보낼 집합 안의 changeset 이다. 받은 쪽에서 실제 hg 의 {@code verify} 가 깨끗해야 한다(bundle 파일과 fork).
+ * S05 W-22a gap: even when the linkrev of a file revision referenced by the manifest of a changeset to send lies outside the set
+ * to send (the changeset of an invisible secret), the revision is still sent, and its linknode is a changeset inside the set to
+ * send. Real hg {@code verify} must be clean on the receiving side (bundle file and fork).
  */
 class S08W22aGapHgTest {
     private static String hg(Path dir, String... args) throws Exception {
@@ -45,11 +46,11 @@ class S08W22aGapHgTest {
             hg(src, "init", ".");
             Files.writeString(src.resolve("base"), "base\n");
             hg(src, "commit", "-A", "-m", "base", "-u", "t", "-d", "0 0");
-            // secret changeset 이 파일 f 의 내용 X 를 먼저 넣는다(filelog 의 개정은 linkrev 가 secret 의 것)
+            // a secret changeset adds content X to file f first (the filelog revision's linkrev belongs to the secret one)
             Files.writeString(src.resolve("f"), "shared content\n");
             hg(src, "commit", "-A", "-m", "secret first", "-u", "t", "-d", "1 0");
             hg(src, "phase", "--secret", "--force", "-r", ".");
-            // 공개 changeset 이 같은 내용의 f 를 다른 가지에서 더한다(같은 파일 개정을 다시 쓴다)
+            // a public changeset adds f with the same content on another branch (writing the same file revision again)
             hg(src, "update", "-q", "-r", "0");
             Files.writeString(src.resolve("f"), "shared content\n");
             hg(src, "commit", "-A", "-m", "public second", "-u", "t", "-d", "2 0");

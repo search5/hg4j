@@ -45,8 +45,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 같은 쓰기 명령에 대해 PRE_TRANSACTION 훅 문맥의 작업 종류와 {@code WRITE_COMPLETED} 이벤트의 작업 종류는 같은 값이고, 그 값은 명령에
- * 맞는 값이다(phase 는 PHASE, bookmark 는 BOOKMARK, pull 은 PULL, unbundle 은 UNBUNDLE 등; 공개 열거형의 값을 우회 없이 쓴다).
+ * For the same write command, the operation kind in the PRE_TRANSACTION hook context and the operation kind of the {@code WRITE_COMPLETED} event have the same value, and that value
+ * matches the command (PHASE for phase, BOOKMARK for bookmark, PULL for pull, UNBUNDLE for unbundle and so on; the values of the public enumeration are used without any workaround).
  */
 class OperationKindEventTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -87,7 +87,7 @@ class OperationKindEventTest {
         void run(Hg hg, NodeId base, NodeId a, NodeId b) throws Exception;
     }
 
-    /** 장면을 만들고, 무장한 뒤 한 쓰기를 하고, 훅 문맥과 이벤트의 작업 종류가 {@code expected} 하나씩인지 본다. */
+    /** Builds the scene, arms the hooks, performs one write, and checks that the operation kinds of the hook context and of the event are each exactly {@code expected}. */
     private void check(String name, OperationKind expected, Step step) throws Exception {
         Path work = SafeFiles.newTempDir("opk");
         repoDir = work.resolve("r");
@@ -120,7 +120,7 @@ class OperationKindEventTest {
         check("bookmark 놓기", OperationKind.BOOKMARK, (hg, base, a, b) -> hg.bookmark().setName("x").setTarget(a).call());
         check("phase", OperationKind.PHASE, (hg, base, a, b) -> hg.phase().setRevisions(List.of(a)).setPhase(Phase.SECRET).setForce(true).call());
         check("rebuildFncache", OperationKind.REBUILD_FNCACHE, (hg, base, a, b) -> {
-            Files.write(repoDir.resolve(".hg/store/fncache"), new byte[0]); // 바뀐 것이 있어야 알림이 있다
+            Files.write(repoDir.resolve(".hg/store/fncache"), new byte[0]); // something must change for a notification to occur
             hg.rebuildFncache().call();
         });
     }
@@ -197,7 +197,7 @@ class OperationKindEventTest {
             NodeId base = commit(hg, null, "base");
             commit(hg, base, "a");
             NodeId s = commit(hg, base, "s");
-            hg.phase().setRevisions(List.of(s)).setPhase(Phase.SECRET).setForce(true).call(); // 보이지 않는 것이 있어 옮겨 쓰는 길
+            hg.phase().setRevisions(List.of(s)).setPhase(Phase.SECRET).setForce(true).call(); // there is an invisible changeset, so this takes the rewrite path
             armed = true;
             hg.fork().setDestination(work.resolve("f")).call();
             armed = false;

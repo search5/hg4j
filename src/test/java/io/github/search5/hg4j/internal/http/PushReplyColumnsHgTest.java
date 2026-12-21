@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * S04 E-89 교차 시험: 우리 서버의 {@code reply:changegroup}, {@code reply:pushkey}(파라미터를 권고 칸에 둔다)를 실제 hg 클라이언트가
- * 읽어 push 와 bookmark push 를 성공으로 끝낸다. 표준 7.2 클라이언트로 확인한다.
+ * S04 E-89 cross test: a real hg client reads the {@code reply:changegroup} and {@code reply:pushkey} parts of our server (which put their parameters in the advisory column)
+ * and completes both a push and a bookmark push successfully. Verified with the standard 7.2 client.
  */
 @Tag("serial")
 class PushReplyColumnsHgTest {

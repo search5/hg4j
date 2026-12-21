@@ -27,7 +27,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 L-18a, L-19, S16 M-6f: {@code .hglfs} 의 식의 오류 글. 실제 hg(블랙박스)의 글에 든 핵심 글을 우리도 싣는다. */
+/** S09 L-18a, L-19, S16 M-6f: error messages for expressions in {@code .hglfs}. The key phrase that the real hg (a black box) puts in its message is also included in this library's message. */
 class LfsExpressionErrorTextHgTest {
     private static byte[] latin1(String s) {
         return s.getBytes(StandardCharsets.ISO_8859_1);
@@ -52,7 +52,7 @@ class LfsExpressionErrorTextHgTest {
             {"[track]\n**.py = all() ()\n", "not a symbol"},
             {"[track]\n**.py = all() : all()\n", "not a symbol"},
             {"[track]\n**.py = all() (\n", "not a prefix: end"},
-            // 글 뒤의 괄호
+            // A parenthesis following a bare word
             {"[track]\n**.py = **a (all())\n", "unknown identifier: **a"},
             {"[track]\n**.py = a (b)\n", "unknown identifier: a"},
             {"[track]\n**.py = ** (x)\n", "unknown identifier: **"},
@@ -79,7 +79,7 @@ class LfsExpressionErrorTextHgTest {
         }
     }
 
-    /** {@code "**.\0y"} 는 NUL 한 바이트로 읽힌다. */
+    /** In {@code "**.\0y"} the octal escape is read as a single NUL byte. */
     @Test
     void anOctalZeroInAQuotedPatternIsTheNulByte() throws Exception {
         LfsTrack v = LfsTrack.compile(null, "\"**.\\0y\"", null);

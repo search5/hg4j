@@ -42,8 +42,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * delta-info 저장소에서 큰 파일 흘림 길로 쓴 복사 개정의 {@code 0x0800} 과, inline 에서 분리로 바뀐 트랜잭션이 거절되어
- * 되돌아갈 때 색인 머리를 포함한 바이트가 그대로인가.
+ * Checks that the {@code 0x0800} flag of a copy revision written by the large-file streaming path in a delta-info repository, and the bytes including
+ * the index header after a transaction that switched from inline to split is rejected and rolled back, stay intact.
  */
 @Tag("heavy")
 class LargeRevisionHeaderHeavyTest {
@@ -90,7 +90,7 @@ class LargeRevisionHeaderHeavyTest {
                 one = hg.commit().setParent(new ParentSpec.Root()).setUser(USER).setMessage("1").setDate(WHEN)
                         .addChange(new FileChange.Put("f", FileContent.of(new byte[] {'a', '\n'}), null)).call().node();
             }
-            // 분리 전환 뒤 거절
+            // Rejected after the switch to split
             byte[] before = Files.readAllBytes(dir.resolve(".hg/store/data/f.i"));
             assertThat(ByteBuffer.wrap(before).getInt(0)).isEqualTo(0x000f0001);
             Files.writeString(dir.resolve(".hg/hgrc"), "[hooks]\npretxnclose.no = false\n");
@@ -102,7 +102,7 @@ class LargeRevisionHeaderHeavyTest {
             assertThat(Files.readAllBytes(dir.resolve(".hg/store/data/f.i"))).isEqualTo(before);
             assertThat(dir.resolve(".hg/store/data/f.d")).doesNotExist();
             Files.delete(dir.resolve(".hg/hgrc"));
-            // 큰 복사 개정(32 MiB 넘음: 흘림 길)
+            // A large copy revision (over 32 MiB: the streaming path)
             try (Hg hg = Hg.open(dir, OPTIONS)) {
                 hg.commit().setParent(new ParentSpec.Node(one)).setUser(USER).setMessage("3").setDate(WHEN)
                         .addChange(new FileChange.Copy("f", "g",

@@ -32,9 +32,9 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 시험 전용: 응용(yona)이 하는 일을 흉내 낸 서블릿. 컨테이너에는 이것 하나만 올린다. 인증은 응용 몫이므로 {@code Authorization: Basic}
- * 의 사용자 이름만 읽고(비밀번호는 보지 않음) 사용자 {@code bob} 은 읽기 전용, 이름이 없으면 익명이다. 상태 401 에는 클라이언트가
- * 다시 시도하도록 {@code WWW-Authenticate} 를 붙인다. 서블릿이 던진 예외와 처리 횟수를 센다.
+ * Test-only servlet that imitates what a host application does. It is the only servlet deployed in the container. Authentication is the application's job, so it reads only the user name from {@code Authorization: Basic}
+ * (the password is ignored); user {@code bob} is read-only and a missing name means anonymous. A 401 status carries {@code WWW-Authenticate} so that the client
+ * retries. It also counts the exceptions the servlet throws and the number of requests it has handled.
  */
 final class ContainerApp extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -43,10 +43,10 @@ final class ContainerApp extends HttpServlet {
     final transient List<Throwable> failures = Collections.synchronizedList(new ArrayList<>());
     final transient AtomicInteger started = new AtomicInteger();
     final transient AtomicInteger finished = new AtomicInteger();
-    /** 서블릿 안에 동시에 들어 있는 호출 수와 그 최댓값(허가 대기 중인 것도 센다; 부하 측정이 쓴다). */
+    /** Number of calls currently inside the servlet and its maximum (calls waiting for a permit are counted too; used by load measurements). */
     final transient AtomicInteger inFlight = new AtomicInteger();
     final transient AtomicInteger peakInFlight = new AtomicInteger();
-    /** 처리를 마칠 때마다 허가 하나가 늘어난다(시험이 마친 횟수를 기다리는 데 쓴다). */
+    /** One permit is released each time a request finishes handling (tests use it to wait for a number of completed requests). */
     final transient java.util.concurrent.Semaphore finishedSignal = new java.util.concurrent.Semaphore(0);
     final transient List<String> seenHosts = Collections.synchronizedList(new ArrayList<>());
 

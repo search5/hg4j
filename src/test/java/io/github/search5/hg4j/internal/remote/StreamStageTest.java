@@ -37,8 +37,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import vectors.SafeFiles;
 
 /**
- * 받은 stream(STREAM2 파트와 stream_out 답)을 임시 폴더에 풀어 두는 일(S08 R-88, R-89; S04 10절, E-53~E-58): 이름 검사(저장소 밖
- * 쓰기 금지), 요구 사항 점검(쓰기 전에 거절), 개수와 바이트 수 확인, 끊김, 취소. 정상과 거절 모두 풀어 둔 폴더 밖에는 아무것도 쓰지 않는다.
+ * Unpacking a received stream (a STREAM2 part and a stream_out answer) into a temporary directory (S08 R-88, R-89; S04 section 10, E-53 to E-58): name checks (nothing is
+ * written outside), requirement checks (rejected before writing), count and byte-count checks, truncation, and cancellation. Neither accepted nor rejected input writes anything outside the unpack directory.
  */
 class StreamStageTest {
     private Path work;
@@ -58,7 +58,7 @@ class StreamStageTest {
         SafeFiles.deleteTree(work);
     }
 
-    // ---- 입력 만들기
+    // ---- building inputs
 
     private static void uvarint(ByteArrayOutputStream o, long v) {
         long x = v;
@@ -69,7 +69,7 @@ class StreamStageTest {
         o.write((int) x);
     }
 
-    /** STREAM2 payload 를 만든다. */
+    /** Builds a STREAM2 payload. */
     private static final class V2 {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         int count;
@@ -113,7 +113,7 @@ class StreamStageTest {
         }
     }
 
-    // ---- 정상
+    // ---- accepted input
 
     @Test
     void v2EntriesAreStagedWithTheirBytesAndTheRequirementsAreDecoded() throws Exception {
@@ -130,7 +130,7 @@ class StreamStageTest {
                 assertThat(e.file().toAbsolutePath().normalize()).startsWith(dir.toAbsolutePath().normalize());
             }
         }
-        assertThat(dir).doesNotExist(); // 닫으면 풀어 둔 폴더가 사라진다
+        assertThat(dir).doesNotExist(); // closing removes the unpack directory
         assertThat(fileCountOutside()).isZero();
     }
 
@@ -198,7 +198,7 @@ class StreamStageTest {
         }
     }
 
-    // ---- 이름 검사: 저장소 밖에 아무것도 쓰지 않는다
+    // ---- name checks: nothing is written outside the repository
 
     @ParameterizedTest
     @ValueSource(strings = {"/etc/passwd", "../x.i", "data/../../x.i", "data/a/../../../x.i", "data//a.i", "data/./a.i", "data/",
@@ -240,7 +240,7 @@ class StreamStageTest {
         assertThat(dir).doesNotExist();
     }
 
-    /** R3-14: 이름 길이 0, 10바이트를 넘는 uvarint(대소문자만 다른 이름은 거절이 아니라 별개 파일로 받는다: {@code namesThatDifferOnlyInCaseAreTwoFiles}). */
+    /** R3-14: a name length of 0, and a uvarint longer than 10 bytes (names that differ only in case are not rejected but received as separate files: {@code namesThatDifferOnlyInCaseAreTwoFiles}). */
     @Test
     void zeroLengthNamesAndOverlongVarintsAreRejected() {
         ByteArrayOutputStream empty = new ByteArrayOutputStream();
@@ -252,7 +252,7 @@ class StreamStageTest {
                 new ByteArrayInputStream(empty.toByteArray()), wd)).isInstanceOfSatisfying(RemoteException.class,
                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.BAD_BUNDLE));
         assertThat(dir).doesNotExist();
-        // 이름 길이가 11바이트짜리 uvarint(끝 표시 없이 10바이트 넘게 이어짐)
+        // a uvarint for the name length that is 11 bytes (more than 10 bytes without a terminating marker)
         ByteArrayOutputStream wide = new ByteArrayOutputStream();
         wide.write('s');
         for (int i = 0; i < 11; i++) {
@@ -287,7 +287,7 @@ class StreamStageTest {
         assertThat(dir).doesNotExist();
     }
 
-    // ---- 요구 사항: 쓰기 전에 거절
+    // ---- requirements: rejected before writing
 
     @ParameterizedTest
     @ValueSource(strings = {"revlogv1%2Cexp-foo", "treemanifest", "store", "fncache", "dotencode", "share-safe", "shared",
@@ -315,15 +315,15 @@ class StreamStageTest {
         assertThat(dir).doesNotExist();
     }
 
-    // ---- 개수, 바이트, 끊김
+    // ---- counts, bytes, truncation
 
     @Test
     void entryCountOrByteCountMismatchesAreRejected() {
         V2 p = new V2().s("data/a.i", "AAAA");
-        // 개수가 더 많다고 했는데 입력이 끝남
+        // the declared entry count is larger but the input ends
         assertThatThrownBy(() -> StreamStage.receiveV2(dir, "4".getBytes(), "2".getBytes(), "revlogv1".getBytes(), p.in(), wd))
                 .isInstanceOfSatisfying(RemoteException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.BAD_BUNDLE));
-        // 바이트 수가 다름
+        // the byte count differs
         assertThatThrownBy(() -> StreamStage.receiveV2(dir, "5".getBytes(), "1".getBytes(), "revlogv1".getBytes(), p.in(), wd))
                 .isInstanceOfSatisfying(RemoteException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.BAD_BUNDLE));
         assertThatThrownBy(() -> StreamStage.receiveV2(dir, "3".getBytes(), "1".getBytes(), "revlogv1".getBytes(), p.in(), wd))
@@ -333,7 +333,7 @@ class StreamStageTest {
 
     @Test
     void trailingBytesAfterTheDeclaredEntriesAreAcceptedLikeHg() throws java.io.IOException {
-        // S04 E-61b(2026-12-09 286회차): 마지막 항목 뒤에 남는 바이트는 hg 처럼 받는다(보안 근거 없음)
+        // S04 E-61b: bytes left over after the last entry are accepted like hg (no security rationale)
         V2 p = new V2().s("data/a.i", "AAAA");
         byte[] more = new byte[p.out.size() + 3];
         System.arraycopy(p.out.toByteArray(), 0, more, 0, p.out.size());
@@ -403,7 +403,7 @@ class StreamStageTest {
 
     // ---- v1: stream_out
 
-    /** stream_out 의 답을 만든다. */
+    /** Builds a stream_out answer. */
     private static InputStream v1(String status, String header, String... nameAndData) {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         o.writeBytes((status + "\n").getBytes(StandardCharsets.ISO_8859_1));
@@ -442,19 +442,19 @@ class StreamStageTest {
 
     @Test
     void v1CountsAndNamesAreChecked() {
-        // 총 바이트 수가 다름
+        // the total byte count differs
         assertThatThrownBy(() -> StreamStage.receiveV1(dir, v1("0", "1 9", "data/a.i", "AA"), Set.of("revlogv1"), wd))
                 .isInstanceOf(RemoteException.class);
-        // 끊김
+        // truncation
         assertThatThrownBy(() -> StreamStage.receiveV1(dir, v1("0", "2 4", "data/a.i", "AA"), Set.of("revlogv1"), wd))
                 .isInstanceOf(RemoteException.class);
-        // 경로 탈출
+        // path escape
         assertThatThrownBy(() -> StreamStage.receiveV1(dir, v1("0", "1 2", "../a.i", "AA"), Set.of("revlogv1"), wd))
                 .isInstanceOfSatisfying(RemoteException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.BAD_BUNDLE));
-        // 모르는 요구 사항
+        // unknown requirement
         assertThatThrownBy(() -> StreamStage.receiveV1(dir, v1("0", "0 0"), Set.of("revlogv1", "exp-x"), wd))
                 .isInstanceOfSatisfying(RemoteException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.UNSUPPORTED_REQUIREMENT));
-        // 머리 줄이 틀림
+        // malformed header line
         assertThatThrownBy(() -> StreamStage.receiveV1(dir, v1("0", "a b"), Set.of("revlogv1"), wd))
                 .isInstanceOf(RemoteException.class);
         assertThat(dir).doesNotExist();

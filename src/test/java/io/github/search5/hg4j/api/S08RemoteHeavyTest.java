@@ -35,8 +35,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 큰 파일이 든 원본의 HTTP, SSH pull(S08 13절): {@code -Xmx256m} 에서 384 MiB 파일 두 개정(둘째는 가운데 1 MiB 조각만 바뀜)을 응답을 힙에
- * 모으지 않고 임시 파일에 받아 적용한다. 끝난 뒤 임시 파일이 남지 않고 실제 hg 가 verify 로 읽는다.
+ * HTTP and SSH pull from a source holding a large file (S08 section 13): under {@code -Xmx256m}, two revisions of a 384 MiB file (the second changes only a 1 MiB piece in the middle) are received into a
+ * temporary file without collecting the response on the heap, and applied. Afterwards no temporary file remains and real hg reads the result with verify.
  */
 @Tag("heavy")
 class S08RemoteHeavyTest {
@@ -118,7 +118,7 @@ class S08RemoteHeavyTest {
         }
     }
 
-    /** stream 받기(R-88): 384 MiB 파일 저장소를 -Xmx256m 에서 임시 폴더로 흘려 받고 한 트랜잭션으로 놓는다. */
+    /** Stream receive (R-88): receives a 384 MiB file repository under -Xmx256m into a temporary folder and applies it in one transaction. */
     @Test
     void largeStreamIsReceivedWithBoundedHeap() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -140,7 +140,7 @@ class S08RemoteHeavyTest {
         }
     }
 
-    // ---- 개정 5만 개(S08 13절): 공통 찾기와 받기가 개정 수에 비례하는 상태를 개정마다 수십 바이트로만 쓴다
+    // ---- 50,000 revisions (S08 section 13): state that grows with the revision count during common-ancestor discovery and receiving uses only tens of bytes per revision
 
     private static byte[] fullTextDelta(byte[] text) {
         java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(12 + text.length);
@@ -161,7 +161,7 @@ class S08RemoteHeavyTest {
                 .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
     }
 
-    /** 개정 {@code n} 개의 일직선 저장소 {@code dir/src} 를 만든다(파일 {@code f} 하나의 글 한 줄이 개정마다 바뀐다; 받는 쪽 상태가 개정 수에 비례하는지 본다). */
+    /** Builds a linear repository {@code dir/src} of {@code n} revisions (one text line of the single file {@code f} changes per revision; checks whether the receiving side's state grows with the revision count). */
     private static Path buildManyRepo(Path dir, int n) throws Exception {
         byte[] zero = new byte[20];
         byte[][] fnode = new byte[n][];
@@ -222,7 +222,7 @@ class S08RemoteHeavyTest {
             try (RemoteFixtures.HgServe serve = new RemoteFixtures.HgServe(dir, src, java.util.List.of());
                     Hg h = Hg.open(dst, OpenOptions.defaults().environment(env))) {
                 assertThat(h.pull().setSource("http://127.0.0.1:" + serve.port + "/").call().newNodes()).hasSize(n);
-                // 두 번째 pull 은 공통 찾기만(새 것 없음)
+                // the second pull only does discovery (nothing new)
                 assertThat(h.pull().setSource("http://127.0.0.1:" + serve.port + "/").call().newNodes()).isEmpty();
             }
             TestHg.Out v = TestHg.run(dir, "-R", dst.toString(), "verify", "-q");
@@ -235,7 +235,7 @@ class S08RemoteHeavyTest {
         }
     }
 
-    /** 같은 개정 5만 개를 SSH 로 받는다(서버는 실제 hg 의 {@code serve --stdio}; HTTP 와 같은 상태 크기 조건). */
+    /** Receives the same 50,000 revisions over SSH (the server is real hg {@code serve --stdio}; same state-size condition as HTTP). */
     @Test
     void fiftyThousandRevisionsOverSshWithBoundedHeap() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

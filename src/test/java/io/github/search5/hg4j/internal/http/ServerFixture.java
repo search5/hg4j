@@ -23,7 +23,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import vectors.SafeFiles;
 
-/** 구현 시험이 정답 저장소 하나(S05 repos.tar.xz)를 새 복사본으로 펴서 {@code Hg} 로 연다(시험 전용). */
+/** Test-only fixture that unpacks one reference repository (S05 {@code repos.tar.xz}) as a fresh copy and opens it with {@code Hg}. */
 public final class ServerFixture implements AutoCloseable {
     public static final String BASE_RC = "[web]\nallow-push = *\npush_ssl = false\n[storage]\nrevlog.persistent-nodemap.slow-path = allow\n";
 

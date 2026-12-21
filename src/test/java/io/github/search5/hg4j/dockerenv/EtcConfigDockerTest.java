@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code /etc/mercurial}(S03 C-2): 컨테이너의 {@code /etc/mercurial} 에 파일을 두고 같은 컨테이너의 hg 7.2 와
- * 이 라이브러리가 읽은 값을 견준다. 이미지는 {@code src/test/resources/dockerenv}.
+ * {@code /etc/mercurial} (S03 C-2): places files in the container's {@code /etc/mercurial} and compares the values read by hg 7.2 in
+ * the same container with those read by this library. The image is under {@code src/test/resources/dockerenv}.
  */
 @Tag("serial")
 class EtcConfigDockerTest {

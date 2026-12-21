@@ -27,7 +27,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S11 T-1, T-8, T-10: 이름이 빈 태그 줄, share 의 localtags 위치, UTF-8 아닌 지역 태그 이름. */
+/** S11 T-1, T-8, T-10: a tag line with an empty name, the location of localtags in a share, and a local tag name that is not UTF-8. */
 class TagEdgeCasesHgTest {
 
     private static String hg(Path dir, String... args) throws Exception {

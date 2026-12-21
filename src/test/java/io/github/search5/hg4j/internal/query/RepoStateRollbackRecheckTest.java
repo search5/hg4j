@@ -40,8 +40,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S10 B-93, S02 A-87, R3b1-39: 읽는 도중 되돌리기가 changelog 를 줄이고 phaseroots 를 옛것으로 돌리면, 읽는 쪽은 옛 색인과 새
- * phaseroots 를 짝짓지 않고 처음부터 다시 읽는다. 읽기 도중의 되돌리기를 시험 고리({@code TEST_AFTER_CHANGELOG})로 결정적으로 만든다.
+ * S10 B-93, S02 A-87, R3b1-39: if a rollback during a read shrinks the changelog and restores an older phaseroots, the reader does
+ * not pair the old index with the new phaseroots but starts reading again from the beginning. The rollback in the middle of a read
+ * is made deterministic with the test hook {@code TEST_AFTER_CHANGELOG}.
  */
 class RepoStateRollbackRecheckTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -80,7 +81,7 @@ class RepoStateRollbackRecheckTest {
     void 읽는_도중_secret_개정이_되돌려져도_공개로_보이지_않고_다시_읽는다() throws Exception {
         try (Hg hg = Hg.open(repo, options()).includingSecret()) {
             commit(hg, base, "s", Phase.SECRET);
-            // 읽기가 changelog(개정 둘)를 읽은 직후에 되돌린다: 색인이 줄고 phaseroots 는 옛것(secret 뿌리 없음)이 된다
+            // Roll back right after the read has consumed the changelog (two revisions): the index shrinks and phaseroots reverts to the old one, which has no secret root
             java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
             RepoState.TEST_AFTER_CHANGELOG.set(() -> {
                 try {
@@ -96,7 +97,7 @@ class RepoStateRollbackRecheckTest {
         }
     }
 
-    /** S02 A-87: bookmarks 를 changelog 보다 먼저 읽으므로, 읽는 도중 bookmark 가 새 changeset 으로 옮겨져도 잠깐 사라져 보이지 않는다(A-53). */
+    /** S02 A-87: bookmarks are read before the changelog, so a bookmark moved to a new changeset in the middle of a read does not briefly disappear (A-53). */
     @Test
     void 읽는_도중_bookmark_가_새_개정으로_옮겨져도_사라지지_않는다() throws Exception {
         Files.writeString(repo.resolve(".hg/bookmarks"), base.toHex() + " m\n");
@@ -105,7 +106,7 @@ class RepoStateRollbackRecheckTest {
             RepoState.TEST_AFTER_CHANGELOG.set(() -> {
                 try {
                     if (done.compareAndSet(false, true)) {
-                        // 쓰는 쪽의 순서(changelog 를 먼저, bookmarks 를 나중에)를 그대로: 개정을 더하고 bookmark 를 새 node 로 옮긴다
+                        // Mimic the writer's order (changelog first, bookmarks afterwards): add a revision, then move the bookmark to the new node
                         NodeId moved = commit(hg, base, "b", Phase.DRAFT);
                         Files.writeString(repo.resolve(".hg/bookmarks"), moved.toHex() + " m\n");
                     }
@@ -137,7 +138,7 @@ class RepoStateRollbackRecheckTest {
         RepoState st = RepoState.of(OpenRepo.open(repo, HgEnvironment.builder().build()));
         Path idx = repo.resolve(".hg/store/00changelog.i");
         byte[] b = Files.readAllBytes(idx);
-        // 마지막 항목의 node 한 바이트를 바꾼다(같은 길이로 다른 changeset 이 같은 자리에 온 모양)
+        // Flip one byte of the last entry's node (as if a different changeset of the same length took the same slot)
         int nodeAt = b.length > 0 && st.revlog().inline() ? -1 : (st.revlog().count() - 1) * 64 + 32;
         if (nodeAt >= 0) {
             b[nodeAt] ^= 0x55;

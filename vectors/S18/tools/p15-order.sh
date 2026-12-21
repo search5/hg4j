@@ -1,10 +1,10 @@
-# marker 의 나열 순서: 더한 순서와 날짜 순서가 다른 경우, 한 marker 안의 successor 순서(저장소 r8).
+# Marker listing order: when insertion order and date order differ, and the order of successors within one marker (repository r8).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; rm -rf $B/r8; cp -r $B/r.pristine $B/r8; cd $B/r8
 for i in 1 2 3 4; do H update -q 1; echo o$i > o$i; H add o$i; H commit -q -d "$((1040+i)) 0" -m o$i; done   # 33(p) 34(a) 35(b) 36(c)
 n() { H --hidden log -r $1 -T '{node}'; }
-H debugobsolete -d "9000 0" -u "late <l@x>" $(n 33) $(n 35) >/dev/null     # 먼저 더한 marker: 늦은 날짜, successor b(35)
-H debugobsolete -d "8000 0" -u "early <e@x>" $(n 33) $(n 34) >/dev/null    # 나중에 더한 marker: 이른 날짜, successor a(34)
-H debugobsolete -d "9500 0" -u "multi <m@x>" $(n 34) $(n 36) $(n 35) >/dev/null   # 34 -> (36, 35) 순서 그대로
+H debugobsolete -d "9000 0" -u "late <l@x>" $(n 33) $(n 35) >/dev/null     # marker added first: later date, successor b(35)
+H debugobsolete -d "8000 0" -u "early <e@x>" $(n 33) $(n 34) >/dev/null    # marker added second: earlier date, successor a(34)
+H debugobsolete -d "9500 0" -u "multi <m@x>" $(n 34) $(n 36) $(n 35) >/dev/null   # successor order 34 -> (36, 35) is kept as given
 H update -q 32
 echo "# r8: 33 -> 35 (날짜 9000, 먼저 더함), 33 -> 34 (날짜 8000, 나중에 더함), 34 -> (36, 35) (날짜 9500)" >> $OUT
 for flag in "--hidden"; do

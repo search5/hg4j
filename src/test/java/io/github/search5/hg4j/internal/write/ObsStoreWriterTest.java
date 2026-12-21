@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S17 U1(RT-12, RT-45 의 저장 부분, RT-59): obsstore 덧붙이기, 판 0 과 판 1 의 변환, 중복 제거, 되돌리기. */
+/** S17 U1 (RT-12, the storage part of RT-45, RT-59): appending to the obsstore, conversion between version 0 and version 1, de-duplication, rollback. */
 class ObsStoreWriterTest {
     private Path root;
     private Path repo;
@@ -86,7 +86,7 @@ class ObsStoreWriterTest {
         }
     }
 
-    /** 같은 값을 판 0 으로 쓰고 다시 읽어 낸다(listkeys obsolete 가 내는 판 0 기록의 되읽기). */
+    /** Writes the same value as version 0 and reads it back (the read-back of a version 0 record as {@code listkeys obsolete} produces it). */
     private static ObsMarker viaV0(ObsMarker m) throws Exception {
         byte[] rec = ObsMarkerCodec.encodeV0(m);
         Path f = Files.createTempFile("v0", ".obs");
@@ -194,7 +194,7 @@ class ObsStoreWriterTest {
 
     @Test
     void appendingManyMarkersWritesEachOnce() throws Exception {
-        // 10만 개로 색인이 자라는 경로를 거친다. 같은 마커를 다시 더하면 하나도 쓰지 않는다
+        // Goes through the path where the index grows to 100,000 markers. Adding the same markers again writes nothing
         List<ObsMarker> many = new ArrayList<>();
         for (int i = 0; i < 100_000; i++) {
             byte[] p = new byte[20];

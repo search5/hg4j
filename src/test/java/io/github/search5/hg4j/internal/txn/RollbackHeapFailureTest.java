@@ -31,7 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S16 L-1, 255번 후속: 되돌리는 도중 힙 부족이 다시 나도 저장소는 온전하거나 recover 로 온전해진다(주입 시험). */
+/** S16 L-1: even if a heap shortage occurs again during a rollback, the repository stays intact or becomes intact through recover (injection test). */
 class RollbackHeapFailureTest {
     private final List<Path> roots = new ArrayList<>();
 
@@ -56,7 +56,7 @@ class RollbackHeapFailureTest {
         return root;
     }
 
-    /** 덧붙이기 둘, 사본 복원 하나, 새 파일 하나를 가진 트랜잭션. */
+    /** A transaction with two appends, one copy restore and one new file. */
     private static Transaction change(Path root) throws IOException {
         Transaction tx = Transaction.open(RepoLayout.open(root), "commit", List.of(), 0);
         Path store = root.resolve(".hg/store");
@@ -64,7 +64,7 @@ class RollbackHeapFailureTest {
         tx.append("obsstore", "-added".getBytes(StandardCharsets.US_ASCII));
         tx.append("data/new.i", "new".getBytes(StandardCharsets.US_ASCII));
         tx.backup(TxnPaths.STORE, "phaseroots");
-        // 사본은 하드 링크일 수 있으므로 제품처럼 새 파일로 바꿔 끼운다
+        // the copy may be a hard link, so it is swapped for a new file as the product does
         Path next = Files.writeString(store.resolve("phaseroots.next"), "changed");
         Files.move(next, store.resolve("phaseroots"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         return tx;
@@ -137,7 +137,7 @@ class RollbackHeapFailureTest {
         };
     }
 
-    /** 8205: recover 중에 다시 힙 부족이 나도 다음 recover 가 온전하게 만든다. */
+    /** 8205: even if a heap shortage occurs again during recover, the next recover makes the repository intact. */
     @Test
     void recover_중의_두_번째_힙_부족_뒤에도_다음_recover_로_온전해진다() throws Exception {
         int steps = 0;
@@ -167,7 +167,7 @@ class RollbackHeapFailureTest {
         assertThat(steps).isGreaterThanOrEqualTo(6);
     }
 
-    /** 8205: journal 을 읽지 못하면 recover 는 실패하고 아무것도 바꾸지 않으며, 읽을 수 있게 되면 온전해진다. */
+    /** 8205: if the journal cannot be read recover fails and changes nothing, and once it can be read the repository becomes intact. */
     @Test
     void journal_을_읽지_못하는_recover_는_저장소를_바꾸지_않는다() throws Exception {
         Path root = repo();
@@ -187,7 +187,7 @@ class RollbackHeapFailureTest {
         assertThat(store(root)).containsExactlyInAnyOrderEntriesOf(ORIGINAL);
     }
 
-    /** 8205: 게시(commit) 도중의 힙 부족. 저장소는 트랜잭션 전이거나 recover 로 트랜잭션 전이 된다. */
+    /** 8205: a heap shortage during publication (commit). The repository is either before the transaction or returns to it through recover. */
     @Test
     void 게시_도중의_힙_부족_뒤에는_트랜잭션_전_상태가_된다() throws Exception {
         Path root = repo();

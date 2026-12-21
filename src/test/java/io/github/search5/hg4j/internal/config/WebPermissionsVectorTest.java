@@ -30,7 +30,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S03 6절 정답 perms.jsonl.xz 408 설정 x 요청 3개(C-9, C-25~C-31). */
+/** The reference perms.jsonl.xz of S03 section 6: 408 settings times 3 requests each (C-9, C-25 to C-31). */
 class WebPermissionsVectorTest {
     @Test
     void 권한_정답_408경우_1224요청의_상태와_거절_본문이_같다() throws Exception {

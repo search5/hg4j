@@ -31,8 +31,8 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
- * 10002(S02 A-72, A-73): 실제 hg 의 HTTP push 한 요청이 changeset, bookmark, phase 를 함께 바꿔도(marker 를 가진 클라이언트여도 서버는 받지 않는다) rollback 한 번(라이브러리와
- * 실제 {@code hg rollback -f})으로 push 전의 파일로 돌아간다.
+ * 10002 (S02 A-72, A-73): even when a single HTTP push request from a real hg changes changesets, bookmarks and phases together (the server rejects obsolescence markers even from a client that has them), one rollback (by the library and by
+ * a real {@code hg rollback -f}) restores the files to their state before the push.
  */
 class PushRollbackAllPartsTest {
     private static final List<String> EVOLVE = List.of("--config", "experimental.evolution=all");
@@ -66,7 +66,7 @@ class PushRollbackAllPartsTest {
     @Test
     void oneRollbackUndoesAPushThatChangedSeveralThings() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
-        // 서버 설정은 열 때 읽으므로 저장소를 먼저 만들고 연다
+        // server configuration is read at open time, so create the repository first and open it afterwards
         Path work = vectors.SafeFiles.newTempDir("pushrollback-");
         Path repo = work.resolve("r");
         ContainerFx.run(S06Scenes.hg(S06Scenes.HG, work, work,
@@ -86,7 +86,7 @@ class PushRollbackAllPartsTest {
             ok(fx, c, "-R", r, "push", "-B", "bm", fx.url("alice"));
             Map<String, String> before = state(fx.repo);
 
-            // 새 changeset(amend 로 marker), 아래 changeset 의 public 승격, bookmark 이동
+            // a new changeset (an amend that creates an obsolescence marker), promotion of the changeset below it to public, and a bookmark move
             Files.writeString(c.resolve("f"), "two amended\n");
             ok(fx, c, "-R", r, EVOLVE.get(0), EVOLVE.get(1), "commit", "-q", "--amend", "-m", "two amended", "-d", "2 0");
             ok(fx, c, "-R", r, "phase", "--public", "-r", "0");
@@ -97,7 +97,7 @@ class PushRollbackAllPartsTest {
                 assertThat(after.get(key)).as("push 가 바꾼 것: " + key).isNotNull().isNotEqualTo(before.get(key));
             }
 
-            // marker 는 서버가 받지 않는다(S07 R-52)
+            // the server does not accept the obsolescence marker (S07 R-52)
             assertThat(after).doesNotContainKey("store/obsstore");
 
             Path byHg = fx.dir.resolve("byhg");

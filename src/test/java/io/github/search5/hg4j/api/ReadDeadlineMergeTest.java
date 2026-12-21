@@ -41,9 +41,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * {@link ReadDeadlineTest} 와 같은 항목을 병합이 많은 이력에서 본다: 곁가지 둘을 내어 병합하기를
- * 1500 번 되풀이한 4501 개정(병합 1500). 확인 지점마다 느리게 만들어 마감이 반드시 지나게 하고, TIMEOUT 과 부분 결과 없음, 넉넉한 마감과 마감
- * 없음의 결과 동일, 인터럽트의 CANCELLED 를 본다. 주입 자리가 JVM 전체의 값이라 직렬이다.
+ * Runs the same checks as {@link ReadDeadlineTest} on a merge-heavy history: 4501 revisions built by branching twice and merging,
+ * repeated 1500 times (1500 merges). Each checkpoint is slowed so that the deadline is certain to pass, and the test asserts TIMEOUT with no partial result, identical results for a generous deadline and for no deadline,
+ * and CANCELLED on interrupt. It runs serially because the injection point is a JVM-wide value.
  */
 @Tag("serial")
 class ReadDeadlineMergeTest {
@@ -80,7 +80,7 @@ class ReadDeadlineMergeTest {
         HeapInjection.at = name -> {
             if (name.equals("stop.poll") || name.equals("query.trace")) {
                 try {
-                    Thread.sleep(40); // 확인 지점마다 느려져 30ms 마감이 반드시 지난다
+                    Thread.sleep(40); // slows every checkpoint so the 30 ms deadline is certain to pass
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -140,7 +140,7 @@ class ReadDeadlineMergeTest {
         try (Hg hg = open()) {
             NodeId tip = hg.tip().call();
             NodeId first = first(hg, tip);
-            // 곁가지 둘 사이(병합이 아닌 쪽끼리)의 범위: 병합 이력을 가로지르는 계산
+            // range between the two side branches (neither side is the merge): computation that crosses the merge history
             List<io.github.search5.hg4j.model.Changeset> top = hg.log().setStart(tip).call().toBoundedList(6);
             NodeId side = top.get(2).node();
             NodeId other = top.get(3).node();

@@ -29,7 +29,7 @@ import vectors.Hex;
 import vectors.Json;
 import vectors.Vectors;
 
-/** S01 7절, 8절, 10절: hg 없이 확인하는 글 사례(cases.json: changeset 7, manifest 2, filelog 4, colon 6, extra 7). */
+/** S01 sections 7, 8 and 10: text-format cases checked without hg (cases.json: 7 changeset, 2 manifest, 4 filelog, 6 colon and 7 extra cases). */
 class FormatCasesTest {
     private static List<Object> cases(String key) throws IOException {
         return Json.list(Json.map(Json.parse(Vectors.readText(Vectors.file("S01", "cases.json")))).get(key));
@@ -107,7 +107,7 @@ class FormatCasesTest {
         assertThat(cases("extra_decode")).hasSize(7);
     }
 
-    // ---- 명세 문장에서 직접 만든 구현 시험(정답 없음) ----
+    // ---- implementation checks derived directly from the spec text (no reference data) ----
 
     private static ChangesetData cs(String user, long time, int tz) {
         return new ChangesetData("0".repeat(40), user.getBytes(StandardCharsets.UTF_8), time, tz, List.of(), List.of(),
@@ -134,7 +134,7 @@ class FormatCasesTest {
                     () -> ChangesetCodec.serialize(cs("u", 0, tz)));
             assertThat(e.getMessage()).isEqualTo("impossible time zone offset: " + tz);
         }
-        // 경계값은 받는다
+        // boundary values are accepted
         for (long t : new long[] {-2147483648L, 2147483647L}) {
             assertThat(ChangesetCodec.serialize(cs("u", t, -50400))).isNotEmpty();
         }
@@ -182,7 +182,7 @@ class FormatCasesTest {
         assertThat(d.description()).isEqualTo(new byte[] {(byte) 0x80});
     }
 
-    /** 시험용 작은 바이트 이어붙이기. */
+    /** Small byte-array concatenation helper for the tests. */
     private static final class ByteArrayBuilder {
         private final java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
 

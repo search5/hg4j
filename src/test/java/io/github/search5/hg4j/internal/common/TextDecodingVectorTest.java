@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Hex;
 import vectors.Json;
 
-/** S16 2.2: 정답 decode 120건, rawtext 5건과 E-5 의 구현 시험 항목(U-S16-3 A). */
+/** S16 2.2: the 120 reference decode cases, the 5 rawtext cases and the implementation tests for E-5 (U-S16-3 A). */
 class TextDecodingVectorTest {
     private static Charset defaultFallback() {
         return TextDecoding.fallbackCharset(null, w -> {
@@ -78,7 +78,7 @@ class TextDecodingVectorTest {
             assertThat(s).doesNotContain("�");
         }
         assertThat(warnings).isEmpty();
-        // 서로 다른 두 바이트 이름은 서로 다른 이름으로 남는다
+        // two different bytes that cannot be mapped decode to different strings
         Charset ascii = TextDecoding.fallbackCharset("ascii", warnings::add);
         assertThat(TextDecoding.decode(new byte[] {(byte) 0xb1}, ascii))
             .isNotEqualTo(TextDecoding.decode(new byte[] {(byte) 0xb2}, ascii));

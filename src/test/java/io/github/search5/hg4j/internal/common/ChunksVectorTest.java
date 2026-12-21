@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 import vectors.Hex;
 import vectors.Json;
 
-/** S16 6절: 정답 chunks 의 유효 12건, 틀린 6건과 압축 폭탄, 만들기 왕복(Z-1~Z-5). */
+/** S16 section 6: the 12 valid and 6 invalid reference chunks, decompression-bomb protection, and the make/unchunk round trip (Z-1 to Z-5). */
 class ChunksVectorTest {
     @Test
     void 유효한_조각은_같은_내용으로_풀린다() throws Exception {
@@ -55,7 +55,7 @@ class ChunksVectorTest {
                 Chunks.unchunk(Hex.decode(Json.str(c.get("chunk"))), 1L << 30);
                 wrong.add(Json.str(c.get("id")));
             } catch (IOException expected) {
-                // 기대한 오류
+                // expected failure
             }
         }
         assertThat(invalid).hasSize(6);
@@ -101,15 +101,15 @@ class ChunksVectorTest {
             try {
                 Chunks.unchunk(bad, 1 << 20);
             } catch (IOException expected) {
-                // 오류 경로에서도 압축기를 닫는다
+                // the decompressor must also be released on the error path
             }
         }
     }
 
-    /** Z-1: 알려진 취약 판의 libzstd 를 쓰지 않는다. 최소 판은 libzstd 1.6.0(CVE-2026-124851 이 1.5.1~1.5.7 에 영향; D3b). */
+    /** Z-1: a libzstd version with a known vulnerability must not be used. The minimum version is libzstd 1.6.0 (CVE-2026-124851 affects 1.5.1 to 1.5.7; D3b). */
     @Test
     void 실행_중인_libzstd_판이_최소_판_이상이다() {
-        // zstd-jni 의 판 글 "1.6.0-1" 은 묶음에 든 libzstd 의 판(1.6.0)과 JNI 의 보정 번호이다.
+        // The zstd-jni version string "1.6.0-1" is the bundled libzstd version (1.6.0) followed by the JNI binding's revision number.
         String[] p = com.github.luben.zstd.util.ZstdVersion.VERSION.split("[.-]");
         long v = Long.parseLong(p[0]) * 10_000L + Long.parseLong(p[1]) * 100L + Long.parseLong(p[2]);
         assertThat(v).as("zstd-jni %s", com.github.luben.zstd.util.ZstdVersion.VERSION).isGreaterThanOrEqualTo(10600L);

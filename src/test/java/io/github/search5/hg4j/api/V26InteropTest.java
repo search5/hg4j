@@ -60,13 +60,15 @@ import vectors.Json;
 import vectors.SafeFiles;
 
 /**
- * V26: 실제 hg(Python 7.2 와 Rust 7.2.4)와 이 라이브러리의 상호 운용 대표 사례. 방향 둘: (가) 실제 hg 가 만든 저장소를 우리가
- * 읽는다(S01 읽기 형식 다섯, exp-compression-zstd 포함; S02 hg 가 죽어 남긴 journal 의 recover 와 hg 가 쓴 undo 의 rollback; S03 hgrc
- * 문법), (나) 우리가 만든 저장소를 실제 hg 가 읽는다(S01 형식 넷, exp-compression-zstd 제외, S03 셸 훅의 환경).
+ * V26: representative cases of interoperation between real hg (Python 7.2 and Rust 7.2.4) and this library, in two directions: (a)
+ * this library reads repositories made by real hg (five S01 read formats, including exp-compression-zstd; S02 recover of a journal
+ * left by a dead hg and rollback of an undo written by hg; S03 hgrc syntax), (b) real hg reads repositories made by this library (four
+ * S01 formats, excluding exp-compression-zstd; the S03 shell hook environment).
  *
- * <p>실제 hg 의 결과와 hg 가 만든 저장소의 {@code .hg} 바이트는 {@link HgRecording} 으로 녹화해 평소에는 hg 를 부르지 않고 재생한다
- * ({@code src/test/resources/hg-recordings/v26-interop*.jsonl.xz}). (나)의 녹화 키는 우리가 쓴 {@code .hg} 바이트의 SHA-256 을 대본에 넣으므로
- * 우리 쓰기 바이트가 바뀌면 그 장면만 실제 hg 로 다시 돈다. 재녹화: {@code HG4J_HG_LIVE=1}.
+ * <p>Results of real hg and the {@code .hg} bytes of repositories it makes are recorded with {@link HgRecording} and normally replayed
+ * without calling hg ({@code src/test/resources/hg-recordings/v26-interop*.jsonl.xz}). The recording key for (b) puts the SHA-256 of
+ * the {@code .hg} bytes we wrote into the script, so if the bytes we write change, only that scene runs against real hg again.
+ * Re-record with {@code HG4J_HG_LIVE=1}.
  */
 @Tag("slow")
 class V26InteropTest {
@@ -83,7 +85,7 @@ class V26InteropTest {
         return r;
     }
 
-    // ---------- 도구 ----------
+    // ---------- helpers ----------
 
     record Res(int rc, byte[] out, String err) {
         String text() {
@@ -137,7 +139,7 @@ class V26InteropTest {
         return OpenOptions.defaults().environment(HgEnvironment.builder().environmentVariables(e).build());
     }
 
-    /** {@code .hg} 의 파일과 심볼릭 링크를 녹화 값으로(캐시와 dirstate 는 뺀다. keepUndo 가 아니면 undo 도 뺀다). */
+    /** Records the files and symlinks of {@code .hg} as recorded values (excluding caches and dirstate, and excluding undo unless keepUndo). */
     private static Map<String, Object> pack(Path repo, boolean keepUndo) throws IOException {
         Map<String, Object> m = new TreeMap<>();
         Path hgdir = repo.resolve(".hg");
@@ -159,8 +161,9 @@ class V26InteropTest {
     }
 
     /**
-     * hg 가 실행마다 바꾸는 값을 녹화 전에 고정한다(CHECK 에서 같은 저장소가 같은 값이 되게): fncache 줄 순서(정렬), Rust 의 지속 nodemap 파일 이름과
-     * docket 의 uid(0), 잠금 심볼릭 링크 {@code 호스트:프로세스번호}(호스트는 HOST, 번호는 0).
+     * Pins values that hg changes on every run before recording (so that the same repository gives the same values under CHECK):
+     * fncache line order (sorted), Rust's persistent nodemap file names and the uid in the docket (0), and the lock symlink {@code
+     * host:pid} (host becomes HOST, pid becomes 0).
      */
     private static Map<String, Object> normalizeTree(Map<String, Object> tree) {
         Map<String, byte[]> files = new TreeMap<>();
@@ -194,7 +197,7 @@ class V26InteropTest {
         }
     }
 
-    /** 우리 쓰기 바이트의 지문(녹화 키에 넣는다). */
+    /** Fingerprint of the bytes we wrote (goes into the recording key). */
     private static String digestOf(Path repo) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         for (Map.Entry<String, Object> e : pack(repo, false).entrySet()) {
@@ -203,7 +206,7 @@ class V26InteropTest {
         return HexFormat.of().formatHex(md.digest());
     }
 
-    /** 저장소 폴더 안 store 파일의 SHA-256(잠금, journal, undo, 캐시는 뺀다). */
+    /** SHA-256 of the store files in the repository folder (excluding lock, journal, undo and caches). */
     private static Map<String, Object> storeDigests(Path repo) throws Exception {
         Map<String, Object> m = new TreeMap<>();
         Path store = repo.resolve(".hg/store");
@@ -211,7 +214,7 @@ class V26InteropTest {
             for (Path p : (Iterable<Path>) s::iterator) {
                 String rel = store.relativize(p).toString();
                 if (!Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS) || rel.contains("undo") || rel.startsWith("journal")
-                        || rel.startsWith("lock") || rel.contains("nodemap") || rel.matches(".*\\.nd?")) { // 지속 nodemap 의 docket 과 데이터는 uid 가 실행마다 다르다
+                        || rel.startsWith("lock") || rel.contains("nodemap") || rel.matches(".*\\.nd?")) { // the docket and data of a persistent nodemap carry a uid that differs on every run
                     continue;
                 }
                 m.put(rel, sha256(Files.readAllBytes(p)));
@@ -220,9 +223,9 @@ class V26InteropTest {
         return m;
     }
 
-    // ---------- (가) S01: hg 가 만든 저장소를 우리가 읽는다 ----------
+    // ---------- (a) S01: this library reads a repository made by hg ----------
 
-    /** 만들기 대본: 줄 하나가 한 걸음. W 파일 쓰기, X 실행 권한, L 심볼릭 링크, D 지우기, H hg 명령. */
+    /** Build script: one line per step. W writes a file, X sets the execute bit, L makes a symlink, D deletes, H runs an hg command. */
     private static List<String> buildSteps() {
         List<String> s = new ArrayList<>(List.of(
                 "W|a.txt|text:a1:40", "W|dir/B.TXT|str:upper\\n", "W|sp ace.txt|str:space\\n", "W|dir.d/x|str:dird\\n",
@@ -306,7 +309,7 @@ class V26InteropTest {
         };
     }
 
-    /** 실제 hg 가 저장소를 읽은 관찰: log 줄, manifest 줄, 개정별 파일 내용 SHA-1, verify. */
+    /** Observation of real hg reading the repository: log lines, manifest lines, SHA-1 of file contents per revision, verify. */
     private static Map<String, Object> hgObserve(String bin, Path repo) throws Exception {
         Map<String, Object> o = new LinkedHashMap<>();
         Res log = hg(bin, repo, "log", "-T", "{node}|{p1.node}|{p2.node}|{branch}|{author}|{date|hgdate}|{join(files,\",\")}|{desc}\\n");
@@ -340,7 +343,7 @@ class V26InteropTest {
         return o;
     }
 
-    /** 우리가 같은 저장소를 읽은 것을 hgObserve 와 같은 모양으로. */
+    /** What this library observes when reading the same repository, in the same shape as hgObserve. */
     private static Map<String, Object> ourObserve(Path repo) throws Exception {
         Map<String, Object> o = new LinkedHashMap<>();
         List<Object> lines = new ArrayList<>();
@@ -432,9 +435,9 @@ class V26InteropTest {
         assertThat(r.mismatches()).isEmpty();
     }
 
-    // ---------- (나) S01: 우리가 만든 저장소를 실제 hg 가 읽는다 ----------
+    // ---------- (b) S01: real hg reads a repository made by this library ----------
 
-    /** 순수 파이썬 hg 는 persistent-nodemap 저장소를 열지 못하고 abort 한다(빠른 구현이 없다는 안내). Rust 판만 대조한다. */
+    /** Pure-Python hg cannot open a persistent-nodemap repository and aborts (with a notice that there is no fast implementation). Only the Rust build is compared. */
     private static void pythonCannotUseNodemap(HgRecording r, String which) throws Exception {
         Map<String, Object> got = r.obtain("S01-py-nodemap-abort", "S01 python hg 의 persistent-nodemap: init --config format.use-persistent-nodemap=yes; log", () -> {
             Path tmp = SafeFiles.newTempDir("v26n");
@@ -473,7 +476,7 @@ class V26InteropTest {
         return c;
     }
 
-    /** 우리가 쓴다. 쓴 내용의 기대 SHA-1 을 돌려준다({@code 노드:경로}). */
+    /** Writes with this library. Returns the expected SHA-1 of what was written ({@code node:path}). */
     private static Map<String, Object> ourBuild(Path repo, String fmt) throws Exception {
         Map<String, Object> expect = new TreeMap<>();
         Map<String, byte[]> state = new TreeMap<>();
@@ -732,7 +735,7 @@ class V26InteropTest {
                 for (String k : KEYS) {
                     int dot = k.indexOf('.', k.equals("Mixed Section.Key") || k.equals("mixed section.key") ? 0 : 0);
                     String v = h.config().get(k.substring(0, dot), k.substring(dot + 1));
-                    String ours = v == null ? "unset" : "=" + v.replace("\n", "\\n") + "\n"; // hg config 는 여러 줄 값의 줄바꿈을 \\n 글자로 보인다
+                    String ours = v == null ? "unset" : "=" + v.replace("\n", "\\n") + "\n"; // hg config shows newlines in multi-line values as the characters \\n
                     if (!ours.equals(got.get(k))) {
                         diffs.add("[" + k + "] hg=" + got.get(k).toString().replace("\n", "\\n") + " ours=" + ours.replace("\n", "\\n"));
                     }
@@ -742,7 +745,7 @@ class V26InteropTest {
         } finally {
             SafeFiles.deleteTree(tmp);
         }
-        // 깨진 줄(공백으로 시작하는 줄이 연속 줄이 아닌 자리): 두 쪽 모두 같은 줄 번호와 글로 거절한다
+        // malformed line (a line starting with whitespace where it is not a continuation line): both sides refuse with the same line number and text
         String bad = "[ui]\nml = line one\n\n  after blank\n";
         Map<String, Object> err = r.obtain("S03-hgrc-bad-continuation", "S03 hgrc 깨진 연속 줄\n" + bad + "\nhg config ui.ml", () -> {
             Path t2 = SafeFiles.newTempDir("v26e");
@@ -753,7 +756,7 @@ class V26InteropTest {
                 Res c = hg(bin(which), repo, Map.of("HGRCPATH", t2.resolve("rc").toString()), "config", "ui.ml");
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("rc", (long) c.rc());
-                m.put("err", (c.err() + c.text()).replace(t2.toString(), "$D")); // 임시 경로는 실행마다 다르다
+                m.put("err", (c.err() + c.text()).replace(t2.toString(), "$D")); // the temporary path differs on every run
                 return m;
             } finally {
                 SafeFiles.deleteTree(t2);
@@ -790,7 +793,7 @@ class V26InteropTest {
         for (String l : text.lines().toList()) {
             String s = l.replace(repo.toRealPath().toString(), "<repo>").replaceAll("HG_TXNID=TXN:[0-9a-f]+", "HG_TXNID=<txn>");
             if (s.contains("HG_PHASES_MOVED=") || s.startsWith("commit.v: HG_TXN")) {
-                continue; // 라이브러리 호출과 CLI 의 알려진 차이, 순서도 비교하지 않는다
+                continue; // known difference between library calls and the CLI; the order is not compared either
             }
             out.add(s);
         }

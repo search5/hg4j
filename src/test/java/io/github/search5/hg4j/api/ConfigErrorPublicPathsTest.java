@@ -31,7 +31,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S03 C-12 범위: 설정을 (다시) 읽다 CONFIG 오류가 나는 모든 공개 경로의 글에 서버의 전체 경로가 실리지 않는다. */
+/** S03 C-12 scope: on every public path where reading (or re-reading) the configuration fails with a CONFIG error, the message does not contain the full server path. */
 class ConfigErrorPublicPathsTest {
     private static OpenOptions options(Map<String, String> env) {
         return OpenOptions.defaults().environment(HgEnvironment.builder().environmentVariables(env)
@@ -59,25 +59,25 @@ class ConfigErrorPublicPathsTest {
             Map<String, String> clean = Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin");
             Files.writeString(broken.resolve(".hg/hgrc"), "[a[b]\n");
 
-            // 교환 명령의 원본 열기(로컬 pull)
+            // opening the source of an exchange command (local pull)
             try (Hg hg = Hg.open(basic, options(clean))) {
                 assertNoPath(() -> hg.pull().setSource(broken.toString()).call(), root, "pull 의 원본");
-                // 번들 대상 저장소 열기
+                // opening the destination repository of a bundle
                 assertNoPath(() -> hg.bundle().setDestinationPath(broken).setOutput(root.resolve("x.hg")).call(), root, "bundle 의 대상");
-                // 설정을 쓴 뒤 다시 읽는 길
+                // the path that re-reads the configuration after writing it
                 Files.writeString(basic.resolve(".hg/hgrc"), "[a[b]\n");
                 assertNoPath(() -> hg.configure().setValue("ui", "quiet", "true").call(), root,
                         "configure");
             }
             Files.writeString(basic.resolve(".hg/hgrc"), "");
 
-            // init: 사용자 설정 파일(HGRCPATH)의 오류
+            // init: an error in the user configuration file (HGRCPATH)
             Path rc = root.resolve("user.rc");
             Files.writeString(rc, "[a[b]\n");
             assertNoPath(() -> Hg.init().setDirectory(root.resolve("fresh")).setOptions(options(Map.of("HGRCPATH", rc.toString(),
                     "PATH", "/usr/bin:/bin"))).call(), root, "init");
 
-            // fork: 원본을 연 뒤 대상을 열 때 읽는 설정의 오류
+            // fork: an error in the configuration read when opening the destination after the source was opened
             Path rc2 = root.resolve("late.rc");
             Files.writeString(rc2, "");
             try (Hg hg = Hg.open(basic, options(Map.of("HGRCPATH", rc2.toString(), "PATH", "/usr/bin:/bin")))) {

@@ -25,7 +25,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
-/** Bdiff 명세 8절의 {@code large/} 정답 10개(창 30000줄의 양쪽, 인기 줄 상한 양쪽, 33000줄 무작위): 블록 목록이 원소 하나하나 같아야 한다. */
+/** The ten {@code large/} reference cases of section 8 of the Bdiff spec (both sides of the 30000-line window, both sides of the popular-line limit, and a 33000-line random case): the block lists must match element by element. */
 class BdiffLargeVectorTest {
     @Test
     void largeCases() throws Exception {

@@ -34,17 +34,17 @@ import vectors.Hex;
 import vectors.SafeFiles;
 
 /**
- * 큰 파일 하나가 든 저장소에서 bundle 과 stream 을 쓴다(S04 12.3 의 big, E-66, E-68): {@code -Xmx256m} 에서 384 조각(조각 하나는 1,157,056 바이트라 모두 약 424 MiB)
- * 개정을 힙에 올리지 않고 보내고, 실제 hg 가 받아 같은 changeset 이 된다.
+ * Writes a bundle and a stream clone from a repository holding one large file (S04 12.3 "big", E-66, E-68): on {@code -Xmx256m} the 384 pieces
+ * (1,157,056 bytes each, about 424 MiB in all) of that revision are sent without loading it into the heap, and a real hg reads the output back to the same changeset.
  */
 @Tag("heavy")
 class ExchangeWriterHeavyTest {
-    /** 1,157,056 바이트(약 1.1 MiB)의 조각 하나. 시험의 크기 단위이며 정확히 1 MiB 가 아니다. */
+    /** One piece of 1,157,056 bytes (about 1.1 MiB), the size unit of these tests; it is not exactly 1 MiB. */
     private static byte[] pattern(int i) {
         return String.format("%08d line of a big revision\n", i).repeat(36158).getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    /** {@code pieces} 개의 조각(조각 하나는 1,157,056 바이트)으로 이은 파일 하나를 한 개정으로 커밋한 저장소를 만든다. */
+    /** Creates a repository with one commit that adds a single file made of {@code pieces} concatenated pieces (1,157,056 bytes each). */
     private static Path bigRepo(Path dir, int pieces) throws Exception {
         Path repo = dir.resolve("repo");
         TestHg.Out init = TestHg.run(dir, "init", repo.toString(), "--config", "format.use-persistent-nodemap=false");
@@ -93,7 +93,7 @@ class ExchangeWriterHeavyTest {
                 StreamClone.writeBundle(layout, Compression.NONE, o, 0);
             }
             assertHgReads(dir, repo, s, node);
-            // wire stream_out 도 같은 힙에서 흘려 쓴다
+            // the wire {@code stream_out} response is also streamed on the same heap
             long[] count = {0};
             StreamClone.streamOut(layout, new OutputStream() {
                 @Override
@@ -157,14 +157,14 @@ class ExchangeWriterHeavyTest {
             org.assertj.core.api.Assertions.assertThatThrownBy(
                     () -> BundleMaker.write(layout, spec, List.of(Hex.decode(node)), n -> 1, failing))
                     .isInstanceOf(IOException.class);
-            // 이미 나간 바이트는 끝 표시가 없어 받는 쪽이 잘림으로 거절한다
+            // the bytes already sent lack an end marker, so a reader rejects them as truncated
             BundleReader r = BundleReader.open(new java.io.ByteArrayInputStream(got.toByteArray()), ExchangeLimits.defaults());
             Part p = r.nextPart();
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
                 p.payload().readAllBytes();
                 r.nextPart();
             }).isInstanceOf(BundleException.class);
-            // 파일로 만들다 실패하면 임시 파일이 남지 않는다
+            // a failure while writing to a file leaves no temporary file behind
             Path target = dir.resolve("never.hg");
             Files.setPosixFilePermissions(dir, java.util.EnumSet.of(java.nio.file.attribute.PosixFilePermission.OWNER_READ,
                     java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE));

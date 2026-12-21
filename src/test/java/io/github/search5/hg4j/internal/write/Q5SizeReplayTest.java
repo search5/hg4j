@@ -30,8 +30,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 Q-5 합격 재생: 정답 저장소 {@code chains-*} 의 개정을 같은 순서로 새 저장소에 더해, revlog 마다 후보 크기
- * ({@code .i} 와 {@code .d} 의 합) {@code <= hg x 1.25 + 4096}, 합계 {@code <= hg 합 x 1.10 + 4096} 인지 본다.
+ * S01 Q-5 acceptance replay: replays the revisions of each reference repository {@code chains-*} into a fresh repository in the
+ * same order, then checks the stored size of every revlog (the sum of its {@code .i} and {@code .d} files) against
+ * {@code <= hg x 1.25 + 4096}, and the repository total against {@code <= hg total x 1.10 + 4096}. Tagged {@code slow}.
  */
 @Tag("slow")
 @Order(7)

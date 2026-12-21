@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * pull 로 받는 이름도 wire 수신과 같이 개정 지정으로 읽힐 수 있으면 만들거나 옮기지 않는다. hg 7.2 는
- * 모두 받는다(로컬, ssh pull 관찰 2026-12-08). 보안 근거(이름 혼동)로 더 엄격하다.
+ * Bookmark names received by pull are, as with wire reception, neither created nor moved when they can be read as a revision specifier. hg 7.2 accepts all of them
+ * (observed with local and ssh pull), so this is stricter, for the security reason of avoiding name confusion.
  */
 class PullBookmarkNameTest {
     @Test
@@ -68,8 +68,8 @@ class PullBookmarkNameTest {
     }
 
     /**
-     * 545번 10205, 10206(B-57b): 건너뛰는 이름을 {@code -B} 로 지정해도 그 이름만 건너뛰고 pull 은 성공한다(받을 changeset 은
-     * 그 bookmark 의 것). 로컬 경로와 http 원격이 같다.
+     * B-57b: even when a skipped name is requested with {@code -B}, only that name is skipped and the pull succeeds (the changesets to receive are those of
+     * that bookmark). A local path and an http remote behave the same.
      */
     @Test
     void aRequestedNameThatIsSkippedStillSelectsItsChangesets() throws Exception {

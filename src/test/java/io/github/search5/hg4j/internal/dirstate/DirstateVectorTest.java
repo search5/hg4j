@@ -34,7 +34,7 @@ import vectors.Json;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S01 14절: dirstate v1, v2 읽기(정답 dirstate 22건)와 손상 처리(F-83), 파일이 없는 경우(F-80). */
+/** S01 section 14: reading dirstate v1 and v2 (22 reference dirstates), handling of corruption (F-83) and of a missing file (F-80). */
 class DirstateVectorTest {
     private static String describe(Path repo) throws IOException {
         RepoLayout l = RepoLayout.open(repo);

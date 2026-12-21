@@ -52,7 +52,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 G-16~G-19 의 남은 장면: LFS 로 저장된 standin 의 원격 교환, graft, squash, 병합, {@code verify}. */
+/** S09 G-16 to G-19 scenes: remote exchange of standins stored through LFS, graft, squash, merge and {@code verify}. */
 class LfsStandinRemoteTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -153,7 +153,7 @@ class LfsStandinRemoteTest {
         pullOverHttp(true);
     }
 
-    /** SSH 원본의 pull: standin 객체(LFS)는 따로 준 {@code lfs.url}(HTTP)에서, large file 은 SSH 로 받는다. */
+    /** Pull from an SSH source: the standin object (LFS) comes from a separately configured {@code lfs.url} (HTTP), while the large file arrives over SSH. */
     @Test
     void sshPullCarriesBothObjects() throws Exception {
         Path dst = repo("sshpulled");

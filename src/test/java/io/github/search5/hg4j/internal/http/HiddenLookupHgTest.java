@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** S11 R-5a, S10 B-67: 감춘 개정을 {@code x} 접두와 그냥 접두로 묻는 wire {@code lookup} 의 답(SSH, HTTP)을 hg 와 견준다. */
+/** S11 R-5a, S10 B-67: compares the wire {@code lookup} answers (SSH and HTTP) for a hidden revision, queried by an {@code x}-prefixed and a plain prefix, with those of real hg. */
 @Tag("serial")
 class HiddenLookupHgTest {
     private static String hg(Path dir, String... args) throws Exception {

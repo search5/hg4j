@@ -53,7 +53,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** AUD-B2c: S10 의 규칙 문장과 코드를 한 줄씩 대조하며 찾은 어긋남. */
+/** AUD-B2c: mismatches found by comparing the S10 rule statements with the code line by line. */
 class AudB2cS10Test {
     private Path dir;
     private Path repo;
@@ -101,7 +101,7 @@ class AudB2cS10Test {
         return s.getBytes(StandardCharsets.UTF_8);
     }
 
-    /** B-57(2026-12-08): pushkey 명령으로도 개정 지정으로 읽히는 이름은 만들거나 옮기지 않고, 지우기는 받는다. */
+    /** B-57: through the pushkey command too, a name that can be read as a revision specifier is neither created nor moved, while deletion is accepted. */
     @Test
     void thePushkeyCommandRefusesNamesThatReadAsRevisions() throws Exception {
         for (String name : new String[] {"tip", ".", "null", "a:b", "5", "-1"}) {
@@ -114,7 +114,7 @@ class AudB2cS10Test {
         assertThat(bookmarks()).isEmpty();
     }
 
-    /** B-59a, B-90: 잠금을 기다린 사이 다른 쓰기가 같은 값으로 바꿨으면 c = new 이므로 답은 1 이다. */
+    /** B-59a, B-90: if another write changed the value to the same one while waiting for the lock, then c = new, so the answer is 1. */
     @Test
     void aPhasePushkeyThatLosesTheRaceToTheSameValueAnswersTrue() throws Exception {
         RepoLayout layout = open().layout();
@@ -135,7 +135,7 @@ class AudB2cS10Test {
         assertThat(answer.get(60, TimeUnit.SECONDS)).isTrue();
     }
 
-    /** D-1: pushkey 파트도 서버가 보여 주는 범위 밖(hidden)의 phase 는 바꾸지 않는다. */
+    /** D-1: a pushkey part also does not change the phase of a changeset outside the range the server exposes (hidden). */
     @Test
     void thePushkeyPartDoesNotPublishAHiddenChangeset() throws Exception {
         assertThat(hg("update", "-q", "-r", "0").rc()).isZero();
@@ -163,7 +163,7 @@ class AudB2cS10Test {
                 new ByteArrayInputStream(out.toByteArray()))).bodyBytes(), StandardCharsets.ISO_8859_1);
     }
 
-    /** D-1 (phase-heads 파트): 숨긴 draft 는 public 으로 만들 수 없고, 답은 없는 node 와 같다(hg 7.2 는 public 으로 만든다). */
+    /** D-1 (phase-heads part): a hidden draft cannot be made public and the answer is the same as for a nonexistent node (hg 7.2 makes it public). */
     @Test
     void thePhaseHeadsPartDoesNotPublishAHiddenChangeset() throws Exception {
         assertThat(hg("update", "-q", "-r", "0").rc()).isZero();
@@ -175,14 +175,14 @@ class AudB2cS10Test {
         assertThat(Files.readAllBytes(repo.resolve(".hg/store/phaseroots"))).isEqualTo(before);
     }
 
-    /** 보이는 draft 의 public 이동은 그대로 된다. */
+    /** Moving a visible draft to public works as before. */
     @Test
     void thePhaseHeadsPartStillPublishesAVisibleDraft() throws Exception {
         assertThat(phaseHeadsPush(c1, 0)).doesNotContain("ERROR");
         assertThat(hg("log", "-r", c1, "-T", "{phase}").out()).isEqualTo("public");
     }
 
-    /** secret 항목은 증명이 없으면 없는 node 와 같은 답이다(기존 규칙). */
+    /** A secret entry without proof gets the same answer as a nonexistent node (the existing rule). */
     @Test
     void thePhaseHeadsPartHidesAnUnprovenSecretLikeAMissingNode() throws Exception {
         assertThat(hg("phase", "-s", "-f", "-r", "1").rc()).isZero();
@@ -198,7 +198,7 @@ class AudB2cS10Test {
         return b.array();
     }
 
-    /** B-70: 파일이 0, 1바이트면 판 바이트가 무엇이든 marker 없음(실제 hg 7.2 도 같다). */
+    /** B-70: a file of 0 or 1 byte has no markers whatever the version byte is (real hg 7.2 behaves the same). */
     @Test
     void aOneByteObsstoreHasNoMarkers() throws Exception {
         Path f = dir.resolve("obsstore");
@@ -208,7 +208,7 @@ class AudB2cS10Test {
         assertThatThrownBy(() -> ObsStore.read(f)).hasMessageContaining("unknown version 5");
     }
 
-    /** B-74: journal 이 있으면 journal 에 적힌 obsstore 길이까지만 읽는다. 그 안의 손상과 journal 없는 잘림은 오류다. */
+    /** B-74: when a journal exists, only the obsstore length recorded in the journal is read; damage within that range, and truncation without a journal, are errors. */
     @Test
     void anObsstoreBeingWrittenIsReadUpToTheJournaledLength() throws Exception {
         Path f = dir.resolve("obsstore");
@@ -227,13 +227,13 @@ class AudB2cS10Test {
         assertThat(ObsStore.read(f)).isEmpty();
     }
 
-    /** B-40: 한 이름에 금지 문자가 여럿이면 표의 차례(: NUL 줄바꿈)로 알린다(실제 hg 7.2). */
+    /** B-40: when one name contains several forbidden characters, the report follows the table order (: NUL newline), as in real hg 7.2. */
     @Test
     void theColonIsReportedBeforeALineBreak() {
         assertThatThrownBy(() -> BookmarkWriter.checkName(utf8("a\nb:c"), null)).hasMessage("':' cannot be used in a name");
     }
 
-    /** B-13: 없는 것(secret 을 명시 없이 가리킨 것 포함)의 글은 {@code unknown revision '<글>'}. */
+    /** B-13: the text for something that does not exist (including a secret changeset referred to without being named explicitly) is {@code unknown revision '<text>'}. */
     @Test
     void anUnknownPhaseTargetIsNamed() throws Exception {
         String absent = "12".repeat(20);
@@ -241,7 +241,7 @@ class AudB2cS10Test {
                 .hasMessage("unknown revision '" + absent + "'");
     }
 
-    /** B-7: 커밋이 쓰는 phaseroots 도 번호 오름차순의 최소 root 이고 모르는 node 의 줄은 사라진다(B-3). */
+    /** B-7: the phaseroots written by a commit are also the minimal roots in ascending revision order, and a line for an unknown node disappears (B-3). */
     @Test
     void aCommitRewritesPhaserootsInOrder() throws Exception {
         assertThat(hg("phase", "-p", "-r", "0").rc()).isZero();
@@ -257,7 +257,7 @@ class AudB2cS10Test {
         assertThat(Files.readString(repo.resolve(".hg/store/phaseroots"))).isEqualTo("1 " + node + "\n2 " + c1 + "\n");
     }
 
-    /** B-110, B-111: 몸이 제외 대상인 갈라진 이름은 fork 에도 복사하지 않는다. */
+    /** B-110, B-111: a diverged name whose body is an excluded target is not copied into a fork either. */
     @Test
     void forkLeavesOutDivergentNamesOfAnExcludedBody() throws Exception {
         assertThat(hg("phase", "-p", "-r", "1").rc()).isZero();
@@ -271,7 +271,7 @@ class AudB2cS10Test {
         assertThat(Files.readString(forked.resolve(".hg/bookmarks"))).isEqualTo(c0 + " keep\n");
     }
 
-    /** B-52, B-54: 원격이 갈라진 이름을 보내와도 받아 오지 않는다(로컬 경로 pull 과 같게). */
+    /** B-52, B-54: diverged names sent by the remote are not fetched (same as pull from a local path). */
     @Test
     void aDivergentNameFromARemoteIsNotTaken() throws Exception {
         HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

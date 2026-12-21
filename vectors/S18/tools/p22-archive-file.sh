@@ -1,4 +1,4 @@
-# archive 의 .hg_archival.txt 내용 (가려진 개정에서만 되는 부분).
+# Content of archive's .hg_archival.txt (the part that only works on hidden revisions).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; fresh
 rm -rf $B/arc; mkdir $B/arc
 for r in 2 3 32; do

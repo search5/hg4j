@@ -39,7 +39,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 재감사 2차 ② 보강: S14/S01 F-40, F-42(파일 없는 커밋의 manifest), S16 E-3, E-10(환경 변수를 읽지 않음), S16 C-2(위험한 경로의 거절 글).
+ * Gap-filling tests for S14/S01 F-40 and F-42 (the manifest of a commit without files), S16 E-3 and E-10 (environment variables are not read),
+ * and S16 C-2 (dangerous paths are rejected).
  */
 class S14S16EnvGapTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -76,10 +77,10 @@ class S14S16EnvGapTest {
                         .addChange(put("a", "a\n")).call().node();
                 String m1 = manifestOf(repo, 1);
                 assertThat(m1).isNotEqualTo("0".repeat(40));
-                // F-42: 바뀐 파일이 없는 커밋(allow-empty)은 새 manifest 개정 없이 부모의 manifest node
+                // F-42: a commit with no changed files (allow-empty) reuses the parent's manifest node without creating a manifest revision
                 hg.commit().setParent(new ParentSpec.Node(a)).setUser(USER).setMessage("same").setDate(WHEN).setAllowEmpty(true).call();
                 assertThat(manifestOf(repo, 2)).isEqualTo(m1);
-                // F-40: 부모가 있는 상태에서 파일을 모두 지우면 빈 manifest 의 실제 개정(0 이 아님)
+                // F-40: deleting every file while a parent exists yields a real empty-manifest revision (not the all-zero node)
                 NodeId c = hg.tip().call();
                 hg.commit().setParent(new ParentSpec.Node(c)).setUser(USER).setMessage("rm").setDate(WHEN)
                         .addChange(new FileChange.Delete(io.github.search5.hg4j.RepoPath.of("a"))).call();

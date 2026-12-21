@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * symlink 가 낀 graft 와 squash 를 <b>실제로 커밋</b>하고 결과의 manifest(파일 개정 node 와 표시)와 파일 목록을 실제 hg 와
- * 견준다. hg 의 squash 대응은 작업 사본 병합 뒤 부모를 하나로 둔 커밋이다.
+ * Actually <b>commits</b> a graft and a squash involving symlinks and compares the resulting manifest (file-revision nodes and flags) and file list with real hg.
+ * The hg counterpart of squash is a commit with a single parent made after a working-copy merge.
  */
 class SymlinkGraftSquashHgTest {
     private static final OffsetDateTime WHEN = OffsetDateTime.of(1970, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
@@ -54,7 +54,7 @@ class SymlinkGraftSquashHgTest {
         return out.strip();
     }
 
-    /** 이름, 뿌리, 원본(theirs) 쪽 변경, 받는(ours) 쪽 변경. */
+    /** Name, root, change on the source (theirs) side, and change on the receiving (ours) side. */
     private static final String[][] SCENES = {
         {"대상 바꿈", "link a p", "link b p", "echo o > o"},
         {"파일이 symlink 로", "plain text p", "link b p", "echo o > o"},
@@ -89,7 +89,7 @@ class SymlinkGraftSquashHgTest {
                             + "hg log -r 1 -T '{node} '; hg log -r 2 -T '{node}'").split(" ");
                     String run = kind.equals("graft") ? "hg graft -q --tool :fail -r 1 </dev/null >/dev/null 2>&1"
                             : "hg merge -q --tool :fail -r 1 </dev/null >/dev/null 2>&1 && hg debugsetparents . && hg commit -q -m s -d '0 0'";
-                    // hg 가 충돌로 멈추면 빈 글
+                    // empty content when hg stops on a conflict
                     String theirNode = sh(dir, "hg up -q -C -r 2; if " + run + "; then hg log -r tip -T '{node}'; fi");
                     String want = theirNode.isEmpty() ? "커밋 없음" : shape(dir, theirNode);
                     sh(dir, "rm -rf .hg/graftstate .hg/merge; hg up -q -C null");

@@ -37,15 +37,17 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 17.3(재생기 밖): 같은 JVM 에서 병합이 동시에 돌아도 결과가 틀리지 않는다. 서로 다른 저장소 넷에서 동시에, 한 저장소에서 서로 다른 쌍 넷을 동시에(저장소
- * 잠금이 차례로 세운다), 한 저장소에서 같은 쌍을 동시에(새로 쓴 쪽과 이미 있던 개정을 답한 쪽, node 는 같다, X-10). 모두 실제 hg {@code verify} 가 깨끗하다.
+ * S13 17.3 (outside the replayer): results stay correct when merges run concurrently in one JVM. Four different repositories at
+ * the same time, four different pairs in one repository at the same time (the repository lock serializes them), and the same pair in one
+ * repository at the same time (one call writes the revision and another answers with the revision that already existed, with the same node; X-10).
+ * Every result passes a real hg {@code verify} cleanly.
  */
 @Tag("slow")
 class MergeConcurrencyTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
 
-    /** 뿌리 하나에서 갈라진 head {@code pairs * 2} 개: 쌍 i 의 두 head 는 서로 다른 파일 {@code f<i>a}, {@code f<i>b} 를 더한다. 반환: 쌍마다 {ours, theirs}. */
+    /** {@code pairs * 2} heads forked from one root: the two heads of pair i add different files {@code f<i>a} and {@code f<i>b}. Returns {ours, theirs} for each pair. */
     private static List<String[]> heads(Hg hg, int pairs) throws Exception {
         String base = MergeV21RulesTest.commit(hg, new ParentSpec.Root(), "base", "base.txt", "0\n");
         List<String[]> out = new ArrayList<>();
@@ -129,7 +131,7 @@ class MergeConcurrencyTest {
             }
         }
         assertThat(MergePublicApiTest.hg(work.resolve("r"), "verify", "-q")).endsWith("#0");
-        // 병합 개정 넷이 모두 있다: 뿌리 1 + head 8 + 병합 4
+        // all four merge revisions exist: 1 root + 8 heads + 4 merges
         assertThat(MergePublicApiTest.hg(work.resolve("r"), "log", "-T", "x")).isEqualTo("xxxxxxxxxxxxx#0");
         SafeFiles.deleteTree(work);
     }

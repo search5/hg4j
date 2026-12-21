@@ -28,8 +28,13 @@ import org.junit.jupiter.api.Test;
 import org.tukaani.xz.LZMA2Options;
 import org.tukaani.xz.XZOutputStream;
 
+/**
+ * Tests of {@link TarXz}: extraction of files, directories and links, pax long paths, refusal of dangerous entries without
+ * writing outside the destination, and extraction of a real reference bundle. Tar archives are built in memory by a small
+ * helper that writes ustar and pax headers.
+ */
 class TarXzTest {
-    /** 시험용 tar 만들기(ustar + pax). */
+    /** Test helper that builds tar archives (ustar plus pax headers). */
     private static final class Tar {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
 
@@ -109,6 +114,7 @@ class TarXzTest {
         return len + body;
     }
 
+    /** Files, folders, a dangling symbolic link and a hard link are extracted, and the hard link shares the file with its target. */
     @Test
     void 파일_폴더_링크를_푼다() throws Exception {
         Path work = SafeFiles.newTempDir("tx-");
@@ -123,6 +129,7 @@ class TarXzTest {
         SafeFiles.deleteTree(work);
     }
 
+    /** A path longer than the ustar name field, given in a pax header, is honored. */
     @Test
     void pax_긴_경로를_읽는다() throws Exception {
         String longName = "d/" + "x".repeat(150) + ".txt";
@@ -135,6 +142,7 @@ class TarXzTest {
         SafeFiles.deleteTree(work);
     }
 
+    /** Entries that escape the destination (parent paths, absolute paths, writes through a symlink, hard links outside) are rejected with {@link IOException} and nothing is written outside. */
     @Test
     void 위험한_항목은_거절하고_밖에_쓰지_않는다() throws Exception {
         Path work = SafeFiles.newTempDir("tx-");
@@ -158,6 +166,7 @@ class TarXzTest {
         SafeFiles.deleteTree(work);
     }
 
+    /** The real S16 reference bundle extracts to the expected 370 entries. */
     @Test
     void 정답_묶음을_푼다() throws Exception {
         Path work = SafeFiles.newTempDir("tx-");

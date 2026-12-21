@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S16 Z-4, L-1: 작게 압축돼 수백 MiB 로 풀리는 저장 조각을 12개 스레드가 읽어도 손상 오류로 끝난다(-Xmx256m). */
+/** S16 Z-4, L-1: stored chunks that compress small but inflate to hundreds of MiB end in a corruption error even when 12 threads read them (-Xmx256m). */
 @Tag("heavy")
 class CompressionBombHeavyTest {
     private static final int BOMB = 300 << 20;

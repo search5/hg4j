@@ -25,9 +25,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Bdiff 명세 10절의 성능 조건(실제 hg 와의 시간비 1.5 배는 hg 의 줄 맞춤 함수를 직접 부르는 측정이 필요해 여기서 하지 않고
- * 절대 시간만 본다): 20만 줄 첫 호출 2초 안, 같은 줄 10만 개 1초 안, 100만 줄 두 글 호출의 할당 200 MB 이하.
- * 태그 measure(기본 test 에서 빠짐; {@code gradlew measureTest --tests '*BdiffPerfTest'}), 표는 표준 출력.
+ * The performance conditions of section 10 of the Bdiff spec. The 1.5 times time ratio against real hg would require measuring hg's line-matching function directly, so it is not checked here
+ * and only absolute times are: the first call on 200,000 lines within 2 seconds, 100,000 identical lines within 1 second, and at most 200 MB allocated by a call on two texts of one million lines.
+ * Tagged measure (excluded from the default test run; run {@code gradlew measureTest --tests '*BdiffPerfTest'}); the table goes to standard output.
  */
 class BdiffPerfTest {
     private static byte[] lines(int n, int changeEvery, long seed, boolean unrelated) {

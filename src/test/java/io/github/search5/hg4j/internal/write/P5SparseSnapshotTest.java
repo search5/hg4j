@@ -29,10 +29,14 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 8.5 P-5(중간 스냅샷, 시험 항목): 정답 저장소 {@code chains-*} 에는 중간 스냅샷(바탕이 부모가 아닌 delta)이 없어서, 큰 변경과
- * 오래된 개정에서 갈라지는 가지를 섞은 파일 이력(개정 200개)을 실제 hg 7.2 로 만들고(sparse-revlog 기본), 그 revlog 를 같은 순서로
- * 이 라이브러리에 더해 저장 크기를 견준다. 합격은 Q-5 의 기준(revlog 마다 hg x 1.25 + 4096 이하); 중간 스냅샷의 수는 진행 지표로
- * 표준 출력에 낸다.
+ * S01 8.5 P-5 (intermediate snapshots, implementation test item): compares the stored size of a sparse-revlog built by a real hg 7.2
+ * with the same history replayed into this library. Requires {@code hg}; the test is skipped otherwise. Tagged {@code slow}.
+ * <p>
+ * The reference repositories {@code chains-*} contain no intermediate snapshots (deltas whose base is not a parent), so this
+ * test builds its own 200-revision file history that mixes large edits with branches forking from much older revisions. The
+ * resulting revlog is added revision by revision, in the same order, through the library. The pass criterion is the Q-5 rule
+ * (each revlog at most hg x 1.25 + 4096 bytes, total at most hg x 1.10 + 4096); the number of intermediate snapshots is only
+ * printed to standard output as a progress indicator.
  */
 @Tag("slow")
 @Order(6)
@@ -58,6 +62,7 @@ class P5SparseSnapshotTest {
         return n;
     }
 
+    /** A history that produces intermediate snapshots is stored at roughly the size hg produces. */
     @Test
     void 중간_스냅샷이_생기는_이력의_저장_크기가_hg_와_비슷하다() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

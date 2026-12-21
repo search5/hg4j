@@ -25,7 +25,7 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 실제 hg 가 만든 조각 수가 많은 delta(작은 줄이 많이 지워지고 바뀌는 글)가 압축 해제 상한에 걸리지 않는다. */
+/** A delta made by real hg with many fragments (many small lines erased and changed) does not hit the decompression limit. */
 class ManySmallLinesDeltaHgTest {
     @Test
     void 작은_줄이_많이_지워지는_개정들을_모두_읽는다() throws Exception {
@@ -41,12 +41,12 @@ class ManySmallLinesDeltaHgTest {
                 big.append((char) ('a' + rnd.nextInt(26))).append('\n');
             }
             versions[0] = big.toString();
-            versions[1] = everyOtherLine(versions[0]); // 줄 하나 걸러 지움
+            versions[1] = everyOtherLine(versions[0]); // erase every other line
             versions[2] = everyOtherLine(versions[1]);
-            versions[3] = versions[2].replace("a\n", "\n"); // 많은 자리를 한 바이트씩
-            versions[4] = "x\n"; // 거의 전부 지움
+            versions[3] = versions[2].replace("a\n", "\n"); // change many places by one byte each
+            versions[4] = "x\n"; // erase almost everything
             versions[5] = versions[0];
-            versions[6] = ""; // 빈 글
+            versions[6] = ""; // empty text
             for (int i = 0; i < versions.length; i++) {
                 Files.writeString(repo.resolve("f"), versions[i]);
                 assertThat(TestHg.run(repo, "commit", "-A", "-q", "-m", "c" + i).rc()).isZero();

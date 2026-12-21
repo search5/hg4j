@@ -42,15 +42,18 @@ import vectors.Json;
 import vectors.SafeFiles;
 
 /**
- * 복사 추적(S13 7절: R-2a 이름 고리, R-17 criss-cross, R-13 이동 대 복사, R-20 폴더 이동)을 실제 hg(블랙박스)의 같은 입력 결과와 견준다.
- * 각 장면은 작은 셸 대본으로 저장소를 만들고 책갈피 {@code ours}, {@code theirs} 를 두 head 에 건다. 양쪽 방향으로 hg 의 {@code merge} 를
- * 복사본에서 돌려 충돌 목록, 삭제 대 수정, 작업 폴더의 파일과 내용을 얻고, 이 라이브러리의 tree 병합 계산과 견준다.
- * 실제 hg 는 환경 변수 {@code COPYTRACK_HG}(기본 /usr/bin/hg)로 바꿀 수 있다(Rust 판 시험용).
+ * Compares copy tracking (S13 section 7: R-2a name rings, R-17 criss-cross, R-13 move vs copy, R-20 folder moves) with the
+ * result of a real hg (black box) on the same input. Each scene builds a repository with a small shell script and puts the
+ * bookmarks {@code ours} and {@code theirs} on the two heads. In both directions hg's {@code merge} runs on a copy to obtain
+ * the conflict list, delete-vs-modify conflicts, and the files and contents of the working folder, which are compared with the
+ * tree merge computation of this library. The real hg can be replaced with the environment variable {@code COPYTRACK_HG}
+ * (default /usr/bin/hg), for example to test the Rust version.
  *
- * <p>정답 녹화: 평소에는 {@code src/test/resources/hg-recordings/copytrack-differential.jsonl.xz} 의 녹화(hg 가 만든 저장소 사진과 두 방향의 결과)를
- * 재생한다. 모드와 키는 {@link HgRecording}({@code HG4J_HG_LIVE=1} 재녹화, {@code HG4J_HG_CHECK=1} 실제 hg 와 확인).
+ * <p>Reference recording: normally the recording in {@code src/test/resources/hg-recordings/copytrack-differential.jsonl.xz}
+ * (a snapshot of the repository hg built and the results of both directions) is replayed. Modes and keys are described in
+ * {@link HgRecording} ({@code HG4J_HG_LIVE=1} re-records, {@code HG4J_HG_CHECK=1} verifies against a real hg).
  */
-@Tag("slow") // 실제 hg 로 돌리면 80초 안팎(녹화 재생은 몇 초): slowTest 가 모아 병렬로 돌린다(BUILD.md)
+@Tag("slow") // about 80 seconds against a real hg (a few seconds when replaying recordings); the slowTest task collects and runs these in parallel (BUILD.md)
 class CopyTrackHgDifferentialTest {
     private static final String PRELUDE = """
             export HGRCPATH= HGUSER=t LC_ALL=C.UTF-8
@@ -63,7 +66,7 @@ class CopyTrackHgDifferentialTest {
             hg init .
             """;
 
-    /** 장면 이름과 대본. 대본 끝에서 {@code tag ours N}, {@code tag theirs M} 을 부른다. */
+    /** A scene name and its script. The script ends by calling {@code tag ours N} and {@code tag theirs M}. */
     record Scene(String name, String script) {}
 
     private static final List<Scene> SCENES = List.of(
@@ -152,7 +155,7 @@ class CopyTrackHgDifferentialTest {
                     tag ours 1; tag theirs 2
                     """));
 
-    /** criss-cross(R-17): 두 기준 P, Q 를 서로 병합한 두 head 에서 이쪽이 OLD 를 NEW 로 옮기고 저쪽이 OLD 를 고친다. */
+    /** Criss-cross (R-17): on two heads that merged the two bases P and Q into each other, this side moves OLD to NEW and the other side edits OLD. */
     private static List<Scene> crissCross() {
         String[][] names = {{"a", "b"}, {"b", "a"}, {"d/a", "e/a"}};
         String[][] shapes = {
@@ -179,8 +182,8 @@ class CopyTrackHgDifferentialTest {
     }
 
     /**
-     * 기준이 셋인 criss-cross: 세 갈래 P, Q, S 를 순서만 다르게 모두 병합한 두 head 위에서 이쪽은 폴더 {@code d} 를
-     * 옮기고(또는 파일 하나를 옮기고) 저쪽은 따라가야 할 파일을 고친다.
+     * Criss-cross with three bases: on two heads that merged the three branches P, Q and S in different orders, this side moves
+     * the folder {@code d} (or a single file) and the other side edits a file that has to be followed.
      */
     private static List<Scene> threeBases() {
         String[][] shapes = {
@@ -215,12 +218,12 @@ class CopyTrackHgDifferentialTest {
 
     @Test
     void 기준이_셋인_폴더_이동_criss_cross_가_실제_hg_와_같다() throws Exception {
-        // three-copied-dir: 우리는 따라간 d/a 도 삭제 대 수정 충돌로 남긴다(잃는 글 없음)
+        // three-copied-dir: ours also leaves the followed d/a as a delete-vs-modify conflict (no text is lost)
         check("copytrack-three-bases", threeBases().stream().filter(s -> !s.name().equals("three-copied-dir")).toList());
     }
 
     private record Outcome(boolean abort, TreeSet<String> unresolved, TreeSet<String> del, TreeMap<String, String> files) {
-        /** 녹화에 쓰는 모양(JSON 값만). 재생과 실제 실행이 이 모양을 거쳐 같은 비교 코드로 들어간다. */
+        /** The shape stored in recordings (JSON values only). Replay and live runs both go through this shape into the same comparison code. */
         Map<String, Object> toData() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("abort", abort);
@@ -248,7 +251,7 @@ class CopyTrackHgDifferentialTest {
 
     private static final Pattern DEL = Pattern.compile("file '([^']+)' was deleted in");
 
-    /** 대본을 돌리고 한 방향의 hg 병합 결과를 읽는다. */
+    /** Reads the hg merge result of one direction after the script has run. */
     private static Outcome read(Path dir, String name) throws Exception {
         String out = Files.readString(dir.resolve(name + ".out"));
         TreeSet<String> unresolved = new TreeSet<>();
@@ -270,7 +273,7 @@ class CopyTrackHgDifferentialTest {
         return new Outcome(out.contains("abort:"), unresolved, del, files);
     }
 
-    /** hg 에 시키는 셸 대본 전체(녹화 키의 해시가 이 글 전체에서 나온다). */
+    /** The complete shell script given to hg (the hash of the recording key derives from this whole text). */
     private static String fullScript(Scene s) {
         return "set -e\nmkdir -p \"$D/repo\"; cd \"$D/repo\"\n" + PRELUDE + s.script() + """
                 cd "$D"
@@ -296,7 +299,7 @@ class CopyTrackHgDifferentialTest {
         assertThat(p.waitFor()).as("대본 %s: %s", s.name(), log).isZero();
     }
 
-    /** 라이브러리 계산 결과를 hg 의 결과와 같은 모양으로 견주어 다른 점을 돌려준다(같으면 null). */
+    /** Compares the library's computation with hg's result in the same shape and returns the differences ({@code null} when equal). */
     private static String compare(Path repoDir, boolean forward, Outcome hg) throws Exception {
         OpenRepo repo = OpenRepo.open(repoDir, HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
         RepoState st = RepoState.of(repo);
@@ -380,7 +383,7 @@ class CopyTrackHgDifferentialTest {
         throw new IllegalStateException("책갈피 없음 " + name);
     }
 
-    /** 장면 하나를 실제 hg 로 돌려 관찰 값(저장소 사진과 두 방향의 결과)을 만든다. */
+    /** Runs one scene on a real hg and builds the observed values (the repository snapshot and the results of both directions). */
     private static Map<String, Object> runLive(Scene s) throws Exception {
         Path dir = SafeFiles.newTempDir("ct");
         try {
@@ -396,7 +399,7 @@ class CopyTrackHgDifferentialTest {
     }
 
     /**
-     * 폴더 이동과 파일 이름 바꾸기, 복사, 고치기, 지우기, 더하기가 겹치는 무작위 장면. 씨앗이 정해져 있어 같은 장면이 나온다.
+     * Random scenes mixing folder moves, file renames, copies, edits, removals and additions. The seeds are fixed, so the same scenes are produced every time.
      */
     private static List<Scene> randomFolderMoves(int count) {
         String[] ops = {
@@ -423,8 +426,8 @@ class CopyTrackHgDifferentialTest {
     }
 
     /**
-     * 두 기준을 서로 병합한 두 head(criss-cross) 위의 무작위 장면. 이름 사슬(여러 changeset 의 잇단 이름 바꾸기)과
-     * 폴더 이동이 섞인다.
+     * Random scenes on two heads that merged two bases into each other (criss-cross). They mix name chains (successive renames
+     * over several changesets) and folder moves.
      */
     private static List<Scene> randomCrissCross(int count) {
         String[] ops = {"mv d e", "mv d/a x", "mv x x2", "mv x2 x3", "mv o o2", "mv o2 d/o3", "cp d/a d/a2", "edit d/a", "edit d/b", "edit x",
@@ -477,14 +480,14 @@ class CopyTrackHgDifferentialTest {
 
     @Test
     void 무작위_criss_cross_장면이_실제_hg_와_같다() throws Exception {
-        // cross-26: [hg 의 버그, 따르지 않음] 병합 방향에 따라 이름을 바꾼 원본의 수정이 사라진다(S13 R-21b)
+        // cross-26: [hg defect, not followed] depending on the merge direction the edit of a renamed source disappears (S13 R-21b)
         check("copytrack-crisscross", randomCrissCross(Integer.getInteger("copytrack.cross", 120)).stream()
                 .filter(s -> !s.name().equals("cross-26")).toList());
     }
 
     /**
-     * 새 폴더 이름이 옛 폴더의 앞(c)뒤(e)이고, 새 경로가 상대에게도 있거나 없는 장면(한 기준과 두 기준). 이쪽이 {@code XX} 를, 옮긴 쪽이
-     * {@code OO} 를 쓴다.
+     * Scenes where the new folder name sorts before (c) or after (e) the old folder, and the new path exists or not on the other
+     * side (one base and two bases). This side writes {@code XX} and the side that moved the folder writes {@code OO}.
      */
     private static List<Scene> folderOverlaps() {
         List<Scene> all = new ArrayList<>();
@@ -506,7 +509,7 @@ class CopyTrackHgDifferentialTest {
     }
 
     /**
-     * [hg 의 버그, 따르지 않음] hg 가 한쪽의 수정을 충돌 없이 버리거나, 새 폴더 이름의 순서에 따라 결과가 뒤바뀌는 장면(S13 R-24a, R-21b).
+     * [hg defect, not followed] scenes where hg drops one side's edit without a conflict, or where the result flips with the order of the new folder names (S13 R-24a, R-21b).
      */
     private static final java.util.Set<String> HG_LOSES_EDITS = java.util.Set.of("folder-c-1-criss", "folder-c-2-single", "folder-c-3-criss",
             "folder-c-7-criss", "folder-c-8-single", "folder-c-9-criss", "folder-e-11-criss", "folder-e-12-single",
@@ -524,13 +527,13 @@ class CopyTrackHgDifferentialTest {
     }
 
     /**
-     * S13 R-24a 보충: 기준이 둘이고 이쪽의 폴더 이동이 이름 따라가기로 이미 성립하면, 저쪽의 옛 파일이 한 기준의 글
-     * 그대로여도 "지운 채"가 아니라 다른 기준의 "저쪽 가져옴"으로 남는다.
+     * S13 R-24a addendum: with two bases, when this side's folder move already holds through name following, the other side's old
+     * file is reported as "taken from theirs" by the other base, not as "left deleted", even if one base has it unchanged.
      */
     @Test
     void 이름을_따라간_폴더_이동은_저쪽의_되돌린_글을_지우지_않는다() throws Exception {
         List<Scene> all = new ArrayList<>();
-        // 글(KEY)을 바꿔 두 기준의 changeset node 순서를 섞는다
+        // change the text (KEY) to shuffle the changeset node order of the two bases
         for (int key = 1; key <= 5; key++) {
             for (String more : new String[] {"", "text > d/q; "}) {
                 all.add(new Scene("cross-follow-" + key + (more.isEmpty() ? "" : "-two"), "mkdir d; text > d/c; " + more + "c base\n"
@@ -542,20 +545,20 @@ class CopyTrackHgDifferentialTest {
     }
 
     /**
-     * hg 의 충돌 여부가 두 기준의 changeset node 순서에 달린 모양. 서버는 순서와 무관하게 같은 결과를 내고
-     * 저쪽의 글이 사라지지 않는다(S13 R-24a 뒤의 criss-cross 줄).
+     * Shapes where whether hg reports a conflict depends on the changeset node order of the two bases. The server gives the same
+     * result regardless of the order and the other side's text does not disappear (the criss-cross line after S13 R-24a).
      */
     @Test
     void hg_의_충돌이_기준_node_순서에_달린_모양은_늘_같은_결과다() throws Exception {
         record Shaped(String name, String base, String left, String right, String ours, String theirs, String conflicts, String files) {}
         List<Shaped> shapes = List.of(
-                // 66: 한 기준에는 l 이 없고 다른 기준의 글과 같은 l 을 이쪽이 다시 만든다
+                // 66: one base lacks l, and this side recreates l with the same text as the other base
                 new Shaped("re-added", "echo t > l; echo t > g", "hg rm -q l", "echo zKEY > z", "hg mv -q g l; c x", "echo y > y; c y",
                         "[]", "[k, l, y, z]"),
-                // 89: 한 기준은 d/c 를 e 로 따라가고, 다른 기준에서는 저쪽 d/c 의 글이 그대로다(글은 e 에 있다)
+                // 89: one base follows d/c to e, while in the other base the other side's d/c text is unchanged (the text is in e)
                 new Shaped("reverted-source", "mkdir d; echo t > d/c", "echo u > d/c", "echo zKEY > e",
                         "hg rm -q e; c t; hg mv -q d/c e; c x", "hg rm -q e; echo v > d/c; c v; echo t > d/c; c y", "[](|[e])", "[e, k]"),
-                // 49: 한 기준은 삭제, 다른 기준은 삭제 대 수정. 늘 충돌로 드러낸다
+                // 49: one base deletes, the other base has a delete-vs-modify; always surfaced as a conflict
                 new Shaped("moved-away", "echo g > l", "echo E > e", "echo t > l; echo zKEY > z", "hg rm -q e; c x",
                         "hg rm -q e; c t; hg mv -q l e; c y", "[e, l]", "[e, k, l, z]"));
         HgRecording rec = HgRecording.open("copytrack-nodeorder", hgBin());
@@ -573,7 +576,7 @@ class CopyTrackHgDifferentialTest {
                     HgRecording.restoreRepo(Json.map(data.get("repo")), dir.resolve("repo"));
                     hgAnswers.add(Outcome.fromData(Json.map(data.get("fwd"))).unresolved().toString());
                     String got = shapeOf(dir.resolve("repo"));
-                    // conflicts 의 "(|..)" 는 hg 처럼 node 가 작은 기준을 따르는 새 이름 e 의 충돌 여부
+                    // the "(|..)" in conflicts is whether the new name e conflicts; like hg, it follows the base with the smaller node
                     int end = got.indexOf(']') + 1;
                     if (!got.substring(0, end).matches(java.util.regex.Pattern.quote(sh.conflicts().replace("(|[e])", ""))
                             + (sh.conflicts().contains("(|") ? "|\\[e\\]" : "")) || !got.substring(end + 1).equals(sh.files())) {
@@ -590,7 +593,7 @@ class CopyTrackHgDifferentialTest {
         assertThat(rec.mismatches()).as("녹화와 실제 hg 가 다른 장면").isEmpty();
     }
 
-    /** ours 로 theirs 를 병합한 계산의 "충돌 경로 결과 파일". */
+    /** The "conflict paths and result files" of the computation that merges theirs into ours. */
     private static String shapeOf(Path repoDir) throws Exception {
         OpenRepo repo = OpenRepo.open(repoDir, HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
         RepoState st = RepoState.of(repo);
@@ -639,8 +642,9 @@ class CopyTrackHgDifferentialTest {
     }
 
     /**
-     * {@code b} 가 양쪽에 있는 이름 바꿈. {@code lostFwd}, {@code lostRev} 는 hg 가 충돌 없이 버려서 서버가 {@code delete}
-     * 충돌로 남기는 경로(없으면 null: hg 와 같다). ours 는 {@code a} 를 옮긴 쪽, theirs 는 {@code a} 에 RIGHT 를 쓴 쪽이다.
+     * A rename where {@code b} exists on both sides. {@code lostFwd} and {@code lostRev} are the paths that hg drops without a
+     * conflict and the server keeps as a {@code delete} conflict (null when the server agrees with hg). ours is the side that moved
+     * {@code a}; theirs is the side that wrote RIGHT into {@code a}.
      */
     private record Kept(Scene scene, String lostFwd, String lostRev, List<String> marks) {}
 
@@ -700,7 +704,7 @@ class CopyTrackHgDifferentialTest {
                         bad.add(where + err);
                     }
                     if (s.name().startsWith("flag-only") && lost != null) {
-                        // 저쪽이 바꾼 실행 표시가 남는 항목에 있어야 한다
+                        // the executable flag changed by theirs must be on the kept entry
                         assertThat(flagOf(dir.resolve("repo"), fwd, lost)).as(where).isEqualTo("x");
                     }
                     for (String mark : k.marks()) {
@@ -739,7 +743,7 @@ class CopyTrackHgDifferentialTest {
         return new String(f.read(f.manifest(bookmarkRev(repoDir, bookmark, st)).get(path)), StandardCharsets.ISO_8859_1);
     }
 
-    /** 저쪽 head 를 이쪽 head 위에 graft 한 계산의 파일 글(기준은 두 head 의 최저 공통 조상 가운데 첫째). */
+    /** The file texts of a computation that grafts the other head onto this head (the base is the first of the lowest common ancestors of the two heads). */
     private static String graftTexts(Path repoDir, boolean forward) throws Exception {
         OpenRepo repo = OpenRepo.open(repoDir, HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
         RepoState st = RepoState.of(repo);
@@ -747,13 +751,13 @@ class CopyTrackHgDifferentialTest {
         TreeMerge tm = new TreeMerge(f, TreeMergeVectorTest.options(repo, false));
         int dest = bookmarkRev(repoDir, forward ? "ours" : "theirs", st);
         int src = bookmarkRev(repoDir, forward ? "theirs" : "ours", st);
-        // recreated 장면은 두 커밋이라 첫 부모 대신 갈라진 지점이 기준이어야 수정이 원본의 것이 된다
+        // the recreated scene has two commits, so the fork point rather than the first parent must be the base for the edit to belong to the original
         int base = TreeMerge.lowestCommonAncestors(st.revlog(), dest, src).get(0);
         Plan plan = tm.merge(f.manifest(dest), f.manifest(src), List.of(base), dest, src);
         return texts(tm, plan);
     }
 
-    /** 병합 결과의 모든 파일 글(그대로인 것, 바뀐 것, 충돌에 남는 것). */
+    /** All file texts of a merge result (unchanged, changed, and those kept in conflicts). */
     private static String resultTexts(Path repoDir, boolean forward) throws Exception {
         OpenRepo repo = OpenRepo.open(repoDir, HgEnvironment.builder().environmentVariables(Map.of("HGRCPATH", "", "PATH", "/usr/bin:/bin")).build());
         RepoState st = RepoState.of(repo);
@@ -777,7 +781,7 @@ class CopyTrackHgDifferentialTest {
         return all.toString();
     }
 
-    /** 두 head P(1), Q(2)를 서로 병합해 책갈피 m1, m2 를 건다. */
+    /** Merges the two heads P(1) and Q(2) into each other and puts the bookmarks m1 and m2. */
     private static String mergeBoth() {
         StringBuilder s = new StringBuilder();
         for (String[] m : new String[][] {{"1", "2", "m1"}, {"2", "1", "m2"}}) {

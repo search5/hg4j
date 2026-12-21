@@ -27,10 +27,16 @@ import org.bouncycastle.openpgp.PGPSignatureGenerator;
 import org.bouncycastle.openpgp.PGPSignatureSubpacketGenerator;
 import org.junit.jupiter.api.Test;
 
-/** S12 V-11 재감사(2차) ② 공백: 이름과 값이 있는 notation(종류 20)이 critical 이면 hashed, unhashed 어디서든 서명은 bad 이고 critical 이 아니면 good. */
-@SuppressWarnings("deprecation") // 시험 도구(KeyForge 와 같음)
+/**
+ * S12 V-11 gap: a signature with a named notation that has a value (subpacket type 20) is bad when the notation is
+ * critical, in either the hashed or the unhashed area, and good when it is not critical.
+ */
+@SuppressWarnings("deprecation") // test helper (same as KeyForge)
 class SigNotationGapTest {
-    /** 사람이 읽는 notation: 플래그 4바이트(0x80), 이름 길이 2, 값 길이 2, 이름, 값. */
+    /**
+     * Human-readable notation: 4 flag bytes (0x80), 2-byte name length, 2-byte value length, then the name and the
+     * value.
+     */
     private static byte[] namedNotation() {
         byte[] name = "owner@example.org".getBytes(StandardCharsets.UTF_8);
         byte[] value = "hg4j".getBytes(StandardCharsets.UTF_8);

@@ -31,7 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import vectors.SafeFiles;
 
-/** 훅 시험 도구: 임시 저장소 폴더, hgrc 글에서 설정 만들기, 훅을 돌려 출력을 모으기. */
+/** Hook test helper: a temporary repository folder, building a configuration from hgrc text, and running hooks while collecting their output. */
 final class HookFixture implements AutoCloseable {
     final Path dir;
     final Path repo;
@@ -63,7 +63,7 @@ final class HookFixture implements AutoCloseable {
         return runner(config(hgrc), null);
     }
 
-    /** 훅을 돌린 결과와 모인 출력. */
+    /** The result of running hooks together with the output they produced. */
     record Ran(HookResult result, String output) {}
 
     Ran run(HookRunner r, String type, Map<String, String> env) throws java.io.IOException {
@@ -81,7 +81,7 @@ final class HookFixture implements AutoCloseable {
         SafeFiles.deleteTree(dir);
     }
 
-    /** 시험용 Java 훅 문맥. 저장소는 주지 않는다. */
+    /** Java hook context for tests. It provides no repository. */
     static HookContext context(HookPoint point, Map<String, String> env) {
         Map<String, String> copy = new LinkedHashMap<>(env);
         return new HookContext() {

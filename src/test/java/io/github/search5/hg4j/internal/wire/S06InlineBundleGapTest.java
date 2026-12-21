@@ -26,7 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
-/** S06 T-54e 의 재감사(2차) ② 공백: 자동 생성한 bundle 을 두 전송에서 manifest 의 peer-bundle-cache 줄과 inline 명령으로 낸다. */
+/** S06 T-54e audit gap: an automatically generated bundle is served over two transports through the peer-bundle-cache line of the manifest and the inline command. */
 class S06InlineBundleGapTest {
     private static boolean endsWith(byte[] whole, byte[] tail) {
         if (whole.length < tail.length) {
@@ -57,7 +57,7 @@ class S06InlineBundleGapTest {
                 assertThat(g.kind()).as(t.name()).isNotEqualTo("fail");
                 assertThat(endsWith(g.data(), file)).as(t.name() + ": 파일 바이트가 그대로 실린다").isTrue();
             }
-            // 새 bundle 이 올라오면서 지워진 옛 파일을 요청하면 fail
+            // Requesting an old file that was deleted when a new bundle was uploaded gives fail
             Path cached = f.repo.resolve(".hg/bundle-cache").resolve(name);
             Files.delete(cached);
             for (WireRequest.Transport t : new WireRequest.Transport[] {WireRequest.Transport.HTTP, WireRequest.Transport.SSH}) {

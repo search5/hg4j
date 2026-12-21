@@ -41,8 +41,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 서버 수신 경로(HTTP, SSH 가 부르는 {@link PushReceiver})의 잠금 대기 중 취소: 다른 쓰기가 저장소 잠금을 쥔 동안
- * 요청의 취소 확인이 참이 되면 대기 한도(기본 600초)를 채우지 않고 곧 거절로 끝나고 저장소는 그대로다. 시간을 재므로 직렬이다.
+ * Cancellation while waiting for the store lock on the server receive path ({@link PushReceiver}, used by both HTTP and SSH).
+ * While another writer holds the repository lock, once the request's cancellation check turns true the receiver stops waiting
+ * (it does not run out the default 600-second limit), finishes with a rejection, and leaves the repository unchanged.
+ * Requires a real {@code hg} to build the bundle and verify the result. It measures elapsed time, so it runs serially.
  */
 @Tag("serial")
 @SuppressWarnings("try")
@@ -70,7 +72,7 @@ class PushReceiverCancelTest {
         return out.toByteArray();
     }
 
-    /** 잠금을 다른 스레드에서 쥔다(같은 스레드는 다시 들어가 얻으므로). 닫으면 놓는다. */
+    /** Holds the lock on another thread (the same thread would re-enter and acquire it again); closing releases it. */
     private static final class Holder implements AutoCloseable {
         private final java.util.concurrent.CountDownLatch have = new java.util.concurrent.CountDownLatch(1);
         private final java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);

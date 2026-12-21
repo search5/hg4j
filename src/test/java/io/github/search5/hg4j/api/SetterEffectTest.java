@@ -35,7 +35,7 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * 호출 시험이 없던 setter 의 <b>효과</b> 확인(경로 필터, 담기와 빼기 패턴, 원래 바이트 경로). 호출 도달은 {@code SetterReachTest}.
+ * Checks the <b>effect</b> of setters that no other test calls directly (path filters, include and exclude patterns, raw byte paths). That the setters are reachable at all is covered by {@code SetterReachTest}.
  */
 class SetterEffectTest {
     private static Hg hg;
@@ -124,7 +124,7 @@ class SetterEffectTest {
                 .as("아무것도 안 남으면 거절").isInstanceOf(io.github.search5.hg4j.errors.HgRejectedException.class);
     }
 
-    /** {@code CommitCommand.setClose}: extra close=1 인 커밋이 branch 를 닫는다(C-32). 닫힌 branch 는 기본 목록에서 빠지고 setIncludeClosed 로 보인다. */
+    /** {@code CommitCommand.setClose}: a commit with extra close=1 closes the branch (C-32). A closed branch drops out of the default listing and shows up with setIncludeClosed. */
     @Test
     void commitCloseClosesTheBranch() throws Exception {
         Path dir = work.resolve("closing");

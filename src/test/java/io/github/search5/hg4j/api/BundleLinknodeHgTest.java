@@ -30,8 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * S04 E-35a, E-34: manifest 와 파일 개정의 linkrev 가 담지 않는 changeset 을 가리킬 때 bundle 의 linknode 가 담는
- * changeset 인지, 같은 입력의 hg bundle 과 항목(node, 부모, linknode)을 견준다. delta base 는 고르기가 자유라(C-2) 견주지 않는다.
+ * S04 E-35a, E-34: when the linkrev of a manifest or file revision points to a changeset that the bundle does not contain, checks that the linknode in the bundle is a contained
+ * changeset, by comparing entries (node, parents, linknode) with an hg bundle of the same input. The delta base is not compared because its choice is free (C-2).
  */
 class BundleLinknodeHgTest {
 
@@ -41,7 +41,7 @@ class BundleLinknodeHgTest {
         return o.out().trim();
     }
 
-    /** {@code debugbundle --all} 의 delta 줄(들여쓰기 뒤 node p1 p2 cs deltabase ...)에서 앞 네 칸만 남긴다. */
+    /** Keeps only the first four columns of the delta lines of {@code debugbundle --all} (after the indentation: node p1 p2 cs deltabase ...). */
     private static List<String> entries(Path dir, Path bundle) throws Exception {
         List<String> out = new ArrayList<>();
         String section = "";

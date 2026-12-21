@@ -35,11 +35,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3-23 의 남은 부분: batch 가 아닌 명령별 답({@code heads}, {@code known}). 실제 hg 클라이언트는 batch 광고를
- * 서버가 빼도 batch 로만 보내(두 판 관찰) 명령별 답을 관찰할 수 없다. 그래서 비교는 간접이다: 실제 hg 가 batch 안의 답으로 받은 같은 글
- * (S08ResponseShapesTest 의 관찰: 40자 16진이 아니면 오류, 빈 heads 는 변경 없음, known 은 너그럽게, 대문자와 중복은 받음, 모르는 head 는 오류)에
- * 대한 결과(성패, 받은 개정, verify)를, batch 광고가 없는 서버에서 명령별로 같은 글을 받는 이 라이브러리의 결과와 견준다. 같은 글이
- * 답으로 읽혀야 하므로 두 경로의 해석이 같아야 한다. {@code known} 의 답은 batch 안에서는 {@code ;} 뒤에 오고 단독 명령에서는 몸통 전체다.
+ * The remaining part of read-rule candidate R3-23: the per-command answers for commands outside batch ({@code heads}, {@code known}). The real hg client
+ * sends only {@code batch} even when the server omits the batch advertisement (observed in both builds), so per-command answers cannot be observed directly. The comparison is therefore indirect:
+ * the outcome (success or failure, fetched revisions, verify) of the same text when real hg receives it as an answer inside a batch (observations in S08ResponseShapesTest: anything other than
+ * 40 hex digits is an error, an empty heads means no changes, known is lenient, uppercase and duplicates are accepted, an unknown head is an error) is compared with the outcome of this library
+ * receiving the same text per command from a server without the batch advertisement. Both paths must interpret the same text the same way as an answer. Inside a batch the answer of
+ * {@code known} follows a {@code ;}, while as a standalone command it is the whole body.
  */
 class NonBatchAnswerShapesHgTest {
     private static Path work;
@@ -103,7 +104,7 @@ class NonBatchAnswerShapesHgTest {
         return observe(dst, ok);
     }
 
-    /** {heads 답, known 답}. known 답이 null 이면 서버의 진짜 답. */
+    /** {heads answer, known answer}. A null known answer means the server's real answer. */
     private static Map<String, String[]> cases() {
         Map<String, String[]> m = new LinkedHashMap<>();
         m.put("heads-garbage", new String[] {"zzzz\n", "1"});
@@ -154,7 +155,7 @@ class NonBatchAnswerShapesHgTest {
                 System.err.println(e.getKey() + " cmds=" + proxy.cmds);
             }
             System.err.println(e.getKey() + " hg=" + h + " ours=" + o);
-            // R-40c(2026-12-08): known 답은 질의 수만큼의 0, 1 만(hg 는 파이썬 파싱으로 더 받는다)
+            // R-40c: the known answer is only 0 and 1 characters, as many as queries (hg accepts more through Python parsing)
             if (java.util.Set.of("known-empty", "known-two", "known-long", "known-nine", "known-seven-zeros").contains(e.getKey())) {
                 assertThat(o.toString()).as(e.getKey()).contains("ok=false");
             } else if (!h.equals(o)) {

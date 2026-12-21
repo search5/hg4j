@@ -24,8 +24,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Kotlin 사용 시험의 실행기(V25). docs/stubs-kotlin-check 의 흐름 함수를 실제 저장소 위에서 부르고, 통과한 확인 이름을 차례로 돌려준다.
- * 어긋나면 [check] 가 예외를 던진다. 시험은 KotlinUsageTest(Java)가 별도 클래스 로더로 이 객체를 부른다.
+ * Runner for the Kotlin usage check (V25). Calls the flow functions in docs/stubs-kotlin-check against a real repository and returns the names of the checks that passed, in order.
+ * On a mismatch [check] throws. KotlinUsageTest (Java) calls this object through a separate class loader.
  */
 object KotlinUsageRunner {
     private val passed = mutableListOf<String>()
@@ -54,7 +54,7 @@ object KotlinUsageRunner {
         val repo = dir.resolve("repo")
         Files.createDirectories(repo)
 
-        // 흐름 1: 초기화, 열기와 닫기(use), 범위, inspect
+        // Flow 1: init, open and close (use), scope, inspect
         lateinit var root: NodeId
         step("init-open-tip-inspect") {
             Flow01Open.init(repo)
@@ -90,7 +90,7 @@ object KotlinUsageRunner {
                 check("range", Flow02Read.range(hg, main1, listOf(root), 10).map { it.node() } == listOf(main1))
                 check("ancestor", Flow02Read.ancestor(hg, root, main1) && !Flow02Read.ancestor(hg, side1, main1))
                 Flow02Read.folder(hg, main1, "")
-                // annotate: 0 번 줄은 root 의 작성자 a, 1 번 줄(main)도 a, 범위 밖 줄과 없는 파일은 무시
+                // annotate: line 0 belongs to root's author a, line 1 (main) is also a; out-of-range lines and missing files are ignored
                 check("annotate authors", Flow02Read.authorsOfLines(hg, main1, "a.txt", setOf(0, 1, 99)) == setOf("a"))
                 check("annotate unknown file", Flow02Read.authorsOfLines(hg, main1, "nope.txt", setOf(0)).isEmpty())
                 val ann = hg.annotate().setRevision(main1).setPath("a.txt").call()
@@ -123,7 +123,7 @@ object KotlinUsageRunner {
             }
         }
 
-        // OnceOnly Proxy: 명령 객체는 한 번만 쓰고, setter 는 같은 객체를 돌려준다
+        // OnceOnly proxy: a command object is usable only once, and setters return the same object
         step("once-only-proxy") {
             Flow01Open.open(repo, "o", "n").use { hg ->
                 val cmd = hg.changesets()
@@ -138,12 +138,12 @@ object KotlinUsageRunner {
                 check("second call refused", second == "call")
                 try { cmd.addNode(main1) } catch (e: IllegalStateException) { second += "+set" }
                 check("setter after call refused", second == "call+set")
-                // 필수 인자 누락은 쓴 것으로 치지 않는다
+                // a missing required argument does not count as use
                 val r = hg.resolve()
                 try { r.call() } catch (e: IllegalArgumentException) { second = "arg" }
                 check("missing arg is IllegalArgument", second == "arg")
                 check("retry after fix", r.setName("v1").call() == root)
-                // 열린 핸들도 닫으면 쓸 수 없다는 규약은 Java 시험이 이미 본다; 여기서는 use 가 close 를 부르는 것만
+                // that a closed handle refuses further use is already covered by the Java tests; here we only check that use{} calls close
                 val h2 = Flow01Open.open(repo, "o", "n")
                 h2.use { }
                 var closed = false
@@ -183,7 +183,7 @@ object KotlinUsageRunner {
             val mon = HgProgressMonitor { true }
             check("monitor", mon.isCancelled)
             Flow01Open.open(repo, "o", "n").use { hg ->
-                // 닫힌 로컬 포트: 취소 토큰이 먼저 보이면 cancelled, 아니면 전송 오류(둘 다 HgException 계열을 Kotlin 이 잡는다)
+                // closed local port: if the cancellation token is seen first the result is cancelled, otherwise a transport error (Kotlin catches both as HgException subclasses)
                 val r = try { Flow06Idioms.pullCancellable(hg, "http://127.0.0.1:1/x") } catch (e: HgException) { "transport:" + e.kind() }
                 check("cancellable pull maps cancel", r == "cancelled" || r.startsWith("transport:"), { r })
             }
@@ -191,7 +191,7 @@ object KotlinUsageRunner {
 
         step("nullability") {
             Flow01Open.open(repo, "o", "n").use { hg ->
-                // @Nullable 반환은 ?. 로, 아닌 것은 그대로 쓴다: 경고가 곧 오류(-Werror)라 표기가 어긋나면 컴파일되지 않는다
+                // @Nullable returns are handled with ?. and the others used directly: warnings are errors (-Werror), so a wrong annotation fails to compile
                 val v: String? = hg.config().get("no", "such")
                 check("absent config", v?.length == null)
                 val c = hg.changesets().addNode(root).call()[root]
@@ -234,7 +234,7 @@ object KotlinUsageRunner {
                 check("merged", merged != null)
                 val x = Flow03Write.rebase(hg, merged!!, listOf(side1), true)
                 check("rebase dry-run yields no new node or null", x == null || x != merged)
-                // 흐름 예시의 commit 은 없는 c.txt 를 지우므로 거절되는 것이 맞다(오류 종류가 Kotlin 에서 보인다)
+                // the flow example's commit deletes c.txt, which does not exist, so rejection is correct (the error kind is visible from Kotlin)
                 var rej = ""
                 try { Flow03Write.commit(hg, merged) } catch (e: HgRejectedException) { rej = e.kind().name }
                 check("delete of a missing file is rejected", rej.isNotEmpty(), { rej })
@@ -248,7 +248,7 @@ object KotlinUsageRunner {
         }
 
         step("server-sam") {
-            // Java 로 컴파일된 서버 쪽 함수형 인터페이스를 Kotlin 람다로 넘긴다(컴파일은 흐름 5 가 이미 확인; 여기서는 실제로 부른다)
+            // Passes the server-side functional interfaces compiled from Java as Kotlin lambdas (compilation was already covered by Flow 5; here they are actually invoked)
             val h = Flow05Server.auditHooks()
             check("hooks built", h.toString().isNotEmpty())
             val p = Flow05Server.policy(Flow05Server.Session(), "a")

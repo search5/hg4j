@@ -34,8 +34,9 @@ import org.junit.jupiter.api.Test;
 import vectors.Vectors;
 
 /**
- * diff 의 결과 크기와 요청 합계 상한(S11 diff.md DF-32 (라), (마), D-19): 넘은 파일은 "너무 큼"(결과 크기, 결과 줄 수)으로, 요청 합계를
- * 넘은 뒤의 파일은 읽지 않고 "건너뜀"으로 답하고 계속한다(오류가 아니다).
+ * Result-size and request-total limits of diff (S11 diff.md DF-32 items 4 and 5, D-19): a file over the limit is answered as "too large"
+ * (result size, result line count); files after the request total has been exceeded are not read and are answered as "skipped",
+ * and processing continues (this is not an error).
  */
 class S11DiffResultLimitsTest {
     private static Hg hg;
@@ -86,7 +87,7 @@ class S11DiffResultLimitsTest {
                 .map(x -> (DiffBody.Text) x).toList();
     }
 
-    /** S11 D-24(DF-32 바): 파일 수 상한에서 항목 만들기를 멈추고 흐름 끝에 "잘림" 을 알린다. */
+    /** S11 D-24 (DF-32 item 6): at the file-count limit, building entries stops and "truncated" is reported at the end of the stream. */
     @Test
     void theFileCountLimitStopsTheStreamAndMarksItTruncated() throws Exception {
         Run base = run(DiffLimits.defaults());
@@ -130,7 +131,7 @@ class S11DiffResultLimitsTest {
     void requestTotalBytesSkipsTheFilesAfterTheSumIsExceeded() throws Exception {
         Run base = run(DiffLimits.defaults());
         Run r = run(DiffLimits.builder().requestTotalMaxBytes(1L).build());
-        // 건너뛴 파일은 내용을 읽지 않아 "변화 없음"으로 빠질 파일도 항목이 된다
+        // a skipped file's content is not read, so even a file that would have dropped out as "no change" becomes an entry
         assertThat(r.files().size()).isGreaterThanOrEqualTo(base.files().size());
         int firstSkipped = -1;
         int firstText = -1;
@@ -149,7 +150,7 @@ class S11DiffResultLimitsTest {
             assertThat(r.files().get(i).body()).isInstanceOf(DiffBody.Skipped.class);
         }
         assertThat(r.summary().skipped()).isEqualTo(r.files().size() - firstSkipped);
-        // 경로와 상태는 그대로 알린다
+        // the path and status are reported as they are
         assertThat(r.files().get(firstSkipped).path()).isNotBlank();
         assertThat(r.files().get(firstSkipped).status()).isNotNull();
     }
@@ -166,7 +167,7 @@ class S11DiffResultLimitsTest {
 
     @Test
     void anOutOfMemoryErrorInOneFileBecomesTooLargeHeapAndTheRequestContinues() throws Exception {
-        // DF-33(힙 부족 주입): OutOfMemoryError 가 응용에 나가지 않고 그 파일만 "너무 큼"(HEAP)으로 답하며 나머지는 그대로 계속한다
+        // DF-33 (heap shortage injection): an OutOfMemoryError does not reach the application; only that file is answered as "too large" (HEAP) and the rest continue as before
         Run base = run(DiffLimits.defaults());
         FileDiff victim = base.files().stream().filter(f -> f.body() instanceof DiffBody.Text t && !t.hunks().isEmpty()).findFirst()
                 .orElseThrow();

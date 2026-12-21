@@ -17,7 +17,7 @@ package vectors;
 
 import java.util.HexFormat;
 
-/** 정답 파일이 바이트를 소문자 16진수로 적으므로 시험이 쓰는 작은 도구. */
+/** Small helper for tests: the reference files write bytes as lowercase hexadecimal strings, and this class converts between those strings and byte arrays. */
 public final class Hex {
     private Hex() {}
 

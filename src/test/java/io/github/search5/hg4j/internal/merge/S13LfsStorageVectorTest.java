@@ -31,9 +31,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * S13 L-3(병합, squash, graft 가 새로 만드는 파일 개정의 저장): 정답 {@code lfs} 계열의 새 changeset 이 만든 파일 개정의 저장 글이 정답과
- * 같아야 한다(LFS 개정은 포인터를 {@code 0x2000} 표시의 전체 글로, 아니면 머리를 뗀 내용). 포인터가 가리키는 객체는 저장소에 있고
- * 요구 {@code lfs} 가 있어야 한다. node 는 저장 형태와 무관하게 실제 내용의 해시라서 node 비교(MergeReplayVectorTest)로는 보이지 않는다.
+ * S13 L-3 (storage of file revisions newly created by merge, squash and graft): the stored data of a file revision created by a new changeset in the golden {@code lfs} family must equal the golden
+ * data (an LFS revision stores the pointer as the full text with the {@code 0x2000} flag; otherwise the content with the header stripped). The object the pointer refers to must exist in the repository and
+ * the {@code lfs} requirement must be present. The node is a hash of the actual content regardless of storage form, so the node comparison (MergeReplayVectorTest) cannot reveal this.
  */
 class S13LfsStorageVectorTest {
     private static final HexFormat HEX = HexFormat.of();
@@ -68,7 +68,7 @@ class S13LfsStorageVectorTest {
                     Map<?, ?> n = (Map<?, ?>) o;
                     int rev = st.revlog().find(HEX.parseHex((String) n.get("node")));
                     if (rev < 0) {
-                        continue; // 미리 보기
+                        continue; // preview
                     }
                     var man = new Files(st, LfsObjectAccess.local(repo.lfsObjectsDir())).manifest(rev);
                     for (Map.Entry<?, ?> fe : ((Map<?, ?>) n.get("files")).entrySet()) {

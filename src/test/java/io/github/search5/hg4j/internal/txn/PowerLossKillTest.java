@@ -36,11 +36,11 @@ import org.junit.jupiter.api.Order;
 import vectors.SafeFiles;
 
 /**
- * 전원 손실 모사(S02 14절 1번, V05): 실제 hg 와 이 라이브러리가 저장소를 바꾸는 도중에 {@code strace} 로 N 번째 파일 변경 호출에서
- * SIGKILL 을 보낸다(쓰기, 이름 바꾸기, 지우기, 자르기, 링크, 폴더의 모든 호출을 하나씩). 죽은 뒤에는
- * (1) {@code journal} 이 있으면 실제 hg 의 {@code recover} 와 라이브러리의 {@code recover} 가 같은 저장소(허용 차이 제외)가 되고 작업 전과 같고 {@code verify} 가
- * 깨끗하며 이어서 라이브러리와 hg 가 쓸 수 있다. (2) 없으면 작업 전이거나 후이고 {@code verify} 가 깨끗하며 남은 낡은 잠금을 두 쪽 모두 깨고 쓴다.
- * 작업 전 상태와 두 번째 쓰기가 같은 결과인지만 보므로 죽는 지점이 시스템 호출 단위로 어긋나도 불변식은 같다.
+ * Power-loss simulation (S02 section 14 item 1, V05): while real hg and this library change a repository, {@code strace} sends
+ * SIGKILL at the N-th file-changing call (every write, rename, delete, truncate, link and directory call, one at a time). After the kill,
+ * (1) if a {@code journal} remains, real hg {@code recover} and the library {@code recover} yield the same repository (apart from allowed differences), equal to the state before the operation, {@code verify} is
+ * clean and both the library and hg can continue writing; (2) if there is none, the state is either before or after the operation, {@code verify} is clean and both sides break the stale lock and write.
+ * Only the pre-operation state and the second write are compared, so the invariant is the same even if the kill point shifts by system-call granularity.
  */
 @Tag("serial")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -67,7 +67,7 @@ class PowerLossKillTest {
         return f == Flavor.NODEMAP || f == Flavor.MERGE_NODEMAP ? ProcSupport.RUST : ProcSupport.HG;
     }
 
-    /** 흐름별 작업 전 저장소(실제 hg 가 만든 두 개정과 북마크, 작업 사본에 올리지 않은 변경 둘; withUndo 면 라이브러리 커밋을 하나 더 해 undo 가 있다). */
+    /** Pre-operation repository per flow (two revisions and a bookmark made by real hg, plus two working-copy changes not committed; with withUndo one more library commit is made so an undo exists). */
     private static Path pristine(Flavor f, boolean withUndo) throws Exception {
         String key = f + (withUndo ? "+undo" : "");
         Path done = PRISTINE.get(key);
@@ -83,7 +83,7 @@ class PowerLossKillTest {
             case MERGE -> "hg init .";
             case MERGE_NOSTORE -> "hg init --config format.usestore=false --config format.dotencode=false --config format.usefncache=false .";
         };
-        // 병합 흐름(V20): 개정 0 base, 1 left(a 의 앞 줄, 새 파일 둘), 2 right(a 의 뒷 줄, 새 파일 하나, 북마크 keep); 작업 사본에 올리지 않은 변경 둘(recover 뒤 hg 커밋 시험용)
+        // merge flow (V20): revision 0 base, 1 left (earlier line of a, two new files), 2 right (later line of a, one new file, bookmark keep); two uncommitted working-copy changes (for the hg commit test after recover)
         String script = f == Flavor.MERGE || f == Flavor.MERGE_NODEMAP || f == Flavor.MERGE_NOSTORE
                 ? "set -e; " + init + "; seq 1 20 > a; mkdir d; echo x>d/x; hg add; hg commit -m base -d '0 0'; "
                         + "sed -i 's/^2$/LEFT/' a; echo l>d/l; echo L>Left.TXT; hg add; hg commit -m left -d '0 0'; hg up -q 0; "
@@ -112,7 +112,7 @@ class PowerLossKillTest {
         }
     }
 
-    /** {@code rollbackLike}: journal 이 남으면 되돌리기를 끝까지 밀어 마친 상태(작업 후)가 기대 상태다(A-39, 두 hg 와 라이브러리 모두 recover 가 rollback 을 완료한다). */
+    /** {@code rollbackLike}: if a journal remains, the expected state is the one with the rollback pushed through to completion (after the operation; recover completes the rollback in both hg implementations and the library) (A-39). */
     private record Writer(String name, Function<Path, List<String>> command, boolean jvm, boolean rollbackLike) {
         Writer(String name, Function<Path, List<String>> command, boolean jvm) {
             this(name, command, jvm, false);
@@ -140,7 +140,7 @@ class PowerLossKillTest {
         return out;
     }
 
-    /** 한 저장소 사본을 만든다. */
+    /** Makes one copy of the repository. */
     private Path fresh(Flavor f, boolean undo, String label) throws Exception {
         Path p = root.resolve(label);
         SafeFiles.deleteTree(p);
@@ -155,12 +155,12 @@ class PowerLossKillTest {
     }
 
     private static int step(Writer w, int total) {
-        // 같은 쓰기 층을 다시 지나는 덧붙인 흐름(extra-)은 시험 시간을 줄이려고 지점을 40곳까지만 본다
+        // appended flows (extra-) that pass through the same write layer again look at only up to 40 points, to shorten the test
         int cap = w.jvm ? Integer.parseInt(System.getenv().getOrDefault("V05_MAXPOINTS", w.name.startsWith("extra-") ? "40" : "140")) : 1000;
         return Math.max(1, (total + cap - 1) / cap);
     }
 
-    /** 한 작업의 모든 죽는 지점을 시험한다. 요약 한 줄을 돌려준다. */
+    /** Tests every kill point of one operation. Returns a one-line summary. */
     private String sweep(Flavor f, boolean undo, Writer w) throws Exception {
         String hgBin = bin(f);
         Path counting = fresh(f, undo, "count-" + w.name);
@@ -226,7 +226,7 @@ class PowerLossKillTest {
         return o.rc() == 0 ? null : "debugnodemap --check rc=" + o.rc() + " " + o.out().strip();
     }
 
-    /** journal 이 남은 모양: hg recover 와 라이브러리 recover 가 같고 작업 전과 같다. */
+    /** Shape with a journal left: hg recover and library recover agree and equal the pre-operation state. */
     private void checkJournal(Flavor f, String label, Path r, Map<String, byte[]> before) throws Exception {
         String hgBin = bin(f);
         Path a = root.resolve("rec-hg");
@@ -264,7 +264,7 @@ class PowerLossKillTest {
                 FAILURES.add(label + ": recover 뒤 " + x.getFileName() + " " + nc);
             }
         }
-        // 이어서 쓰기: 라이브러리는 b 에, hg 는 a 에
+        // continuing to write: the library writes to b, hg to a
         try (Hg hg = Hg.open(b, ProcSupport.options())) {
             ProcSupport.libCommit(hg, hg.tip().call(), "after.txt", "after\n", null);
         } catch (Exception e) {
@@ -286,7 +286,7 @@ class PowerLossKillTest {
         }
     }
 
-    /** journal 이 없는 모양: 작업 전이거나 후, verify 깨끗, 읽기가 hg 와 같고, 낡은 잠금을 두 쪽이 깨고 쓴다. */
+    /** Shape without a journal: either before or after the operation, verify clean, reads agree with hg, and both sides break the stale lock and write. */
     private void checkNoJournal(Flavor f, String label, Path r, String tip) throws Exception {
         String hgBin = bin(f);
         ProcSupport.Out v = ProcSupport.hgWith(hgBin, r, "verify", "-q");
@@ -380,7 +380,7 @@ class PowerLossKillTest {
     @Test
     @Order(7)
     void hgRollbackKilledAtEveryMutationLeavesAStateTheLibraryEitherRefusesOrReadsConsistently() throws Exception {
-        // hg 의 rollback 은 journal 없이 제자리에서 자르므로 죽으면 반쯤 된 저장소가 남을 수 있다: A-91 의 표지가 쓰기를 거절하는지 본다
+        // hg rollback truncates in place without a journal, so a kill can leave a half-done repository: checks that the A-91 marker rejects writes
         Flavor f = Flavor.PLAIN;
         Writer w = hg(f, "hgrollback", "rollback", "-f");
         Path counting = fresh(f, true, "count-hgrollback");
@@ -449,7 +449,7 @@ class PowerLossKillTest {
         run(Flavor.NODEMAP, true, lib("nodemap-librollback", "rollback").rollback());
     }
 
-    /** V20: 병합 쓰기를 모든 변경 호출에서 죽여도 journal 이 남으면 hg recover 와 라이브러리 recover 가 같고 작업 전과 같다. */
+    /** V20: even if a merge write is killed at every changing call, when a journal remains hg recover and library recover agree and equal the pre-operation state. */
     private void mergeSweep(Flavor f, String name) throws Exception {
         Path prist = pristine(f, false);
         String p1 = hgOut(f, prist, "log", "-r", "1", "-T", "{node}");
@@ -470,7 +470,7 @@ class PowerLossKillTest {
         mergeSweep(Flavor.MERGE_NODEMAP, "nodemap-libmerge");
     }
 
-    /** squash, graft, store 없는 저장소의 병합도 같은 불변식. */
+    /** The same invariant for squash, graft and a merge in a repository without a store. */
     private void sweepOperation(Flavor f, String name, String operation) throws Exception {
         Path prist = pristine(f, false);
         String p1 = hgOut(f, prist, "log", "-r", "1", "-T", "{node}");
@@ -497,7 +497,7 @@ class PowerLossKillTest {
         sweepOperation(Flavor.MERGE_NOSTORE, "extra-nostore-libmerge", "merge");
     }
 
-    /** 훅이 도는 중에 라이브러리 JVM 이 죽는 경우(share 저장소 포함). recover 뒤 작업 전과 같다. */
+    /** The library JVM dying while a hook runs (including share repositories). Equal to the pre-operation state after recover. */
     @Test
     @Order(19)
     void libraryMergeKilledWhileAHookRuns() throws Exception {

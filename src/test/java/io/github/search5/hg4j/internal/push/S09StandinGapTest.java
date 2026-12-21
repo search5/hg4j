@@ -23,7 +23,10 @@ import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S09 G-6, D-16 재감사(2차) ② 공백: 모양이 틀린 standin 이 든 새 .hglf/ 파일 개정은 push 전체를 거절하고 저장소는 그대로다. */
+/**
+ * S09 G-6, D-16 gap: a push that adds a new {@code .hglf/} file revision holding a malformed standin is rejected as a whole and
+ * the repository is left unchanged. Needs a real hg executable ({@code S07Replay.HG}); skipped without it.
+ */
 class S09StandinGapTest {
     @Test
     void g6d16APushWithAWronglyShapedStandinIsRefusedAsAWholeAndNothingChanges() throws Exception {

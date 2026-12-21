@@ -34,7 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** R3b1-25: 점검이 읽는 기록(목록, pending)과 {@code bundle-cache} 의 파일이 어긋난 상태(S05 G-15a). */
+/** R3b1-25: states in which the records read by a check (the listing and pending) disagree with the files in {@code bundle-cache} (S05 G-15a). */
 class CloneBundleRecordMismatchTest {
     private Path work;
     private Path repo;
@@ -99,7 +99,7 @@ class CloneBundleRecordMismatchTest {
         assertThat(manifest()).isEqualTo("peer-bundle-cache://" + second + " BUNDLESPEC=gzip-v2\n");
     }
 
-    /** 게시 도중 죽어 남은 파일: 게시 콜백이 성공한 적이 없으므로 광고하지 않는다(G-14). */
+    /** A file left behind by a crash during publishing: the publish callback never succeeded, so the file is not advertised (G-14). */
     @Test
     void anUnlistedFileIsNeverAdvertisedWithoutPublishing() throws Exception {
         String orphan = "full-gzip-v2-1_revs-000000000000_tip-1-1.hg";
@@ -112,7 +112,7 @@ class CloneBundleRecordMismatchTest {
         assertThat(withdrawn).containsExactly(orphan);
     }
 
-    /** inline 으로 광고하던 bundle 은 콜백 경로로 바꾼 뒤 게시한 적이 없다. */
+    /** A bundle that was advertised inline has never been published, so after switching to the callback path it must be published before it is listed. */
     @Test
     void switchingFromInlineToACallbackPublishesBeforeListing() throws Exception {
         refresh(null);
@@ -148,7 +148,7 @@ class CloneBundleRecordMismatchTest {
         assertThat(repo.resolve(".hg/clonebundles.pending")).doesNotExist();
     }
 
-    /** url-template 이 바뀌면 다음 점검이 새 주소로 다시 만들어 게시하고 옛 것을 거둔다(G-15a). */
+    /** When url-template changes, the next check rebuilds and publishes the bundle under the new URL and withdraws the old one (G-15a). */
     @Test
     void aChangedUrlTemplateIsPublishedAgainAndTheOldBundleWithdrawn() throws Exception {
         String first = refresh(publisher()).created().get(0).fileName();

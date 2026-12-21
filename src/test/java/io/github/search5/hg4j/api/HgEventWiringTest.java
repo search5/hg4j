@@ -34,7 +34,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 이벤트 알림(HgEvent): 표시 이름이 채워지고, 저장소를 바꾼 쓰기마다 WRITE_COMPLETED 가 한 번 나온다(00 1.5, 설계 HgEvent). */
+/** Event notification (HgEvent): the display name is filled in, and every write that changes the repository emits exactly one WRITE_COMPLETED (00 1.5, HgEvent design). */
 class HgEventWiringTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -65,18 +65,18 @@ class HgEventWiringTest {
             hg.tag().setParent(new ParentSpec.Node(c)).setUser(USER).setMessage("tag").setDate(WHEN).setNames(List.of("v1"))
                     .setTarget(c).call();
             assertThat(completed(events)).extracting(HgEvent::operation).containsExactly(OperationKind.COMMIT, OperationKind.TAG);
-            // 읽기는 이벤트가 없다
+            // reads emit no events
             hg.tip().call();
             hg.changesets().call();
             assertThat(completed(events)).hasSize(2);
             hg.bookmark().setName("b").setTarget(c).call();
             hg.phase().setRevisions(List.of(c)).setPhase(Phase.SECRET).setForce(true).call();
             assertThat(completed(events)).hasSize(4).extracting(HgEvent::repositoryDisplayName).containsOnly("team/repo");
-            // 거절된 쓰기는 이벤트가 없다
+            // a rejected write emits no event
             try {
                 hg.bookmark().setName("b").setTarget(c).setExpectedAbsent(true).call();
             } catch (io.github.search5.hg4j.errors.HgException expected) {
-                // 이미 있는 bookmark 는 거절된다
+                // an existing bookmark is rejected
             }
             assertThat(completed(events)).hasSize(4);
         } finally {

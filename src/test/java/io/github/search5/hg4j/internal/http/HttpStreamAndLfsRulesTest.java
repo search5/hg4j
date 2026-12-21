@@ -28,14 +28,14 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** S06 T-28, T-29(상태를 보낸 뒤의 실패는 정상 끝으로 보이면 안 된다)와 LFS 경로의 분류, 권한, 위임(T-38~T-41). */
+/** S06 T-28 and T-29 (a failure after the status was sent must not look like a normal end), plus classification, authorization and delegation of LFS paths (T-38 to T-41). */
 class HttpStreamAndLfsRulesTest {
     private static WireResponse failingAfter(int okBytes, boolean runtime) {
         return WireResponse.of(WireResponse.Kind.STREAM, out -> {
             byte[] chunk = new byte[1000];
             java.util.Random random = new java.util.Random(7);
             for (int i = 0; i < okBytes / 1000; i++) {
-                random.nextBytes(chunk); // 압축되지 않는 바이트라야 상태가 나간 뒤의 실패가 된다
+                random.nextBytes(chunk); // incompressible bytes are needed so the failure happens after the status has been sent
                 out.write(chunk);
             }
             if (runtime) {
@@ -96,9 +96,9 @@ class HttpStreamAndLfsRulesTest {
         assertThat(ok.kind()).isEqualTo(WireResponse.Kind.STREAM);
     }
 
-    // ---- LFS 경로 ----
+    // ---- LFS paths ----
 
-    /** 위임 인터페이스를 기록하는 가짜 서빙. */
+    /** Fake serving that records the delegation interface calls. */
     private static final class Recorder implements LfsEndpoint {
         final List<String> calls = new ArrayList<>();
 

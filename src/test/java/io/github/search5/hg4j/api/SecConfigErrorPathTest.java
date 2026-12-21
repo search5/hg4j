@@ -31,8 +31,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * SEC(S03 C-12): 설정을 읽다 나는 {@code CONFIG} 예외의 글에는 서버의 폴더가 없다. 저장소 경로에 {@code ": "} 처럼 글의
- * 구분자를 닮은 글이 있어도 같다.
+ * SEC (S03 C-12): the public message of a {@code CONFIG} exception raised while reading configuration never contains a server directory, even
+ * when the repository path contains text that resembles a message separator such as {@code ": "}. Passwords on the offending line are masked as well.
  */
 class SecConfigErrorPathTest {
     private interface Setup {

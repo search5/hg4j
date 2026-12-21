@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V02 가 넘긴 것: 같은 트랜잭션에서 더한 개정의 글이 기억에서 밀려난 뒤에도 그 개정을 바탕으로 delta 를 만든다(밀린 개정 글은
- * 지금까지 쓴 파일에서 다시 만든다). 기억 개수와 상관없이 부모 기준 delta 가 나와야 한다.
+ * Base eviction: even after the text of a revision added in the same transaction is evicted from the in-memory cache, deltas are still built against that
+ * revision (the evicted text is rebuilt from the file written so far). A delta against the parent must come out regardless of the cache size.
  */
 class EvictedBaseDeltaTest {
     private static String lines(Random r, int n) {
@@ -70,10 +70,10 @@ class EvictedBaseDeltaTest {
                         t = r0;
                         p1 = -1;
                     } else if (i % 2 == 1) {
-                        t = lines(rnd, 2000); // 전혀 다른 글: 바로 앞 개정은 바탕으로 쓸모가 없다
+                        t = lines(rnd, 2000); // a completely different text: the immediately preceding revision is useless as a base
                         p1 = 0;
                     } else {
-                        t = r0.replaceFirst("line x", "line y"); // 개정 0 에서 한 줄만 다름: 부모(0) 기준 delta 가 작다
+                        t = r0.replaceFirst("line x", "line y"); // differs from revision 0 by one line only: a delta against the parent (0) is small
                         t = t.substring(0, 100) + "changed " + i + "\n" + t.substring(100);
                         p1 = 0;
                     }
@@ -88,7 +88,7 @@ class EvictedBaseDeltaTest {
             for (int i = 0; i < revs; i++) {
                 assertThat(rl.rawText(i)).as("rev " + i).isEqualTo(texts.get(i));
             }
-            // 개정 0 이 기억에서 밀린 뒤(128개 뒤)의 짝수 개정도 개정 0 기준 delta 로 저장돼야 한다
+            // Even-numbered revisions after revision 0 has been evicted from the cache (128 later) must still be stored as deltas against revision 0
             for (int i = 200; i < revs; i += 2) {
                 assertThat(rl.storedLength(i)).as("rev " + i + " stored").isLessThan(2000);
             }

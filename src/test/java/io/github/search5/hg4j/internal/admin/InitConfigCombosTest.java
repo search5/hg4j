@@ -32,8 +32,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * init 설정 값과 조합(읽기 보강 R3b2-46, 47): format.revlog-compression 의 빈 값, 쉼표, 대문자, 수준 접미, 중복, 모순 조합, 보류 형식 설정의
- * 모르는 값. 같은 {@code --config} 로 실제 hg 7.2 의 {@code hg init} 을 돌려 성공과 실패, 성공이면 요구 목록이 같아야 한다.
+ * Compares {@code init} configuration combinations against the real hg 7.2 (R3b2-46, 47). The cases cover empty, comma-separated,
+ * upper-case, level-suffixed, duplicated and contradictory {@code format.revlog-compression} values, plus unknown values of settings
+ * for held formats. Each case runs {@code hg init} with the same {@code --config} options; success or failure must match, and on
+ * success the resulting requirement sets must be equal. Skipped when {@code /usr/bin/hg} is missing.
  */
 class InitConfigCombosTest {
     private static final List<List<String>> CASES = List.of(
@@ -106,7 +108,7 @@ class InitConfigCombosTest {
                 String hgReq = hgOk ? requires(hgDir.resolve("r")) : null;
                 boolean held = hgReq != null && (hgReq.contains("treemanifest") || hgReq.contains("exp-"));
                 if (held) {
-                    // 보류 형식(S15 I-6): hg 는 만들어 주지만 이 라이브러리는 거절한다(의도적 차이)
+                    // Held formats (S15 I-6): hg creates them, but this library intentionally refuses, so no comparison is made
                     if (libReq != null) {
                         diffs.add(c + ": 보류 형식을 만듦 " + libReq);
                     }

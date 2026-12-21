@@ -28,13 +28,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * S01 F-72(구현 시험 항목, 정답 없음): 판 0 revlog 에는 LFS 표시(0x2000)와 censor 표시(0x8000)를 쓸 수 없다(오류, 아무것도 쓰지 않음).
- * 표시가 없는 개정은 판 0 에도 더해진다.
+ * S01 F-72 (implementation test item without a reference result): the LFS flag (0x2000) and the censor flag (0x8000) cannot be
+ * written to a version 0 revlog; the attempt is an error and nothing is written. A revision without those flags is still
+ * appended to a version 0 revlog. Requires {@code hg} only for {@code hg init} through {@link RepoBuilder}.
  */
 class V0RevlogWriteRulesTest {
     private static final String INDEX = "data/v0.txt.i";
 
-    /** 개정 하나가 든 판 0 revlog 를 손으로 만든다(색인 76바이트 항목, 데이터는 {@code .d}). */
+    /** Hand-builds a version 0 revlog holding one revision (a 76-byte index entry, data in the {@code .d} file) and returns its node. */
     private static byte[] seed(Path hg) throws Exception {
         byte[] node = io.github.search5.hg4j.internal.revlog.NodeHash.of(new byte[20], new byte[20],
                 "hello\n".getBytes(StandardCharsets.ISO_8859_1));
@@ -59,6 +60,7 @@ class V0RevlogWriteRulesTest {
         return Files.exists(p) ? Files.size(p) : -1;
     }
 
+    /** Flags 0x2000 and 0x8000, alone or together, are rejected with {@link TxnException} and leave both files unchanged; flag 0 is accepted. */
     @Test
     void 판_0_revlog_에는_LFS_와_censor_표시를_쓸_수_없다() throws Exception {
         RepoBuilder r = new RepoBuilder();
@@ -77,7 +79,7 @@ class V0RevlogWriteRulesTest {
                 assertThat(size(i)).isEqualTo(iSize);
                 assertThat(size(d)).isEqualTo(dSize);
             }
-            // 표시가 없는 개정은 된다
+            // a revision without flags is accepted
             try (Transaction tx = Transaction.open(r.layout(), "x", List.of(), 0)) {
                 StoreWriter sw = new StoreWriter(tx);
                 sw.addReceived(INDEX, node(0x33), "more\n".getBytes(StandardCharsets.ISO_8859_1), 0, -1, 1, 0);

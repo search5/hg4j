@@ -27,7 +27,7 @@ import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** S03 8.2~8.6 셸 훅의 실행(H-3~H-9, H-13, H-17, J-14). 실제 /bin/sh 로 임시 폴더 안에서만 돈다. */
+/** S03 8.2 to 8.6 shell hook execution (H-3 to H-9, H-13, H-17, J-14). Runs with the real {@code /bin/sh} inside a temporary folder only. */
 class ShellHookTest {
     @Test
     void H5_이어지는_줄은_여러_명령이_되고_작업_폴더는_저장소_루트다() throws Exception {
@@ -81,7 +81,7 @@ class ShellHookTest {
         }
     }
 
-    /** S03 H-33(2026-12-08): 빈 항목과 상대 항목의 hg 는 저장소 안의 실행 파일일 수 있어 HG 후보가 아니다. */
+    /** S03 H-33: an {@code hg} found through an empty or relative {@code PATH} entry could be an executable inside the repository, so it is not a candidate for {@code HG}. */
     @Test
     void H33_PATH_의_빈_항목과_상대_항목은_건너뛴다() throws Exception {
         try (HookFixture f = new HookFixture()) {

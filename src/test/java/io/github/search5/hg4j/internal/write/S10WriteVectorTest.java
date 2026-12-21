@@ -38,9 +38,14 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S10 정답 {@code write.json.xz}(150장면): phase 이동, bookmark 놓기, 지우기, 이름 바꾸기, rollback. 재생기(replay.py)의 규칙을 따른다:
- * 한 장면은 첫 실패에서 멈추고, marker 더하기 단계는 정답이 보인 obsstore 바이트를 시험이 놓고 뒤 단계를 이어 재생하며 wire pushkey 단계도 재생한다. 되돌릴 마지막 트랜잭션이 marker 더하기이면 rollback 단계에서 장면을 끝낸다.
- * 쓰기 뒤 {@code bookmarks}, {@code bookmarks.current}, {@code obsstore} 는 바이트, {@code phaseroots} 는 바이트가 다르면 유효 phase 로 비교한다.
+ * Replays the 150 scenes of the S10 reference file {@code write.json.xz}: phase moves, bookmark place, delete and rename, and
+ * rollback. Rules follow the reference replayer ({@code replay.py}). A scene stops at its first failure. A marker-adding step is
+ * not executed; the test writes the {@code obsstore} bytes the reference shows and replays the later steps, including wire
+ * pushkey steps. If the last transaction to undo is a marker addition, the scene ends at the rollback step.
+ * <p>
+ * After each write, {@code bookmarks}, {@code bookmarks.current} and {@code obsstore} must match byte for byte, and
+ * {@code phaseroots} is compared as effective phases when its bytes differ. Uses the S10 {@code repos.tar.xz} bundle; no
+ * {@code hg} binary is needed.
  */
 class S10WriteVectorTest {
     private static final HexFormat HEX = HexFormat.of();
@@ -57,7 +62,7 @@ class S10WriteVectorTest {
         return java.util.Objects.equals(got, want) || (got == null || got.isEmpty()) && (want == null || want.isEmpty());
     }
 
-    /** 단계 뒤의 상태를 비교한다. 어긋나면 글, 맞으면 null. */
+    /** Compares the repository state after a step with the expected state; returns a description of the first mismatch, or null if they agree. */
     static String compareState(Path repo, String name, Map<?, ?> want) throws Exception {
         Path hg = repo.resolve(".hg");
         Path bm = "store".equals(name) ? hg.resolve("store/bookmarks") : hg.resolve("bookmarks");
@@ -103,8 +108,10 @@ class S10WriteVectorTest {
         return st.revlog().node(((Number) rev).intValue());
     }
 
-    /** 장면 하나를 단계마다 재생한다. 첫 어긋남의 글, 없으면 null. {@code steps} 에 실행한 단계 수를 더한다. */
+    /** Counts the marker-adding steps whose {@code obsstore} bytes were placed by this test instead of being executed. */
     static final int[] markSteps = new int[1];
+
+    /** Replays one scene step by step; returns a description of the first mismatch, or null if none. The number of executed steps is added to {@code steps[0]}. */
 
     static String playScene(Map<?, ?> scene, Path repo, int[] steps) throws Exception {
         Path hg = repo.resolve(".hg");
@@ -114,15 +121,15 @@ class S10WriteVectorTest {
             Files.write(t, HEX.parseHex((String) f.getValue()));
         }
         int i = 0;
-        boolean lastWasMark = false; // 되돌릴 마지막 트랜잭션이 marker 더하기이면 시험 쪽에서 놓은 것이라 rollback 을 재생할 수 없다
+        boolean lastWasMark = false; // if the transaction to undo is a marker addition, this test wrote it itself, so rollback cannot be replayed
         for (Object so : (List<?>) scene.get("steps")) {
             Map<?, ?> s = (Map<?, ?>) so;
             List<?> op = (List<?>) s.get("op");
             String kind = (String) op.get(0);
             if (kind.equals("mark")) {
-                // marker 더하기 명령 자체는 이 시험이 다루지 않는다. 재생기는 여기서 장면을 멈추지만(--skip mark) 이 시험은 정답이 보인
-                // obsstore 바이트를 시험 쪽에서 놓고 그 뒤의 단계(phase, bookmark, pushkey, rollback)가 hidden 계산에 맞게
-                // 이어지는지 재생한다.
+                // The marker-adding command itself is out of scope here. The reference replayer stops the scene at this point
+                // (--skip mark), but this test writes the obsstore bytes the reference shows and keeps replaying, to check that the
+                // later steps (phase, bookmark, pushkey, rollback) stay consistent with the hidden-changeset computation.
                 lastWasMark = true;
                 String obs = (String) ((Map<?, ?>) s.get("after")).get("obsstore");
                 Path obsFile = hg.resolve("store/obsstore");
@@ -143,7 +150,7 @@ class S10WriteVectorTest {
                 return null;
             }
             if (!kind.equals("rollback")) {
-                lastWasMark = "debugobsolete".equals(s.get("txn")); // 정답의 txn 은 되돌릴 마지막 트랜잭션 이름(거절은 새로 만들지 않음)
+                lastWasMark = "debugobsolete".equals(s.get("txn")); // the reference txn names the last transaction that rollback would undo (a refused step creates none)
             }
             OpenRepo open = OpenRepo.open(repo, HgEnvironment.builder().build());
             RepoState st = RepoState.of(open);
@@ -218,7 +225,7 @@ class S10WriteVectorTest {
         return null;
     }
 
-    // S10 B-86: 모든 쓰기 장면에서 obsstore 가 바이트 그대로임을 본다(rollback, recover 쪽은 RollbackHeapFailureTest)
+    // S10 B-86: in every write scene the obsstore stays byte for byte as the reference (rollback and recover are covered by RollbackHeapFailureTest)
     @Test
     void writeScenes() throws Exception {
         List<?> scenes = (List<?>) Vectors.json("S10", "write.json.xz");

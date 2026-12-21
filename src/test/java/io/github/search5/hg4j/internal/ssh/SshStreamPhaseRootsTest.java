@@ -37,9 +37,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 비게시 서버(phases.publish=false)의 bundle2 stream(STREAM2)의 phaseroots 항목(V09). 실제 hg 7.2 와 Rust 7.2.4 는 draft 가
- * 있는 비게시 저장소의 stream 에 {@code phaseroots} 항목을 싣고(관찰 2026-12-04), 게시 서버(draft 가 없을 때)는 싣지 않는다. 같은 저장소에 같은
- * getbundle 요청을 실제 hg 와 이 서버에 보내 표준형(항목 이름과 내용 해시)이 같은지 본다.
+ * The {@code phaseroots} entry of a bundle2 stream (STREAM2) from a non-publishing server ({@code
+ * phases.publish=false}) (V09). Real hg 7.2 and Rust 7.2.4 include a {@code phaseroots} entry in the stream of a
+ * non-publishing repository that has drafts, and a publishing server (with no drafts) does not. The same getbundle
+ * request is sent to real hg and to this server on the same repository, and the canonical form (entry names and content
+ * hashes) must be the same.
  */
 @Tag("serial")
 class SshStreamPhaseRootsTest {

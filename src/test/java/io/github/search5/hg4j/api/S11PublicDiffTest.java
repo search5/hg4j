@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test;
 import vectors.DiffText;
 import vectors.Vectors;
 
-/** 공개 API 의 {@code Hg.diff()}(구조 흐름과 텍스트 쓰기)를 정답으로 확인한다. */
+/** Checks the public {@code Hg.diff()} (structured stream and text output) against the recorded expected answers. */
 class S11PublicDiffTest {
     private static final HexFormat HEX = HexFormat.of();
     private static final Map<String, Hg> HANDLES = new HashMap<>();
@@ -123,7 +123,7 @@ class S11PublicDiffTest {
                 continue;
             }
             if (total++ % 4 != 0) {
-                continue; // 표본: 네 행에 한 행(전체는 내부 시험이 돌린다)
+                continue; // sample: every fourth row (the internal test runs them all)
             }
             boolean secret = row.get("s") != null;
             Hg hg = hg((String) row.get("repo"), secret);
@@ -188,16 +188,16 @@ class S11PublicDiffTest {
         NodeId b = hg.resolve().setName("b6904e768de4bcb2514813b2cc075177d45adb7f").call();
         assertThatThrownBy(() -> hg.diff().setFrom(a).setTo(b).setOptions(DiffOptions.builder().contextLines(-1).build()).call())
                 .isInstanceOfSatisfying(HgRejectedException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.USAGE));
-        // 병합이 아닌 changeset 의 둘째 부모
+        // a second parent on a non-merge changeset
         assertThatThrownBy(() -> hg.diff().setChangeset(b).setParentIndex(2).call())
                 .isInstanceOfSatisfying(HgRejectedException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.NOMERGE));
         assertThatThrownBy(() -> hg.diff().setFrom(new RevisionSelector.Any("")).setTo(b).call())
                 .isInstanceOf(HgException.class);
-        // 같은 개정은 빈 결과
+        // identical revisions give an empty result
         try (HgCursor<FileDiff> c = hg.diff().setFrom(a).setTo(a).call()) {
             assertThat(c.iterator().hasNext()).isFalse();
         }
-        // 한 쪽 1 바이트 상한: 모든 파일이 "너무 큼"으로 답하고 계속한다
+        // a one-byte limit per side: every file is reported as too large and the diff carries on
         DiffLimits tiny = DiffLimits.builder().sideMaxBytes(1L).build();
         int tooLarge = 0;
         int files = 0;

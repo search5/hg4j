@@ -34,7 +34,9 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 C-4a, S03 8.5, J-6: {@code transaction abort!}, {@code rollback completed} 두 줄의 유무. */
+/**
+ * S02 C-4a, S03 8.5, J-6: whether the two lines {@code transaction abort!} and {@code rollback completed} are present.
+ */
 class TxnAbortLinesTest {
     private static final String RC = "[web]\nallow-push = *\npush_ssl = false\n[phases]\npublish = False\n";
 
@@ -49,7 +51,7 @@ class TxnAbortLinesTest {
         return abort;
     }
 
-    /** 실제 hg 클라이언트의 push 를 훅 하나가 거절한다. */
+    /** A push from a real hg client that one hook rejects. */
     private static String push(Path work, String name, String hook, boolean newCommit, List<String> clientSteps, String... pushArgs)
             throws Exception {
         Path server = work.resolve(name);
@@ -109,7 +111,7 @@ class TxnAbortLinesTest {
         }
     }
 
-    /** 몸통을 직접 보내는 unbundle. 오류 채널의 글을 돌려준다. */
+    /** An {@code unbundle} that sends the body directly; returns the text of the error channel. */
     private static String unbundle(Path repo, byte[] body) throws Exception {
         ByteArrayOutputStream in = new ByteArrayOutputStream();
         in.write("unbundle\nheads 10\n666f726365".getBytes(StandardCharsets.US_ASCII));
@@ -134,14 +136,15 @@ class TxnAbortLinesTest {
             commit(full, "a");
             TestHg.run(full, "bundle", "-q", "-a", "-t", "none-v1", work.resolve("v1.hg").toString());
             byte[] v1 = Files.readAllBytes(work.resolve("v1.hg"));
-            // 빈 저장소: 머리뿐인 bundle, 조각 도중에 잘린 bundle
+            // An empty repository: a bundle that is only a header, and a bundle cut off in the middle of a chunk.
             for (int len : new int[] {6, 40, v1.length - 6}) {
                 Path empty = work.resolve("empty" + len);
                 TestHg.run(work, "init", empty.toString());
                 Files.writeString(empty.resolve(".hg/hgrc"), RC);
                 assertThat(lines(unbundle(empty, java.util.Arrays.copyOf(v1, len)))).as("cut at " + len).isTrue();
             }
-            // 이미 다 가진 changeset: 더한 것이 없어도 pretxnclose 거절에는 두 줄
+            // A changeset the repository already has: even though nothing is added, a {@code pretxnclose} rejection
+            // still produces both lines.
             Files.writeString(full.resolve(".hg/hgrc"), RC + "[hooks]\npretxnclose = exit 1\n");
             String got = unbundle(full, v1);
             assertThat(got).contains("pretxnclose hook exited with status 1");

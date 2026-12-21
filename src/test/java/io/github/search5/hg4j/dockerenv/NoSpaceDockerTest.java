@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * 실제 ENOSPC. 우리 HTTP 서버의 저장소를 작은 tmpfs 에 두고 호스트 hg 7.2 가 그보다 큰 push 를 한다.
- * push 는 실패하고, 저장소는 그대로이며 남는 임시 파일이 없고, 서버는 계속 살아 작은 push 를 받아야 한다.
+ * Real ENOSPC. The repository of our HTTP server sits on a small tmpfs and the host's hg 7.2 pushes more than fits. The push must
+ * fail, the repository must be unchanged with no temporary files left, and the server must stay alive and accept a small push.
  */
 @Tag("serial")
 class NoSpaceDockerTest {
@@ -98,23 +98,23 @@ class NoSpaceDockerTest {
 
     @Test
     void applyingTheChangegroupRunsOutOfSpace() throws Exception {
-        // 받은 몸통은 들어가지만(약 3 MiB) 저장소에 쓰면 모자란다
+        // the received body fits (about 3 MiB) but writing it to the repository runs out of space
         scene("4m", 3 * 1024 * 1024);
     }
 
-    /** 566번 12303: persistent-nodemap 저장소의 적용 중 가득 참. */
+    /** Item 566 / 12303: running out of space while applying to a persistent-nodemap repository. */
     @Test
     void applyingIntoANodemapRepositoryRunsOutOfSpace() throws Exception {
         scene("4m", 3 * 1024 * 1024, "format.use-persistent-nodemap=yes");
     }
 
-    /** 566번 12303: LFS 객체 올리기 중 가득 참. */
+    /** Item 566 / 12303: running out of space during an LFS object upload. */
     @Test
     void uploadingAnLfsObjectRunsOutOfSpace() throws Exception {
         scene("1m", 3 * 1024 * 1024, "extensions.lfs=");
     }
 
-    /** LFS 객체를 올리다 디스크가 차면 push 는 실패하고 객체, 임시 파일이 남지 않는다. */
+    /** When the disk fills while an LFS object is being uploaded, the push fails and neither the object nor temporary files remain. */
     @Test
     void pushingAnLfsObjectOverHttpRunsOutOfSpace() throws Exception {
         DockerEnv.assume();
@@ -147,7 +147,7 @@ class NoSpaceDockerTest {
         }
     }
 
-    /** 원격 pull 로 받다가, 그리고 persistent-nodemap 과 marker 를 싣는 push 를 받다가 디스크가 찬다. */
+    /** The disk fills while receiving through a remote pull, and while receiving a push that carries a persistent-nodemap and markers. */
     @Test
     void remotePullAndAPushWithNodemapAndMarkersRunOutOfSpace() throws Exception {
         DockerEnv.assume();

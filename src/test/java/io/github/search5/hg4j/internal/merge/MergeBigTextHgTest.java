@@ -42,8 +42,9 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * S13 17.3 {@code big-text/merge, squash, graft}(T17-3)과 {@code big-text/lines}(T17-4)의 축소판(64바이트 줄 3만, 8바이트 줄 10만; 8바이트 줄 80만에서는 실제 hg 의 {@code merge} 가 5분을 넘겨 줄였다): 병합, squash, graft 가
- * 만든 changeset node 가 실제 hg 7.2 와 같다(글 바이트가 한 바이트라도 다르면 node 가 다르다).
+ * Scaled-down versions of S13 17.3 {@code big-text/merge, squash, graft} (T17-3) and {@code big-text/lines} (T17-4) (30,000
+ * lines of 64 bytes and 100,000 lines of 8 bytes; with 800,000 lines of 8 bytes real hg's {@code merge} took over 5 minutes, so
+ * the size was reduced): the changeset node made by merge, squash and graft equals that of real hg 7.2 (a single differing text byte changes the node).
  */
 class MergeBigTextHgTest {
     private static final String HG = "/usr/bin/hg";
@@ -99,7 +100,7 @@ class MergeBigTextHgTest {
                 .call().node();
     }
 
-    /** 10000: 기본 시험보다 큰 입력(16 MiB 64바이트 줄, 8바이트 줄 20만)의 node 대조. 명세 크기(128/64 MiB)는 실제 hg 의 병합이 끝나지 않는다. */
+    /** Node comparison on inputs larger than the default test (16 MiB with 64-byte lines, 200,000 lines of 8 bytes). With the specification sizes (128/64 MiB) real hg's merge does not finish. */
     @org.junit.jupiter.api.Tag("measure")
     @ParameterizedTest
     @CsvSource({"spec-text, 64, 262144", "spec-lines, 8, 200000"})

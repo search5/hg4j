@@ -29,8 +29,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * S03 10절의 훅 문맥 형 전제: 서버 push 에서 응용 Java 훅이 받는 문맥은 그 시점에 맞는 형이고(형 변환 오류가 나면 J-7 로 요청이
- * 취소되어 이 시험이 실패한다), {@code repository()} 는 읽기 전용이며 {@code env()} 는 바꿀 수 없다.
+ * S03 section 10 precondition on the hook context type: in a server push, the context an application Java hook receives has the type appropriate to that point (a cast error would cancel the request as J-7 and
+ * make this test fail), {@code repository()} is read-only and {@code env()} cannot be modified.
  */
 class HookContextShapeTest {
     private record Seen(HookPoint point, Class<?> typed, boolean readOnly, boolean envImmutable, String hookType, boolean usable) {}

@@ -19,7 +19,7 @@ import io.github.search5.hg4j.internal.query.RepoState;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/** 진단용: 정답의 changeset 글과 우리의 글을 통째로 견주고, 다르면 줄바꿈을 {@code \n} 글자로 바꿔 두 글을 이어 붙여 보인다. */
+/** Diagnostics: compares the reference changeset text with ours as a whole and, on a difference, shows both with newlines replaced by the characters {@code \n}, joined together. */
 final class ChangesetText {
     private ChangesetText() {}
 

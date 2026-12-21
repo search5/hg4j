@@ -37,16 +37,17 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 1 GiB 객체의 SSH 경로(S09 Q-1, V15; JVM {@code -Xmx256m}): largefile 의 {@code putlfile}, {@code statlfile}, {@code getlfile} 이
- * 객체를 힙에 모으지 않고 흘려 처리한다. 해시가 틀리게 끝나는 올리기는 저장하지 않고 임시 파일도 남기지 않으며, 손상된 객체의
- * {@code statlfile} 은 {@code 2}(S09 D-13)다. 입력은 의사 난수열이라 시험 자신도 힙에 모으지 않는다.
+ * The SSH path for a 1 GiB object (S09 Q-1, V15; JVM {@code -Xmx256m}): the largefile commands {@code putlfile}, {@code
+ * statlfile} and {@code getlfile} stream the object without gathering it on the heap. An upload that ends with a wrong
+ * hash is not stored and leaves no temporary file, and {@code statlfile} of a corrupted object answers {@code 2} (S09
+ * D-13). The input is a pseudo-random sequence, so the test itself does not hold it on the heap either.
  */
 @Tag("heavy")
 class S09SshGiBHeavyTest {
     private static final long SIZE = 1L << 30;
     private static final long CHUNK = 1L << 20;
 
-    /** 의사 난수 바이트(같은 시드면 같은 바이트). */
+    /** Pseudo-random bytes (the same seed gives the same bytes). */
     private static final class Gen extends InputStream {
         private final long size;
         private final boolean flipLast;
@@ -84,7 +85,7 @@ class S09SshGiBHeavyTest {
         }
     }
 
-    /** SSH putlfile 세션 입력: 명령 줄, 1 MiB 조각들, 끝 표지. */
+    /** Input of an SSH putlfile session: the command lines, 1 MiB chunks, and an end marker. */
     private static final class PutSession extends InputStream {
         private final InputStream head;
         private final Gen data;
@@ -138,7 +139,7 @@ class S09SshGiBHeavyTest {
         }
     }
 
-    /** 응답 전체를 담는 작은 출력(getlfile 은 {@link Sha1Sink}). */
+    /** A small output that keeps the whole response (getlfile uses {@link Sha1Sink} instead). */
     private static final class Capture extends OutputStream {
         final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
 
@@ -157,7 +158,7 @@ class S09SshGiBHeavyTest {
         }
     }
 
-    /** {@code <길이>\n} 머리 뒤의 바이트를 SHA-1 로 해시하는 출력. */
+    /** An output that SHA-1 hashes the bytes after the {@code <length>\n} header. */
     private static final class Sha1Sink extends OutputStream {
         private final MessageDigest md;
         private boolean body;
@@ -219,7 +220,7 @@ class S09SshGiBHeavyTest {
         }
     }
 
-    /** 앞 {@code limit} 바이트만 내고 끝나는 입력(올리는 중에 끊긴 연결). */
+    /** An input that delivers only the first {@code limit} bytes and then ends (a connection cut during the upload). */
     private static InputStream cut(InputStream in, long limit) {
         return new java.io.FilterInputStream(in) {
             private long left = limit;
@@ -242,7 +243,7 @@ class S09SshGiBHeavyTest {
         };
     }
 
-    /** 1 GiB putlfile 이 절반에서 끊기면 객체도 임시 파일도 남지 않는다. */
+    /** If a 1 GiB putlfile is cut halfway, neither the object nor a temporary file remains. */
     @Test
     void anInterruptedGiBPutlfileOverSshLeavesNothing() throws Exception {
         Path tmp = SafeFiles.newTempDir("s09-ssh-cut-");
@@ -275,33 +276,34 @@ class S09SshGiBHeavyTest {
             Path dir = repo.resolve(".hg/largefiles");
             Path file = dir.resolve(sha);
 
-            // 틀리게 끝나는 올리기: 해시 불일치 응답(1), 저장하지 않음, 임시 파일 없음(S09 spec 의 putlfile 결과)
+            // An upload that ends with the wrong hash: the hash-mismatch answer (1), nothing stored, no temporary file
+            // (the putlfile result in the S09 specification).
             Capture bad = new Capture();
             serve(repo, new PutSession(sha, SIZE, true), bad);
             assertThat(bad.text()).isEqualTo("0\n0\n1\n1");
             assertThat(Files.exists(file)).isFalse();
             assertThat(Files.isDirectory(dir) ? leftovers(dir) : 0).isZero();
 
-            // 맞는 올리기
+            // A correct upload.
             Capture ok = new Capture();
             serve(repo, new PutSession(sha, SIZE, false), ok);
             assertThat(ok.text()).isEqualTo("0\n0\n1\n0");
             assertThat(Files.size(file)).isEqualTo(SIZE);
             assertThat(leftovers(dir)).isZero();
 
-            // statlfile: 있음(내용을 흘려 확인한 뒤 0)
+            // statlfile: the object exists (the content is streamed to check it, then 0).
             Capture stat = new Capture();
             serve(repo, new java.io.ByteArrayInputStream(("statlfile\nsha 40\n" + sha).getBytes(StandardCharsets.ISO_8859_1)), stat);
             assertThat(stat.text()).isEqualTo("2\n0\n");
 
-            // getlfile: 길이 머리와 내용
+            // getlfile: the length header followed by the content.
             Sha1Sink got = new Sha1Sink();
             serve(repo, new java.io.ByteArrayInputStream(("getlfile\nsha 40\n" + sha).getBytes(StandardCharsets.ISO_8859_1)), got);
             assertThat(got.header()).isEqualTo(Long.toString(SIZE));
             assertThat(got.length).isEqualTo(SIZE);
             assertThat(got.hex()).isEqualTo(sha);
 
-            // 손상: 마지막 바이트 하나가 다르면 statlfile 은 2(D-13)
+            // Corruption: if the last byte alone differs, statlfile answers 2 (D-13).
             try (RandomAccessFile f = new RandomAccessFile(file.toFile(), "rw")) {
                 f.seek(SIZE - 1);
                 int last = f.read();

@@ -50,30 +50,30 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S03 훅 정답 재생(S03 13절, {@code vectors/S03/hooks.jsonl.xz} 114장면과 {@code hooks-lock.jsonl.xz} 37장면 가운데 obsmarker 만의 3장면을
- * 뺀 148장면). 명세의 재생 규약과 같은 방식으로 재생한다: 실제 hg(표준 7.2)가 클라이언트이고, 서버는 우리 {@code HgHttpServer}
- * (시험용 최소 서블릿 컨테이너) 또는 {@code HgSshServer}({@link SshBridge}) 이며 로컬 장면은 {@code Hg} 의 unbundle, pull, bookmark, phase
- * 를 부른다. 서버 저장소의 {@code [hooks]} 는 모든 종류에 기록기({@code vectors/S03/hook.py})를 건다. 기록기가 남긴 훅 호출(순서, 환경 변수,
- * 훅 안에서 본 개정 목록, 잠금, 작업 폴더)과 클라이언트 출력과 종료 상태와 끝 상태를 정답과 견준다. 정답 장면 가운데 {@code decision} 표시는
- * hg 의 동작 기록이라 합격에 넣지 않고 알리기만 한다. 한 장면만: 환경 변수 {@code S03H_ONLY=<id 접두어>}. 실패 목록은
+ * Replays the S03 hook reference vectors (S03 section 13): the 114 scenes of {@code vectors/S03/hooks.jsonl.xz} and the 37 scenes of {@code hooks-lock.jsonl.xz}, minus the 3 obsmarker-only scenes, 148 scenes in all.
+ * Replay follows the replay convention of the specification: a real hg (standard 7.2) is the client, and the server is our {@code HgHttpServer}
+ * (on the minimal test servlet container) or {@code HgSshServer} ({@link SshBridge}); local scenes call unbundle, pull, bookmark and phase of {@code Hg}.
+ * The {@code [hooks]} section of the server repository installs the recorder ({@code vectors/S03/hook.py}) for every hook kind. The hook calls the recorder leaves behind (order, environment variables,
+ * revisions visible inside the hook, locks, working directory), the client output, the exit status and the final state are compared with the reference. Scenes marked {@code decision} in the reference are
+ * records of hg behavior; they are reported but do not count toward pass or fail. To run a single scene, set the environment variable {@code S03H_ONLY=<id prefix>}. The list of failures is written to
  * {@code build/s03-hooks.txt}.
  *
- * <p>덮는 규칙: S03 8.3 표의 훅별 환경(표의 훅 줄 20개; 의 T-2~T-21 은 줄 번호이고 명세 항목 번호가 아니다), H-18, H-20(HTTP 쪽), H-29, H-30, J-2(bundle2 bookmark 파트와 pushkey 명령), S02 C-4
- * (거절의 클라이언트 줄).
+ * <p>Rules covered: the per-hook environment of the S03 8.3 table (its 20 hook rows; the T-2 to T-21 labels there are row numbers, not specification item numbers), H-18, H-20 (HTTP side), H-29, H-30, J-2 (bundle2 bookmark part and pushkey command), S02 C-4
+ * (the client lines of a refusal).
  */
 @Tag("slow")
 @Order(7)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class S03HooksVectorTest {
     private static final String HG = S06Scenes.HG;
-    /** 클라이언트로 쓰는 hg(환경 변수 {@code S03H_HG=<hg>} 로 Rust 판으로 바꿀 수 있다). 훅 기록기와 상태 읽기는 늘 표준판이다. */
+    /** The hg used as the client (the Rust build can be selected with the environment variable {@code S03H_HG=<hg>}). The hook recorder and state reading always use the standard build. */
     private static final String CLIENT_HG = System.getenv("S03H_HG") != null ? System.getenv("S03H_HG") : HG;
     private static final List<String> EVENTS = List.of("prelistkeys", "listkeys", "preoutgoing", "outgoing", "pretxnopen",
             "prechangegroup", "pretxnchangegroup", "prepushkey", "pushkey", "pretxnclose", "pretxnclose-bookmark", "pretxnclose-phase",
             "pretxncommit", "precommit", "commit", "txnclose", "txnclose-bookmark", "txnclose-phase", "txnabort", "changegroup",
             "incoming", "pretag", "tag", "preupdate", "update");
 
-    /** hg 는 서버에 없는 node 로 bookmark 를 옮겨 받지만 S07 R-114(D-7)는 거절한다. 정답의 끝 상태가 규칙과 달라 합격에서 뺀다. */
+    /** hg accepts a bookmark move to a node the server does not have, whereas S07 R-114 (D-7) refuses it. The reference final state differs from the rule, so these scenes are excluded from pass or fail. */
     private static final java.util.Set<String> SPEC_DIVERGENT = java.util.Set.of("http-push-bookmark-delete", "ssh-push-bookmark-delete",
             "http-java-bookmark-delete");
 
@@ -93,7 +93,7 @@ class S03HooksVectorTest {
         return env;
     }
 
-    /** 실제 hg 실행(ulimit 4GB, 표준 입력 /dev/null, 출력은 합침). */
+    /** Runs a real hg (ulimit 4GB, standard input from /dev/null, output streams merged). */
     private static Out run(List<String> argv, Path cwd, Map<String, String> env, int seconds) throws IOException, InterruptedException {
         List<String> cmd = new ArrayList<>(List.of("bash", "-c", "ulimit -v 4000000; exec \"$@\"", "x"));
         cmd.addAll(argv);
@@ -134,7 +134,7 @@ class S03HooksVectorTest {
         must(hg(repo, env, "commit", "-m", msg, "-u", "t", "-d", date + " 0"), "commit");
     }
 
-    /** server: c0(old) - c1(main). client: 복제 뒤 c2(main 이동), c3(feat 새로). behind: 서버의 c0 만. empty: 빈 저장소. new.hg: client 의 c2, c3. */
+    /** server: c0 (old) - c1 (main). client: after cloning, c2 (main moved) and c3 (new feat). behind: only the server's c0. empty: an empty repository. new.hg: the client's c2 and c3. */
     private static Path makeBase(Path root) throws Exception {
         Path base = Files.createDirectories(root.resolve("base"));
         Map<String, String> env = clean(Files.createDirectories(root.resolve("home")));
@@ -170,7 +170,7 @@ class S03HooksVectorTest {
         }
     }
 
-    // ---------------- 정규화 ----------------
+    // ---------------- normalization ----------------
     private static final class Norm {
         final String work;
         final String port;
@@ -198,7 +198,7 @@ class S03HooksVectorTest {
         }
     }
 
-    // ---------------- Java 훅 ----------------
+    // ---------------- Java hooks ----------------
     private record JavaSpec(HgHooks hooks, List<Object> events) {}
 
     private static JavaSpec javaHooks(String spec) {
@@ -261,7 +261,7 @@ class S03HooksVectorTest {
         throw new IllegalArgumentException(mode);
     }
 
-    // ---------------- 장면 실행 ----------------
+    // ---------------- scene execution ----------------
     private record Got(List<Out> steps, List<Map<String, Object>> hooks, List<Object> java, Map<String, Object> state) {}
 
     private static Got runScene(Path base, Path root, int n, Map<String, Object> sc) throws Exception {
@@ -452,14 +452,14 @@ class S03HooksVectorTest {
         return io.github.search5.hg4j.NodeId.fromHex(hex);
     }
 
-    // ---------------- 비교 ----------------
+    // ---------------- comparison ----------------
     private static List<String> clientLines(Out o, Object relaxed) {
         List<String> lines = new ArrayList<>();
         for (String l : o.text().split("\n", -1)) {
             String t = l.replaceAll("in [0-9.]+ seconds \\([^)]*\\)", "in N seconds").replace("prepushkey.zz_java", "prepushkey")
                     .replace("prechangegroup.zz_java", "prechangegroup");
-            // stream clone 의 파일 수와 바이트 수는 비교하지 않는다: 정답은 hg 가 함께 보내는 cache 파일을 센 값이고 이 서버는 S05 18절대로
-            // 저장소 파일만 보낸다
+            // the file and byte counts of a stream clone are not compared: the reference counts the cache files hg also sends, while this server sends, per S05 section 18,
+            // only the repository files
             t = t.replaceAll("^(remote: )?[0-9]+ files to transfer, [0-9.]+ [A-Za-z]+ of data$", "N files to transfer")
                     .replaceAll("^stream-cloned [0-9]+ files / [0-9.]+ [A-Za-z]+ in N seconds.*$", "stream-cloned");
             lines.add(t);
@@ -498,9 +498,8 @@ class S03HooksVectorTest {
     }
 
     /**
-     * {@code prewlock} 의 출력 줄은 견주지 않는다. hg 는 phase 만 바꾸는 쓰기와 unbundle 에서 {@code prelock} 만 부르고 트랜잭션 안과 뒤에 한 번씩
-     * 더 부르는 반면(B-4) 이 서버는 모든 쓰기에서 앞에서 한 번 부른다(D-21). 호출 기록 자체는 {@code lockCalls} 와 {@code stricterLocks}
-     * 로 따로 견준다.
+     * The output lines of {@code prewlock} are not compared. For a write that only changes phases and for unbundle, hg calls only {@code prelock} and calls it once more inside and once after the transaction
+     * (B-4), whereas this server calls it once up front on every write (D-21). The call records themselves are compared separately through {@code lockCalls} and {@code stricterLocks}.
      */
     private static void dropPrewlock(List<String> lines) {
         lines.removeIf(l -> l.endsWith("out:prewlock") || l.endsWith("err:prewlock"));
@@ -573,7 +572,7 @@ class S03HooksVectorTest {
                 Out g = got.steps().get(i);
                 Map<String, Object> w = Json.map(wsteps.get(i));
                 if (w.get("out") == null || "TRACEBACK".equals(w.get("out"))) {
-                    continue; // 정답의 TRACEBACK 은 기록할 때 hg 클라이언트가 죽은 것(lock-ssh-push)이라 출력을 비교할 수 없다
+                    continue; // the reference TRACEBACK comes from the hg client dying during recording (lock-ssh-push), so the output cannot be compared
                 }
                 List<String> x = clientLines(g, relaxed);
                 List<String> y = clientLines(new Out(0, Json.str(w.get("out"))), relaxed);
@@ -605,7 +604,7 @@ class S03HooksVectorTest {
         List<Object> gj = new ArrayList<>();
         for (Object e : got.java()) {
             Map<String, Object> m = new LinkedHashMap<>(Json.map(e));
-            // 정답의 postChangegroup 사건에는 revealedNodes 가 없다: 비어 있으면 견주지 않는다
+            // the reference postChangegroup event has no revealedNodes: skip the comparison when it is empty
             if (m.get("revealedNodes") instanceof List<?> l && l.isEmpty()
                     && wj.stream().noneMatch(w -> Json.map(w).containsKey("revealedNodes"))) {
                 m.remove("revealedNodes");

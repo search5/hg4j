@@ -43,8 +43,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 2026-12-07 명세 보강(S07 R-27a, R-27b, R-30a, R-41b, R-71a, S03 H-16a~d, S04 E-99)의 서버 동작. 기대값은 명세이며 같은 날 hg 7.2 의
- * {@code serve --stdio} 로 훅 환경과 순서를 다시 관찰했다.
+ * Server behavior for the S07 R-27a, R-27b, R-30a, R-41b and R-71a, S03 H-16a~d and S04 E-99 additions. The expected values are the spec; the hook environment and order were
+ * re-observed with hg 7.2 {@code serve --stdio}.
  */
 class IwirePushkeyTest {
     private static final String[] HOOKS = {"pretxnopen", "prechangegroup", "pretxnchangegroup", "prepushkey", "pretxnclose-bookmark",
@@ -85,7 +85,7 @@ class IwirePushkeyTest {
         return TestHg.run(repo, args.toArray(String[]::new));
     }
 
-    /** 훅마다 이름과 몇 환경 변수를 한 줄로 남긴다. {@code extra} 는 {@code [hooks]} 안의 덧줄. */
+    /** Each hook appends one line with its name and several environment variables. {@code extra} is additional lines inside {@code [hooks]}. */
     private void hgrc(String extra) throws IOException {
         StringBuilder s = new StringBuilder("[phases]\npublish = False\n[hooks]\n");
         for (String h : HOOKS) {
@@ -100,7 +100,7 @@ class IwirePushkeyTest {
         return Files.exists(log) ? Files.readAllLines(log) : List.of();
     }
 
-    /** 이름, 키, 책갈피, RET 만 남긴 짧은 목록. */
+    /** A short list that keeps only the name, key, bookmark and RET. */
     private List<String> shortLog() throws IOException {
         List<String> out = new ArrayList<>();
         for (String l : log()) {
@@ -121,7 +121,7 @@ class IwirePushkeyTest {
         return out;
     }
 
-    // ------------------------------------------------------------------ 요청
+    // ------------------------------------------------------------------ requests
 
     private record P(String type, List<PartParam> params, byte[] data) {}
 

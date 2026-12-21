@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 받기(unbundle) 경로가 delta-info-revlog 저장소의 헤더 정보 비트(0x0004, 0x0008)와 {@code \1\n} 머리 개정의 0x0800 을 지킨다(S01 F-24a, GAP-A 5005).
- * 입력 bundle 은 실제 hg 7.2 가 만들고, 받은 저장소는 실제 hg {@code verify} 와 {@code debugrename} 으로 확인한다(hg 가 없으면 건너뜀).
+ * The receive path (unbundle) preserves the header info bits (0x0004, 0x0008) of a delta-info-revlog repository and the 0x0800 flag of revisions whose text starts with {@code \1\n} (S01 F-24a, GAP-A 5005).
+ * The input bundle is made by a real hg 7.2, and the resulting repository is checked with a real hg {@code verify} and {@code debugrename} (skipped when hg is not available).
  */
 class DeltaInfoReceiveTest {
     private static Hg open(Path repo) throws Exception {

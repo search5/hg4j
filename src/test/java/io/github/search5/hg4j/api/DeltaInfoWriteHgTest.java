@@ -43,10 +43,10 @@ import vectors.HgRecording;
 import vectors.SafeFiles;
 
 /**
- * S01 F-24a(delta-info-revlog)의 쓰기 쪽을 실제 hg 7.2 와 견준다: 새 filelog 헤더 {@code 000f0001}, 새 manifest 헤더 {@code 000b0001},
- * changelog 는 {@code 00000001}, {@code \1\n} 머리로 시작하는 filelog 개정은 {@code 0x0800} 이 켜짐(복사 정보와 내용 이스케이프 둘 다),
- * 이미 있는 revlog 는 자기 헤더를 지키며(inline 에서 분리로 바뀔 때도) 새 개정에도 {@code 0x0800} 을 켠다. 마지막은 우리가 쓴 저장소를 실제
- * hg {@code verify} 와 {@code debugrename}(복사 추적)로 확인한다. hg 의 관찰은 정답 녹화 {@code gapa-delta-info-write.jsonl.xz}.
+ * Compares the write side of S01 F-24a (delta-info-revlog) with a real hg 7.2: a new filelog header is {@code 000f0001}, a new manifest header is {@code 000b0001},
+ * the changelog header is {@code 00000001}, and filelog revisions whose text starts with {@code \1\n} get the {@code 0x0800} flag (for both copy metadata and content escaping).
+ * An existing revlog keeps its own header, even when it switches from inline to split storage, and new revisions in it also get {@code 0x0800}. Finally, the repository written by this library
+ * is checked with a real hg {@code verify} and {@code debugrename} (copy tracing). The hg observations come from the reference recording {@code gapa-delta-info-write.jsonl.xz}.
  */
 class DeltaInfoWriteHgTest {
     private static final String HG = "/usr/bin/hg";
@@ -64,7 +64,7 @@ class DeltaInfoWriteHgTest {
             printf 'a\\nb\\nc\\n' > f; hg ci -qm 3 -d '1700000002 0' -u 't'
             """;
 
-    /** revlog 의 헤더(16진)와 개정마다 {@code 0x0800} 비트(inline 도 따라간다). */
+    /** The revlog header (hex) and, per revision, the {@code 0x0800} bit; inline revlogs are handled as well. */
     private static Map<String, Object> inspect(Path repo, String log) throws Exception {
         Path idx = repo.resolve(".hg/store/" + log + ".i");
         Map<String, Object> m = new LinkedHashMap<>();
@@ -168,7 +168,7 @@ class DeltaInfoWriteHgTest {
             NodeId tip;
             try (Hg h = open(repo)) {
                 tip = h.resolve().setName("tip").call();
-                // 10 KiB 짜리 무작위 글을 서른 번 더해 f 의 inline 한도(128 KiB)를 넘기고, esc 에는 \1\n 머리 개정을 더한다
+                // Append 10 KiB of random text thirty times to push f past the inline limit (128 KiB), and add a revision starting with \1\n to esc
                 for (int i = 0; i < 30; i++) {
                     StringBuilder sb = new StringBuilder();
                     for (int k = 0; k < 10_000; k++) {

@@ -28,10 +28,13 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 /**
- * S06 C-1: {@code server.zliblevel} 을 hg 와 같게 적용해 압축된 바이트까지 같다. 같은 저장소의 {@code getbundle}
- * 전체 응답(0.2, {@code comp=zlib})을 실제 hg 7.2 의 {@code hg serve} 와 이 서버가 보내는 바이트를 견준다(수준 1, 6, 9 에서
- * 바이트까지 같고 머리는 {@code 04 'zlib' 78 01 / 78 da}). {@code zstdlevel} 은 이 시험이 견주지 않는다: 압축된 바이트가 libzstd 판(hg 7.2 의
- * python-zstandard 와 이 서버의 1.6.0)에 따라 달라 같기를 요구하지 않는다(S06 C-1).
+ * S06 C-1: {@code server.zliblevel} is applied exactly as hg does, so even the compressed bytes are identical. The
+ * complete {@code getbundle} response of one repository (protocol 0.2, {@code comp=zlib}) is requested from a real
+ * hg 7.2 {@code hg serve} and from this server, and the bytes are compared. At levels 1, 6 and 9 they match
+ * byte for byte, and the header is {@code 04 'zlib' 78 01 / 78 da}.
+ *
+ * <p>{@code zstdlevel} is not compared by this test: compressed zstd bytes depend on the libzstd version (the
+ * python-zstandard used by hg 7.2 versus 1.6.0 here), so identical output is not required (S06 C-1).
  */
 class ZlibWireBytesVsHgTest {
     private static final String NODE = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
@@ -61,7 +64,7 @@ class ZlibWireBytesVsHgTest {
             pb.environment().put("HGPLAIN", "1");
             Process p = pb.start();
             try {
-                // hg serve 는 출력을 파이프에 바로 내지 않으므로 포트가 열릴 때까지 되풀이해 요청한다
+                // hg serve does not flush its output to the pipe immediately, so the request is repeated until the port accepts connections
                 long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
                 while (true) {
                     try {

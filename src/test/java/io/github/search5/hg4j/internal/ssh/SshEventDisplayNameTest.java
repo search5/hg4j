@@ -34,7 +34,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** SSH 서버가 요청마다 새로 연 저장소의 이벤트도 응용이 연 {@code Hg} 의 표시 이름을 싣는다(HTTP 는 ServerEventDisplayNameTest). */
+/**
+ * Events from a repository that the SSH server opens anew for each request also carry the display name of the {@code
+ * Hg} the application opened (the HTTP counterpart is ServerEventDisplayNameTest).
+ */
 class SshEventDisplayNameTest {
     private static String arg(String name, String value) {
         return name + " " + value.length() + "\n" + value;

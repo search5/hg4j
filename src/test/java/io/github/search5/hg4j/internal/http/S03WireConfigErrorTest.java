@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 C-20 (SP-i 정정): wire 서버(HTTP)는 서버가 읽는 키의 값이 형에 맞지 않을 때 hg 처럼 {@code config error: <글>} 을 클라이언트에 보내지 않고
- * 내부 정보 없는 짧은 글로 실패한다(설정 키와 값, 경로를 내보내지 않음).
+ * S03 C-20 (SP-i correction): when the value of a key the server reads has the wrong type, the wire server (HTTP) does not send {@code config error: <text>} to the client as hg does, but
+ * fails with a short message that carries no internal information (no configuration key, value or path).
  */
 class S03WireConfigErrorTest {
     @Test
@@ -59,7 +59,7 @@ class S03WireConfigErrorTest {
         }
     }
 
-    /** S03 C-24d: 서버를 연 뒤 설정에 불러올 수 없는 필수 확장이 생기면 capabilities 는 500(hg serve 관찰), heads 는 답한다. */
+    /** S03 C-24d: if, after the server was opened, the configuration requires an extension that cannot be loaded, capabilities answers 500 (as observed with hg serve) while heads still answers. */
     @Test
     void S03_C_24d_연_뒤에_생긴_필수_확장은_capabilities_만_500() throws Exception {
         Path work = SafeFiles.newTempDir("s03c24d");

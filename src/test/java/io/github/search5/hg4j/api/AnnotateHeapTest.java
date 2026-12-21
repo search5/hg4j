@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** annotate 의 힙 부족(S11 AN-15, DF-33 와 같은 정신): {@code OutOfMemoryError} 가 응용에 나가지 않고 RESOURCE 로 끝나며 핸들은 계속 쓰인다. 전역 주입이라 직렬 묶음. */
+/** Heap exhaustion during annotate (S11 AN-15, same spirit as DF-33): an {@code OutOfMemoryError} does not escape to the application but ends as a RESOURCE failure, and the handle stays usable. The injection is global, so this runs in the serial group. */
 @Tag("serial")
 class AnnotateHeapTest {
     @AfterEach

@@ -28,8 +28,9 @@ import vectors.SafeFiles;
 import vectors.Vectors;
 
 /**
- * S04 E-57: marker 가 있는 저장소에서 stream bundle 을 파일로 만들라는 요청의 거절 종류는 secret changeset 때문일 때와 같이
- * {@code SECRET} 이다(hg 는 {@code server has obsolescence markers, but client cannot receive them via stream clone} 로 거절한다).
+ * S04 E-57: when a stream bundle file is requested for a repository with markers, the refusal kind is {@code SECRET}, the same as when
+ * a secret changeset is the cause (hg refuses with {@code server has obsolescence markers, but client cannot receive them via stream
+ * clone}).
  */
 class StreamBundleMarkerRefusalTest {
     @Test
@@ -38,7 +39,7 @@ class StreamBundleMarkerRefusalTest {
         try {
             Path main = repos.resolve("main");
             assertThat(Files.size(main.resolve(".hg/store/obsstore"))).isPositive();
-            // 이 저장소의 secret 뿌리를 지워 거절 이유를 marker 하나로 만든다(secret 때문이면 예전에도 SECRET 이었다)
+            // Remove this repository's secret root so that the marker alone is the reason for the refusal (if secret were the cause, it would have been SECRET before too)
             Path roots = main.resolve(".hg/store/phaseroots");
             Files.write(roots, Files.readAllLines(roots).stream().filter(l -> !l.startsWith("2 ")).map(l -> l + "\n").reduce("", String::concat)
                     .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));

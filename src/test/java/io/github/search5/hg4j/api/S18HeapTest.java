@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import vectors.SafeFiles;
 
-/** S18 RT-49: marker 20만 개 obsstore 와 1만 개 연쇄 조회가 {@code -Xmx256m} 에서 끝난다. */
+/** S18 RT-49: queries over an obsstore of 200,000 markers and a chain of 10,000 successors complete within {@code -Xmx256m}. */
 @Tag("serial")
 class S18HeapTest {
     @Test

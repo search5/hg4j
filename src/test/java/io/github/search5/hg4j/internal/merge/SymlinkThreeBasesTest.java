@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 A-12a 구현 시험 항목: 기준이 셋인 symlink 조합의 결과는 기준 하나씩의 결과 가운데 하나이고 같은 입력에서 같다.
+ * S13 A-12a implementation test item: with three bases, the result of a symlink combination is one of the results obtained with each base alone, and is the same for the same input.
  */
 class SymlinkThreeBasesTest {
     private static OpenOptions options() {
@@ -78,7 +78,7 @@ class SymlinkThreeBasesTest {
         for (String[] s : shapes) {
             Path dir = SafeFiles.newTempDir("sl3");
             try {
-                // base 위의 P, Q, R 이 p 를 서로 다르게 두고, 두 head 가 셋을 모두 병합한다(최저 공통 조상 셋)
+                // P, Q and R on top of base leave p differently, and two heads merge all three (three lowest common ancestors)
                 String heads = run(dir, "hg init .\nlink() { rm -f p; ln -s $1 p; }\nc() { hg commit -qA -m \"$1\" -d '0 0'; }\n"
                         + "n() { hg log -r . -T '{node}'; }\nlink base; c base; B=$(n)\n"
                         + "link " + s[0] + "; c P; P=$(n); hg up -q $B; link " + s[1] + "; echo q>q; c Q; Q=$(n); hg up -q $B; link " + s[2]

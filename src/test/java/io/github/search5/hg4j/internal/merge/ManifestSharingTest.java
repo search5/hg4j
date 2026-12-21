@@ -41,8 +41,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 M-8, M-2: 같은 요청에서 읽는 manifest(기준, 이쪽, 저쪽)는 바뀌지 않은 항목의 객체를 나눠 쓴다. 파일 수가 많아도 살아 있는 항목 객체의 수가
- * 개정 수 x 파일 수가 아니라 파일 수 + 바뀐 항목 수다. 결과(항목의 내용)는 나누지 않았을 때와 같다.
+ * S13 M-8, M-2: the manifests read in one request (base, ours, theirs) share the entry objects of unchanged entries. Even with
+ * many files, the number of live entry objects is the number of files plus the number of changed entries, not revisions times
+ * files. The result (the content of the entries) equals what it would be without sharing.
  */
 class ManifestSharingTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -85,13 +86,13 @@ class ManifestSharingTest {
             distinct.addAll(mb.values());
             distinct.addAll(m1.values());
             distinct.addAll(m2.values());
-            // 바탕 300 + 이쪽이 바꾼 1 + 저쪽이 바꾼 1 + 저쪽이 더한 1
+            // 300 in the base + 1 changed by ours + 1 changed by theirs + 1 added by theirs
             assertThat(distinct).hasSize(303);
             assertThat(m1.get("d0/f000").node()).isNotEqualTo(mb.get("d0/f000").node());
             assertThat(m1.get("d3/f003")).isSameAs(mb.get("d3/f003"));
             assertThat(m2.get("d3/f003")).isSameAs(mb.get("d3/f003"));
             assertThat(m2.get("d1/f001").node()).isNotEqualTo(mb.get("d1/f001").node());
-            // 항목의 내용은 나누지 않은 manifest 와 같다: 새 Files 로 처음 읽은 것과 견준다
+            // the entry content equals that of an unshared manifest: compare with what a fresh Files reads for the first time
             Files fresh = new Files(st, LfsObjectAccess.local(repo.lfsObjectsDir()));
             assertThat(fresh.manifest(st.revlog().find(java.util.HexFormat.of().parseHex(p2.toHex())))).isEqualTo(m2);
         } finally {

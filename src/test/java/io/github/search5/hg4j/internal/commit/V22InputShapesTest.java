@@ -42,9 +42,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V22: 입력의 모양(읽기 보강 R3-29, R3b2-38, 39, 40, 43). 실제 hg 관찰(2026-12-04, 표준판과 Rust 판)과 서버 결정을 시험으로 고정한다.
- * 10진 정수 이름은 부호 하나와 ASCII 숫자뿐이다(hg: {@code +5}, {@code -1}, {@code 007}, {@code -0} 은 정수, {@code 1_0}, {@code 1e3}, {@code 0x10},
- * 유니코드 숫자는 정수가 아님).
+ * V22: shapes of commit input (R3-29, R3b2-38, 39, 40, 43). The tests pin down behavior observed from the real hg (both the standard
+ * and the Rust build) together with the library's own decisions. A decimal integer name consists of at most one sign and ASCII digits
+ * only: in hg {@code +5}, {@code -1}, {@code 007} and {@code -0} are integers, while {@code 1_0}, {@code 1e3}, {@code 0x10} and
+ * Unicode digits are not.
  */
 class V22InputShapesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -135,7 +136,7 @@ class V22InputShapesTest {
                     var r = hg.commit().setParent(new ParentSpec.Node(tip(hg))).setUser(USER).setMessage("m").setDate(WHEN)
                             .addChange(new FileChange.Put("b", text("b"), null)).call();
                     assertThat(r.node()).as("[" + ok[0] + "]").isNotNull();
-                    // 부모가 draft 라 public 은 draft 가 된다(C-36: 더 감춰진 쪽)
+                    // The parent is draft, so a requested public phase becomes draft (C-36: the more hidden phase wins)
                     String expect = ok[1].equals("public") ? "draft" : ok[1];
                     if (TestHg.available()) {
                         TestHg.Out o = TestHg.run(work.resolve("ok" + (n - 1)), "log", "-r", "tip", "-T", "{phase}");
@@ -154,20 +155,20 @@ class V22InputShapesTest {
         try (Hg hg = repoWithOneCommit(work.resolve("r"), null)) {
             NodeId tip = tip(hg);
             long before = Files.size(work.resolve("r/.hg/store/00changelog.i"));
-            // 짝 없는 서로게이트는 ? 로 바뀌어 저장되지 않고 거절한다(hg 도 UTF-8 이 아닌 사용자와 설명을 거절)
+            // A lone surrogate is rejected rather than stored as {@code ?} (hg also rejects a user or message that is not UTF-8)
             kind(() -> hg.commit().setParent(new ParentSpec.Node(tip)).setUser(new HgUser("a\ud800b")).setMessage("m").setDate(WHEN)
                     .addChange(new FileChange.Put("b", text("b"), null)).call(), HgErrorKind.USER);
             kind(() -> hg.commit().setParent(new ParentSpec.Node(tip)).setUser(USER).setMessage("a\udc00b").setDate(WHEN)
                     .addChange(new FileChange.Put("b", text("b"), null)).call(), HgErrorKind.MESSAGE);
-            // 사용자의 NUL 은 hg 로 관찰할 수 없다(인자에 NUL 이 못 든다): 거절한다
+            // A NUL in the user cannot be observed through hg (arguments cannot contain NUL), so the library rejects it
             kind(() -> hg.commit().setParent(new ParentSpec.Node(tip)).setUser(new HgUser("a\0b")).setMessage("m").setDate(WHEN)
                     .addChange(new FileChange.Put("b", text("b"), null)).call(), HgErrorKind.USER);
             assertThat(Files.size(work.resolve("r/.hg/store/00changelog.i"))).isEqualTo(before);
             assertThatThrownBy(() -> new FileChange.Put("a\ud800", text("b"), null)).isInstanceOf(IllegalArgumentException.class);
-            // 설명의 NUL 은 hg 가 그대로 저장한다(관찰)
+            // A NUL in the message is stored as it is by hg (observed)
             var r = hg.commit().setParent(new ParentSpec.Node(tip)).setUser(USER).setMessage("ab\0cd").setDate(WHEN)
                     .addChange(new FileChange.Put("b", text("b"), null)).call();
-            // 꺾쇠와 빈 이메일은 그대로 저장한다(hg 관찰: 사용자 글을 검사하지 않음)
+            // Angle brackets and an empty email are stored as they are (hg does not validate the user text)
             for (String u : new String[] {"a<b", "<a@b>", "a <b", "Name <>"}) {
                 var rr = hg.commit().setParent(new ParentSpec.Node(r.node())).setUser(new HgUser(u)).setMessage("m").setDate(WHEN)
                         .addChange(new FileChange.Put("u" + u.hashCode(), text("b"), null)).call();

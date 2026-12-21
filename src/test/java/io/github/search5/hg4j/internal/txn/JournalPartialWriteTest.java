@@ -27,7 +27,7 @@ import java.nio.file.StandardOpenOption;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S02 A-84: 줄의 일부만 써지면(디스크 가득 참) 이전 줄 경계까지 잘라 낸다. */
+/** S02 A-84: when only part of a line is written (disk full), the journal is cut back to the previous line boundary. */
 class JournalPartialWriteTest {
     @Test
     void aPartiallyWrittenLineIsCutOff() throws Exception {

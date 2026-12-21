@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** 실제 hg 를 블랙박스로 실행하는 시험 도구(저장소 만들기, 커밋, 읽기, verify 등 모든 명령; 메모리 4GB 제한, 한 번에 하나). */
+/** Test helper that runs the real {@code hg} binary as a black box for any command (init, commit, read, verify, ...). Each run is a single process limited to about 4 GB of virtual memory. */
 public final class TestHg {
     private TestHg() {}
 
@@ -61,7 +61,7 @@ public final class TestHg {
 
     public record Bytes(int rc, byte[] out) {}
 
-    /** 표준 출력을 바이트 그대로 받는다(오류 출력은 버린다). {@code debugnodemap --dump-new} 처럼 이진 출력용. */
+    /** Runs {@code hg} and returns stdout as raw bytes with stderr discarded; meant for binary output such as {@code debugnodemap --dump-new}. */
     public static Bytes runBinary(String hg, Path cwd, String... args) throws IOException, InterruptedException {
         List<String> cmd = new ArrayList<>(List.of("bash", "-c", "ulimit -v 4000000; exec \"$0\" \"$@\" 2>/dev/null", hg));
         cmd.addAll(List.of(args));

@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** {@code HgCursor.empty()}, {@code HgCursor.of(List)} 와 {@code HgProgressMonitor.NONE}. */
+/** Covers {@code HgCursor.empty()}, {@code HgCursor.of(List)}, and {@code HgProgressMonitor.NONE}. */
 class HgCursorAdaptersTest {
     @Test
     void emptyCursorFollowsTheCursorContract() {
@@ -55,7 +55,7 @@ class HgCursorAdaptersTest {
         assertThat(m.isCancelled()).isFalse();
     }
 
-    /** BundleSpec 은 값이다: 같은 글은 같고 해시와 글이 안정적이다(결과 record 의 equals 와 로그가 쓴다). */
+    /** A BundleSpec is a value: equal text gives equal specs, and the hash code and text form are stable (result records rely on its equals, and logs on its text). */
     @Test
     void bundleSpecIsAValue() throws Exception {
         var a = io.github.search5.hg4j.transport.BundleSpec.of(io.github.search5.hg4j.transport.BundleCompression.GZIP, 2);

@@ -42,10 +42,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b2-08(S08 7절): SSH 원격이 handshake({@code hello} 와 {@code between}) 에 틀린 모양으로 답할 때. 실제
- * {@code hg serve --stdio} 를 감싸 첫 두 응답(hello 답과 between 답)만 바꾸는 파이썬 필터를 가짜 서버로 쓴다: 실제 hg 클라이언트는 {@code --ssh}
- * 로 이 필터를 부르는 스크립트를 쓰고, 이 라이브러리는 {@code RemoteFixtures.SshHg} 의 {@code Backend} 가 같은 필터를 실행한다. 같은 변조에 대한
- * pull 의 성패와 받은 개정을 견준다. 답을 끝없이 기다리게 되는 변조(길이를 크게 알림, 응답 생략)는 두 쪽 모두 마감까지 걸려 넣지 않았다.
+ * R3b2-08 (S08 section 7): an SSH remote answers the handshake ({@code hello} and {@code between}) with a malformed shape. A Python filter that
+ * wraps a real {@code hg serve --stdio} and rewrites only the first two answers (the hello answer and the between answer) serves as the fake
+ * server: the real hg client calls it through a script given with {@code --ssh}, and this library runs the same filter through the {@code Backend}
+ * of {@code RemoteFixtures.SshHg}. For each manipulation the test compares whether the pull succeeds and which revisions arrive. Manipulations
+ * that would leave a reader waiting forever (announcing a huge length, omitting an answer) are not included, because both sides would run until
+ * their deadline.
  */
 class SshHandshakeShapesHgTest {
     private static Path work;
@@ -163,7 +165,7 @@ class SshHandshakeShapesHgTest {
         Process p = pb.start();
         boolean done = p.waitFor(10, TimeUnit.SECONDS);
         if (!done) {
-            p.destroyForcibly(); // 답을 끝없이 기다리는 경우: 실패로 본다(우리 쪽도 마감으로 실패)
+            p.destroyForcibly(); // waiting forever for an answer counts as a failure (this library fails at its deadline as well)
             p.waitFor(10, TimeUnit.SECONDS);
         }
         return new Obs(done && p.exitValue() == 0, TestHg.run(dst, "log", "-T", "{rev} ").out().trim());
@@ -199,7 +201,7 @@ class SshHandshakeShapesHgTest {
                     pin.flush();
                 }
             } catch (IOException e) {
-                // 끊김
+                // the connection was cut; nothing more to forward
             }
         });
         up.setDaemon(true);

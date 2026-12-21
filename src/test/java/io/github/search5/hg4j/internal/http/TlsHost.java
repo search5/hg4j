@@ -53,8 +53,9 @@ import org.eclipse.jetty.server.SslConnectionFactory;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 
 /**
- * 시험 전용: 평문 연결 하나와 TLS 연결 하나를 함께 여는 실제 서블릿 컨테이너(임베디드 Tomcat 11, Jetty 12)와, 작은 CONNECT 겸 전달
- * 프록시. 모두 127.0.0.1 임시 포트이다.
+ * Test-only hosts: a real servlet container (embedded Tomcat 11 or Jetty 12) that opens one plain and one TLS
+ * connector together, and a small proxy that supports both CONNECT tunnelling and request forwarding. All of them
+ * listen on ephemeral ports on 127.0.0.1.
  */
 abstract class TlsHost implements AutoCloseable {
     abstract int plainPort();
@@ -167,9 +168,11 @@ abstract class TlsHost implements AutoCloseable {
     }
 
     /**
-     * 작은 프록시: {@code CONNECT host:port} 터널과 절대 주소 요청의 전달. {@code credentials}(사용자:비밀번호)가 있으면 맞는
-     * {@code Proxy-Authorization: Basic} 이 없는 요청에 407 을 준다. {@code aliases} 는 프록시만 아는 이름(예: {@code hg.invalid:80})을
-     * 실제 주소로 바꾼다. 받은 요청의 첫 줄(터널은 CONNECT 줄)을 {@link #seen} 에 적는다.
+     * A small proxy that supports {@code CONNECT host:port} tunnels and forwarding of absolute-URI requests. When
+     * {@code credentials} (user and password) are set, a request without the matching
+     * {@code Proxy-Authorization: Basic} header gets 407. {@code aliases} maps names known only to the proxy (for
+     * example {@code hg.invalid:80}) to real addresses. The first line of every request received (the CONNECT line for
+     * a tunnel) is recorded in {@link #seen}.
      */
     static final class Proxy implements AutoCloseable {
         final List<String> seen = Collections.synchronizedList(new ArrayList<>());
@@ -280,7 +283,7 @@ abstract class TlsHost implements AutoCloseable {
                     pipe(client, up);
                 }
             } catch (IOException e) {
-                // 시험이 연결을 끊었다
+                // The test closed the connection
             }
         }
 
@@ -307,12 +310,12 @@ abstract class TlsHost implements AutoCloseable {
                     out.flush();
                 }
             } catch (IOException e) {
-                // 한쪽이 닫혔다
+                // One side closed the connection
             } finally {
                 try {
                     to.shutdownOutput();
                 } catch (IOException e) {
-                    // 이미 닫힘
+                    // Already closed
                 }
             }
         }
@@ -323,7 +326,7 @@ abstract class TlsHost implements AutoCloseable {
             try {
                 server.close();
             } catch (IOException e) {
-                // 무시
+                // Ignored during shutdown
             }
             pool.shutdownNow();
         }

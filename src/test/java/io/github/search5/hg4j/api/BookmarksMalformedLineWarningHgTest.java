@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S10 B-38: 깨진 bookmarks 줄의 경고. 실제 hg 7.2 의 {@code hg bookmarks} 가 같은 파일에 낸 줄과 견준다. */
+/** S10 B-38: the warning for a malformed bookmarks line. Compared with the line a real hg 7.2 {@code hg bookmarks} prints for the same file. */
 class BookmarksMalformedLineWarningHgTest {
     private static final String PREFIX = "malformed line in ";
 

@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
-/** S06 SSH 의 구현 시험 항목: T-2, T-3, T-7, T-49, T-50, T-54d, T-57, T-60, T-62, T-63, T-64, T-65, T-66. */
+/** Implementation tests for S06 SSH: T-2, T-3, T-7, T-49, T-50, T-54d, T-57, T-60, T-62, T-63, T-64, T-65, T-66. */
 class SshServerRulesTest {
     private static final String NODE = "bad81ee0f28c44af83e0a2de782d0e667afbcfd7";
     private static final String HEADS = "82\n" + NODE + " b6ff8ee0391d469b7f2d52e5314f6f413b0c6ab8\n";
@@ -236,7 +236,7 @@ class SshServerRulesTest {
         }
     }
 
-    // ---- T-55: preoutgoing 거절은 전송 요청의 bundle2 여부로 갈린다 ----
+    // ---- T-55: a preoutgoing rejection depends on whether the transfer request is bundle2 ----
 
     @Test
     void preoutgoingRejectionAnswersABundle2AbortWhenTheRequestAcceptsBundle2() throws Exception {
@@ -244,7 +244,7 @@ class SshServerRulesTest {
             HgSshServer s = HgSshServer.builder(fx.hg, HgServerPolicy.defaults()).build();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             ByteArrayOutputStream err = new ByteArrayOutputStream();
-            // 거절된 뒤에도 세션은 계속된다: 같은 접속의 다음 명령 heads 에 답한다
+            // The session continues after the rejection: the next command on the same connection, heads, is answered.
             s.handle(new ByteArrayInputStream(b("getbundle\n* 2\nbundlecaps 36\nHG20,bundle2=HG20%0Achangegroup%3D02heads 40\n" + NODE + "heads\n")), out, err, false);
             String o = out.toString(StandardCharsets.ISO_8859_1);
             assertThat(o).startsWith("HG20").contains("ERROR:ABORT").contains("preoutgoing hook exited with status 1");
@@ -281,18 +281,20 @@ class SshServerRulesTest {
         }
     }
 
-    // ---- 명령 줄(64바이트)과 인자 줄(1 KiB)의 길이 상수가 안전하게 거절한다(원본 관찰 없음: 서버 보안에 닿는 비정상 입력은 거절이 기본) ----
+    // ---- the length constants for the command line (64 bytes) and the argument line (1 KiB) refuse safely (no
+    // original observation: for abnormal input that touches server security, refusal is the default) ----
 
     @Test
     void anOverlongCommandLineIsAnUnknownCommandAndAnOverlongArgumentLineEndsTheSession() throws Exception {
         try (ServerFixture fx = ServerFixture.linear()) {
             HgSshServer s = HgSshServer.builder(fx.hg, HgServerPolicy.defaults()).build();
-            // 64바이트가 안 되는 이름은 그대로 답한다
+            // A name under 64 bytes is answered normally.
             assertThat(run(s, "heads\n", false)).isEqualTo(HEADS);
-            // 명령 줄이 64바이트를 넘으면 모르는 명령으로 취급한다(저장소는 그대로, 예외 없음)
+            // A command line over 64 bytes is treated as an unknown command (the repository is unchanged and no
+            // exception is thrown).
             String tooLong = run(s, "heads".repeat(20) + "\nheads\n", false);
             assertThat(tooLong).as("모르는 명령은 0 줄로 답하고 같은 세션의 다음 명령은 그대로 처리").isEqualTo("0\n" + HEADS);
-            // 인자 줄이 1 KiB 를 넘으면 세션이 끝나고 아무것도 적용하지 않는다
+            // An argument line over 1 KiB ends the session and applies nothing.
             String longArg = run(s, "lookup\nkey " + "9".repeat(2000) + "\n" + "x".repeat(10) + "\nheads\n", false);
             assertThat(longArg).as("길이 줄이 1 KiB 를 넘으면 그 세션은 거기서 끝").isEmpty();
             assertThat(run(s, "heads\n", false)).as("뒤이은 세션은 영향 없음").isEqualTo(HEADS);

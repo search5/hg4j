@@ -32,9 +32,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 Q-5, C-2: 같은 두 개정(앞 개정과 고친 개정)을 실제 hg 와 이 라이브러리가 저장했을 때 둘째 개정이 늘린 저장 크기를 견준다.
- * 합격은 이 라이브러리가 hg 의 1.25 배 + 4096 바이트 이하(Q-5 의 revlog 마다 기준). 측정 표는 표준 출력(태그 measure,
- * {@code gradlew measureTest --tests '*DeltaSizeVsHgTest'}).
+ * S01 Q-5, C-2: when real hg and this library store the same two revisions (a previous revision and an edited one), compares the storage size added
+ * by the second revision. Passing means this library is at most 1.25 times hg plus 4096 bytes (a per-revlog criterion of Q-5). The measurement table goes
+ * to standard output (tag measure, {@code gradlew measureTest --tests '*DeltaSizeVsHgTest'}).
  */
 class DeltaSizeVsHgTest {
     private interface Edit {
@@ -62,7 +62,7 @@ class DeltaSizeVsHgTest {
         return b;
     }
 
-    /** 줄 사이가 서로 다른 글(압축이 되는 보통 글). */
+    /** Text whose lines differ from one another (ordinary compressible text). */
     private static byte[] text(Random r, int bytes) {
         String[] words = {"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda"};
         StringBuilder sb = new StringBuilder(bytes + 100);
@@ -90,7 +90,7 @@ class DeltaSizeVsHgTest {
             long t = 0;
             for (Path p : (Iterable<Path>) s::iterator) {
                 if (Files.isRegularFile(p) && !p.getFileName().toString().startsWith("undo")) {
-                    t += Files.size(p); // undo.* 는 롤백용 백업이라 저장 크기가 아니다
+                    t += Files.size(p); // undo.* files are rollback backups, not stored size
                 }
             }
             return t;
@@ -109,7 +109,7 @@ class DeltaSizeVsHgTest {
             Path fb = work.resolve("b.bin");
             Files.write(fa, a);
             Files.write(fb, b);
-            // 실제 hg
+            // Real hg
             Path hr = work.resolve("hgrepo");
             assertThat(TestHg.run(work, "init", hr.toString()).rc()).isZero();
             Files.write(hr.resolve("f.bin"), a);
@@ -118,7 +118,7 @@ class DeltaSizeVsHgTest {
             Files.write(hr.resolve("f.bin"), b);
             assertThat(TestHg.run(hr, "commit", "-m", "b", "-d", "1 0").rc()).isZero();
             long hgGrowth = dataSize(hr.resolve(".hg")) - hg0;
-            // 이 라이브러리
+            // This library
             RepoBuilder repo = new RepoBuilder();
             try {
                 int r0 = repo.commitBigFile("f.bin", fa, a.length, -1, 1L);

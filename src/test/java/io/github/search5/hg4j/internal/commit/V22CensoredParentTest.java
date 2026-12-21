@@ -40,9 +40,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V22: 검열된 개정이 부모의 파일 개정일 때의 커밋(S14 C-49). 정답이 없는 규칙(구현 시험 항목)이다. 저장소는 실제 hg 의 censor 확장으로 만든다:
- * 개정 0 에서 x, y 를 만들고 개정 1 에서 x 를 바꾸고 개정 2 에서 x 를 다시 바꾼 뒤 개정 1 의 x 를 검열한다. 개정 1 의 부모 manifest 가 검열된
- * x 를 가리키므로 개정 1 위에 커밋한다.
+ * V22: commits whose parent holds a censored file revision (S14 C-49). There are no reference vectors for this rule. The repository
+ * is built with the real hg {@code censor} extension: revision 0 creates {@code x} and {@code y}, revision 1 changes {@code x},
+ * revision 2 changes {@code x} again, and then the {@code x} of revision 1 is censored. The tests commit on top of revision 1, whose
+ * manifest points at the censored {@code x}. Skipped without hg.
  */
 class V22CensoredParentTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -63,7 +64,7 @@ class V22CensoredParentTest {
         return o.out();
     }
 
-    /** 개정 1 의 x 가 검열된 저장소를 만들고 개정 1 의 node 를 돌려준다. */
+    /** Builds the repository in which {@code x} of revision 1 is censored and returns the node of revision 1. */
     private static String fixture(Path dir, String hgrc) throws Exception {
         Files.createDirectories(dir);
         hg(dir, "init", ".");
@@ -97,17 +98,17 @@ class V22CensoredParentTest {
             long before = Files.size(dir.resolve(".hg/store/00changelog.i"));
             try (Hg h = Hg.open(dir, options())) {
                 ParentSpec parent = new ParentSpec.Node(NodeId.fromHex(c1));
-                // 같은지 판정을 하려면 검열된 x 를 읽어야 한다
+                // Deciding whether the content is unchanged requires reading the censored x
                 expectKind(() -> h.commit().setParent(parent).setUser(USER).setMessage("m").setDate(WHEN)
                         .addChange(new FileChange.Put("x", text("other\n"), null)).call(), HgErrorKind.CENSORED);
-                // 내용을 주지 않은 이름 바꾸기와 복사의 원본이 검열된 개정이다
+                // A rename or copy without supplied content would read its source from the censored revision
                 expectKind(() -> h.commit().setParent(parent).setUser(USER).setMessage("m").setDate(WHEN)
                         .addChange(new FileChange.Rename("x", "z", null, null)).call(), HgErrorKind.CENSORED);
                 expectKind(() -> h.commit().setParent(parent).setUser(USER).setMessage("m").setDate(WHEN)
                         .addChange(new FileChange.Copy("x", "z", null, null)).call(), HgErrorKind.CENSORED);
                 assertThat(Files.size(dir.resolve(".hg/store/00changelog.i"))).as("거절은 저장소를 바꾸지 않는다").isEqualTo(before);
                 assertThat(Files.exists(dir.resolve(".hg/store/journal"))).isFalse();
-                // 읽지 않아도 되는 변화는 그대로 성공한다
+                // Changes that do not need to read it still succeed
                 String viaY = h.commit().setParent(parent).setUser(USER).setMessage("y").setDate(WHEN)
                         .addChange(new FileChange.Put("y", text("changed\n"), null)).call().node().toHex();
                 String viaDelete = h.commit().setParent(parent).setUser(USER).setMessage("d").setDate(WHEN)
@@ -130,14 +131,14 @@ class V22CensoredParentTest {
             String c1 = fixture(dir, "[censor]\npolicy = ignore\n");
             try (Hg h = Hg.open(dir, options())) {
                 ParentSpec parent = new ParentSpec.Node(NodeId.fromHex(c1));
-                // 빈 내용과 같으면 바뀐 것이 없다
+                // Content equal to the empty text counts as no change
                 expectKind(() -> h.commit().setParent(parent).setUser(USER).setMessage("m").setDate(WHEN)
                         .addChange(new FileChange.Put("x", text(""), null)).call(), HgErrorKind.NOCHANGE);
-                // 다른 내용이면 성공한다
+                // Different content succeeds
                 String n = h.commit().setParent(parent).setUser(USER).setMessage("m").setDate(WHEN)
                         .addChange(new FileChange.Put("x", text("other\n"), null)).call().node().toHex();
                 assertThat(n).hasSize(40);
-                // 복사의 원본은 빈 내용으로 읽는다
+                // The copy source is read as empty content
                 String cp = h.commit().setParent(parent).setUser(USER).setMessage("c").setDate(WHEN)
                         .addChange(new FileChange.Copy("x", "z", null, null)).call().node().toHex();
                 assertThat(cp).hasSize(40);
@@ -161,12 +162,12 @@ class V22CensoredParentTest {
             hg(dir, "tag", "v1", "-u", "t", "-d", "0 0");
             hg(dir, "tag", "v2", "-u", "t", "-d", "0 0");
             hg(dir, "tag", "v3", "-u", "t", "-d", "0 0");
-            // 개정 1 의 .hgtags 는 v1 만 가진 첫 개정: 검열한다(개정 3 이 head 라 검열할 수 있다)
+            // The {@code .hgtags} of revision 1 is the first version, holding only v1; censor it (this is possible because revision 3 is the head)
             hg(dir, "--config", "extensions.censor=", "censor", "-r", "1", "-t", "removed", ".hgtags");
             String c1 = hg(dir, "log", "-r", "1", "-T", "{node}");
             try (Hg h = Hg.open(dir, options())) {
-                // 부모 개정 1 의 .hgtags 가 검열되어 읽을 수 없다. 태그 표는 head 의 .hgtags 에서 읽으므로 태그 조회는 되고,
-                // 개정 1 위에 태그를 만들려면 부모의 .hgtags 를 읽어야 해 CENSORED 다
+                // The {@code .hgtags} of parent revision 1 is censored and cannot be read. Looking up tags works because the tag table is
+                // read from the head's {@code .hgtags}, but creating a tag on top of revision 1 needs the parent's {@code .hgtags}, hence CENSORED
                 expectKind(() -> h.tag().setParent(new ParentSpec.Node(NodeId.fromHex(c1))).setNames(java.util.List.of("w"))
                         .setTarget(NodeId.fromHex(c1)).setForce(true).setUser(USER).setDate(WHEN).call(), HgErrorKind.CENSORED);
             }

@@ -42,9 +42,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * stream 쓰기와 실제 커밋 트랜잭션이 동시에 도는 통합 시험(S04 E-61a과 B-16, V08). 한 파일이 inline 색인에서
- * 별도 데이터 파일로 갈라지는 구간(128KiB 를 넘는 개정)과 {@code rollback} 이 흐름 도중에 일어난다. 흐름이 끝난 결과는
- * 목록을 정한 시점의 내용이거나 깨끗한 실패여야 하고, 어떤 결과도 실제 hg 의 {@code verify} 에서 깨지면 안 된다.
+ * Integration test of a stream write running concurrently with a real commit transaction (S04 E-61a and B-16, V08). A file splits from
+ * an inline index into a separate data file (a revision over 128 KiB) and {@code rollback} happens while the stream is in flight. The
+ * finished stream must contain either the content as of when its file list was fixed or fail cleanly, and no outcome may break real hg
+ * {@code verify}.
  */
 @Tag("serial")
 class StreamConcurrentWriteTest {
@@ -121,7 +122,7 @@ class StreamConcurrentWriteTest {
             assertThat(writerErrors).isEmpty();
             assertThat(bad).isEmpty();
             assertThat(ok).as("흐름이 한 번도 성공하지 못함").isPositive();
-            // 끝난 저장소도 온전하다
+            // The repository is intact after it finishes
             TestHg.Out v = TestHg.run(work, "-R", repo.toString(), "verify", "-q");
             assertThat(v.rc()).as(v.out()).isZero();
             assertThat(Files.list(repo.resolve(".hg/store")).filter(p -> p.getFileName().toString().startsWith("hg4j-stream"))

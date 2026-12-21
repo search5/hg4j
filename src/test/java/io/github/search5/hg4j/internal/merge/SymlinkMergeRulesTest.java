@@ -39,9 +39,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S13 F-10 정합: 링크 대 링크는 <b>링크 대상 글이 서로 다를 때만</b> {@code symlink} 충돌이고 글이 같으면 기준과 무관하게 부모가 둘인 새
- * 개정이다. 세 글을 3-way 로 합치지 않는다(한쪽 글이 기준과 같은 새 개정이어도 충돌). 실제 hg 7.2 를 블랙박스로 돌려 확인한 결과와 같다
- * (기준 링크 a, 이쪽 a 로 되돌린 새 개정 대 저쪽 b: 양방향 모두 {@code unresolved}; 기준이 보통 파일이고 양쪽 링크 글이 같으면 병합 성공).
+ * S13 F-10 consistency: link versus link is a {@code symlink} conflict <b>only when the link target texts differ</b>; when they are equal the result is a new revision with two parents,
+ * regardless of the base. The three texts are not merged 3-way (even if one side is a new revision whose text equals the base, it is still a conflict). This matches what real hg 7.2 gave when run as a black box
+ * (base link a, this side a new revision reverted to a, other side b: {@code unresolved} in both directions; when the base is a regular file and both link texts are equal, the merge succeeds).
  */
 class SymlinkMergeRulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -80,7 +80,7 @@ class SymlinkMergeRulesTest {
         try (Hg hg = newRepo(work.resolve("r"))) {
             String base = link(hg, null, "a");
             String z = link(hg, base, "z");
-            String back = link(hg, z, "a"); // 기준과 글이 같은 새 개정
+            String back = link(hg, z, "a"); // a new revision whose text equals the base
             String other = link(hg, base, "b");
             assertSymlinkConflict(merge(hg, back, other));
             assertSymlinkConflict(merge(hg, other, back));
@@ -99,7 +99,7 @@ class SymlinkMergeRulesTest {
             String theirs = link(hg, y, "x");
             MergeOutcome o = merge(hg, ours, theirs);
             assertThat(o).isInstanceOf(MergeOutcome.Created.class);
-            // 기준이 링크인 경우도 같다
+            // the same holds when the base is a link
             String lbase = link(hg, null, "a");
             String lo = link(hg, lbase, "x");
             String ly = link(hg, lbase, "y");
@@ -125,7 +125,7 @@ class SymlinkMergeRulesTest {
             TestHg.Out v = TestHg.run(repo, "verify", "-q");
             assertThat(v.rc()).as(v.out()).isZero();
             TestHg.Out idx = TestHg.run(repo, "debugindex", "f");
-            // 마지막 개정은 p1 = 이쪽 개정, p2 = 저쪽 개정이다(두 부모 모두 0 이 아님)
+            // the last revision has p1 = this side's revision and p2 = the other side's revision (neither parent is 0)
             String last = idx.out().lines().reduce((a, b) -> b).orElse("");
             assertThat(last).doesNotContain("000000000000 000000000000");
             assertThat(TestHg.run(repo, "cat", "-r", m.node().toHex(), "f").out()).isEqualTo("x");

@@ -29,11 +29,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 정답의 저장소 묶음({@code repos.tar.xz} 따위). 묶음은 JVM 마다 한 번만 풀어 원본으로 두고(시험은 원본에 쓰지 않는다),
- * 시험은 {@link #freshCopy} 로 매번 새 임시 폴더에 쓸 수 있는 복사본을 받는다.
+ * A bundle of reference repositories (for example {@code repos.tar.xz}). Each bundle is extracted once per JVM into a master
+ * directory that tests never write to; a test calls {@link #freshCopy} to get a writable copy in a new temporary folder.
  *
- * <p>복사본은 심볼릭 링크를 링크로 둔다. 같은 호출에서 함께 복사한 저장소끼리의 하드 링크(예: 연속 로컬 clone)는
- * 복사본에서도 하드 링크로 이어 둔다. 다른 호출의 복사본끼리는 서로 영향이 없다.
+ * <p>Symbolic links are copied as links. Hard links between repositories copied in the same call (for example consecutive local
+ * clones) are kept as hard links in the copy. Copies made by different calls are independent of each other.
  */
 public final class RepoBundle {
     private static final Map<Path, RepoBundle> CACHE = new ConcurrentHashMap<>();
@@ -44,7 +44,7 @@ public final class RepoBundle {
         this.master = master;
     }
 
-    /** 정답 묶음 파일을 풀어 둔 원본을 돌려준다(처음 한 번만 푼다). */
+    /** Returns the extracted master of the given bundle archive; the archive is extracted only on the first call. */
     public static RepoBundle of(Path archive) throws IOException {
         Path key = archive.toAbsolutePath().normalize();
         synchronized (CACHE) {
@@ -59,12 +59,12 @@ public final class RepoBundle {
         }
     }
 
-    /** 원본 폴더(읽기 전용으로 쓸 것). */
+    /** Returns the master folder, which must be treated as read-only. */
     public Path master() {
         return master;
     }
 
-    /** 묶음 맨 위의 폴더 이름들(저장소 이름), 정렬됨. */
+    /** Returns the sorted names of the top-level folders of the bundle, which are the repository names. */
     public List<String> names() throws IOException {
         List<String> out = new ArrayList<>();
         try (var s = Files.list(master)) {
@@ -75,8 +75,8 @@ public final class RepoBundle {
     }
 
     /**
-     * 새 임시 폴더를 만들고 거기에 저장소 복사본을 만든다. 돌려주는 값은 그 임시 폴더이고 저장소는 {@code 폴더/이름} 이다.
-     * 다 쓴 뒤 {@link SafeFiles#deleteTree} 로 지운다.
+     * Creates a new temporary folder and copies the named repositories into it. The returned value is that folder, and each
+     * repository is at {@code folder/name}. Delete the folder with {@link SafeFiles#deleteTree} when done.
      */
     public Path freshCopy(String... repoNames) throws IOException {
         Path dest = SafeFiles.newTempDir("copy-");

@@ -44,11 +44,17 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S12 정답 {@code sign.json.xz}(35건)와 {@code review.json.xz} 의 sign 3건. 실제 hg 로 만든 커밋과 같은 node, 내용, phase 여야 한다. */
+/**
+ * Replays the S12 recorded expectations {@code sign.json.xz} (35 cases) and the 3 sign cases of {@code review.json.xz}.
+ * The result must match the commits made by real hg in node, content and phase.
+ */
 class SignVectorTest {
     private static final HexFormat HEX = HexFormat.of();
 
-    /** 재생기의 digest: .hg 아래 파일들의 SHA-1(캐시, 잠금, dirstate, undo, 링크는 제외). */
+    /**
+     * Replay digest: the SHA-1 of every file under {@code .hg}, excluding caches, locks, dirstate, undo files and
+     * links.
+     */
     static Map<String, String> digest(Path repo) throws Exception {
         Map<String, String> out = new TreeMap<>();
         Path hg = repo.resolve(".hg");

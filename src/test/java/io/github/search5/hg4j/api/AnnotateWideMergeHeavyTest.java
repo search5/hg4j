@@ -31,15 +31,15 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * annotate 의 힙은 이력 길이에 비례하지 않는다(S11 AN-16; {@code -Xmx256m}). 곁가지를 첫째 부모로, 줄기를 둘째 부모로 잇는
- * 병합이 이어진 이력에서, 부모를 아무 순서로나 따라가면 곁가지의 글이 병합 수만큼 한꺼번에 남는다.
+ * annotate heap use does not grow with the history length (S11 AN-16; {@code -Xmx256m}). In a history of consecutive merges that take a side branch as first parent and the
+ * trunk as second parent, following parents in arbitrary order would keep the side-branch text of every merge in memory at once.
  */
 @Tag("heavy")
 class AnnotateWideMergeHeavyTest {
     private static final int LINES = 40_000;
     private static final int BRANCHES = 90;
 
-    /** {@code changed} 에 든 줄을 {@code "changed "} 로 시작하게 바꾼 약 3 MiB 글(줄마다 다름). */
+    /** Text of about 3 MiB in which every line listed in {@code changed} starts with {@code "changed "}; each line is distinct. */
     private static byte[] text(java.util.Set<Integer> changed) {
         StringBuilder b = new StringBuilder(LINES * 80);
         for (int i = 0; i < LINES; i++) {

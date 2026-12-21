@@ -1,4 +1,4 @@
-# experimental.evolution 설정이 없는 hgrc 로 r 을 읽기: 이미 있는 marker 를 읽고 가려짐을 적용하는지 (stderr 의 경고도 같이 기록).
+# Reads r with an hgrc that lacks the experimental.evolution setting: are existing markers still read and hiding still applied? (warnings on stderr are recorded too).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; fresh
 export HGRCPATH=$D/hgrc.off
 echo "# hgrc 에 experimental.evolution 이 없음(저장소 r 의 marker 는 evolution=all 로 만들었음)" >> $OUT

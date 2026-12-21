@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** 훅 등록 모음(HgHooks, S03 8.7a, 10절): 이름 붙은 훅, 이름 없는 훅, 불변성. */
+/** Unit test of the {@code HgHooks} registry (S03 8.7a, section 10): named hooks, unnamed hooks per hook point, and immutability. No hg needed. */
 class HgHooksTest {
     private static final HgHook<HookContext> ALLOW = ctx -> true;
     private static final HgPostHook<HookContext> NOTE = ctx -> { };

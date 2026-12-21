@@ -43,9 +43,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 기준이 둘인 criss-cross 위에 긴 이름 사슬(여러 커밋의 이름 바꾸기, 복사, 폴더 이동), 실행 비트, symlink, 삭제를 섞은
- * 무작위 장면의 병합과 graft 를 실제 hg 와 견준다. 기본 씨앗은 0~19 이고 {@code mergechain.from}, {@code mergechain.count} 로 늘린다
- * (환경 변수 {@code JAVA_TOOL_OPTIONS}; 다시 돌릴 때는 gradle 에 {@code --rerun}). 200 까지에서 hg 와 다른 씨앗은 206절. 이와 별도로 head 에만 있는 수정 글이 충돌 없이 결과에서 사라지지 않는지 본다.
+ * Compares merges and grafts of random scenes with real hg: on top of a criss-cross with two bases they mix long name chains
+ * (renames, copies and folder moves over several commits), executable bits, symlinks and deletions. The default seeds are 0 to 19 and
+ * can be extended with {@code mergechain.from} and {@code mergechain.count} (through the environment variable {@code JAVA_TOOL_OPTIONS};
+ * add {@code --rerun} to gradle to run again). Separately, it checks that an edit present only on a head does not silently disappear from the result.
  */
 @Tag("slow")
 class MergeChainRandomHgTest {
@@ -65,7 +66,7 @@ class MergeChainRandomHgTest {
 
     private static final String[] FILES = {"a", "b", "d/c", "l", "n", "m", "k", "e/c", "f/c", "d/n"};
 
-    /** 지금 있는 파일을 대상으로 하는 연산 하나(셸에서 고른다). */
+    /** One operation on a file that exists now (chosen in the shell). */
     private static String op(Random r, String side, int line, int[] token) {
         String pick = "p=$(hg files | grep -v '^mark' | sed -n \"$(( " + r.nextInt(1000) + " % $(hg files | grep -vc '^mark') + 1 ))p\"); ";
         String to = FILES[r.nextInt(FILES.length)];
@@ -110,7 +111,7 @@ class MergeChainRandomHgTest {
         sb.append(mergeCommit("$L", "$R", "m1")).append(side(r, "x", 0, token)).append("X=$(node)\n");
         sb.append(mergeCommit("$R", "$L", "m2")).append(side(r, "y", 11, token)).append("Y=$(node)\n");
         sb.append("echo $X $Y $L $R > ../heads\n");
-        // 두 기준의 글(head 에만 있는 수정 글을 가리기 위한 것)
+        // the text of the two bases (to single out an edit that exists only on a head)
         sb.append("for n in $L $R; do for f in $(hg files -r $n); do hg cat -r $n $f; done; done > ../basetext\n");
         sb.append("for f in $(hg files -r $Y); do hg cat -r $Y $f; done > ../ytext\n");
         sb.append("for f in $(hg files -r $X); do hg cat -r $X $f; done > ../xtext\n");
@@ -136,7 +137,7 @@ class MergeChainRandomHgTest {
         return sb.toString();
     }
 
-    /** 기준이 넷인 criss-cross: 네 갈래를 서로 반대 순서로 모두 병합한 두 head. */
+    /** Criss-cross with four bases: two heads that merged four branches in opposite orders. */
     private static String fourBases(int seed) {
         Random r = new Random(13403L + seed);
         int[] token = {0};
@@ -187,7 +188,7 @@ class MergeChainRandomHgTest {
         return sb.toString();
     }
 
-    /** 다르면 설명, 같으면 null. 수정 글이 사라지면 "LOST" 로 시작하는 줄을 더한다. */
+    /** The description if they differ, {@code null} if equal. When an edit disappears, a line starting with "LOST" is added. */
     private static String compare(int seed, boolean graft) throws Exception {
         return compare(script(seed, graft), seed, graft);
     }
@@ -274,7 +275,7 @@ class MergeChainRandomHgTest {
         int count = Integer.getInteger("mergechain.count", 20);
         for (int seed = Integer.getInteger("mergechain.from", 0); seed < count; seed++) {
             String d = compare(seed, graft);
-            // [hg 의 버그, 따르지 않음] S13 R-12a: 씨앗 17 은 이쪽이 b 를 n 으로 옮기고 저쪽은 b 의 실행 표시만 바꾸며 n 이 양쪽에 있다
+            // [hg defect, not followed] S13 R-12a: in seed 17 ours moves b to n, theirs only changes the executable flag of b, and n exists on both sides
             if (seed == 17) {
                 assertThat(d).as("저쪽의 표시 변경은 b 의 충돌로 드러난다").contains("충돌 [b, ");
                 continue;
@@ -287,8 +288,8 @@ class MergeChainRandomHgTest {
     }
 
     /**
-     * 8006: 두 기준 가운데 새 이름 {@code b} 를 가진 쪽의 이력이 옛 이름 {@code a} 에서 오고, 한 head 가 옛 이름으로 돌아가거나 다른 이름으로
-     * 옮기며 다른 head 가 {@code b} 를 고친다. 두 방향.
+     * Of the two bases, the one that has the new name {@code b} has a history that comes from the old name {@code a}; one head
+     * returns to the old name or moves to another name while the other head edits {@code b}. Both directions.
      */
     @Test
     void 기준이_둘인_옛_이름으로의_병합() throws Exception {
@@ -320,8 +321,8 @@ class MergeChainRandomHgTest {
     }
 
     /**
-     * S13 R-21c(씨앗 101 의 최소 장면): 한 기준에서는 이쪽의 새 파일 {@code d/n} 이 저쪽의 폴더 이동을 따라 {@code e/n} 으로 가고 다른 기준에서는 저쪽의
-     * {@code e/c} 수정이 {@code d/n} 의 병합에 들어간다. hg 는 중단한다. 병합 방향과 기준 node 순서에 상관없이 충돌이고 저장소는 그대로다.
+     * S13 R-21c (minimal scene of seed 101): in one base ours' new file {@code d/n} follows theirs' folder move to {@code e/n}, and in the
+     * other base theirs' edit of {@code e/c} enters the merge of {@code d/n}. hg aborts. Regardless of the merge direction and the order of the base nodes it is a conflict and the repository stays as it was.
      */
     @Test
     void 폴더_이동과_이름_따라가기가_부딪치면_충돌이다() throws Exception {
@@ -353,7 +354,7 @@ class MergeChainRandomHgTest {
         }
     }
 
-    /** S13 R-21c 의 기준 셋: 세 갈래를 서로 다른 순서로 병합한 두 head. hg 는 한 방향에서 중단한다. */
+    /** The three bases of S13 R-21c: two heads that merged three branches in different orders. hg aborts in one direction. */
     @Test
     void 기준이_셋이어도_폴더_이동과_이름_따라가기가_부딪치면_충돌이다() throws Exception {
         assumeTrue(io.github.search5.hg4j.internal.TestHg.available());
@@ -385,13 +386,13 @@ class MergeChainRandomHgTest {
         }
     }
 
-    /** S13 R-2b(씨앗 115, 159 의 원인): 상대가 원본을 다른 이름을 거쳐 되돌려 놓아도 같은 파일이라 수정이 이쪽의 새 이름으로 따라간다. */
+    /** S13 R-2b (cause of seeds 115 and 159): even when the other side puts the source back through another name it is the same file, so the edit follows to ours' new name. */
     @Test
     void 되돌아온_이름의_수정은_새_이름으로_따라간다() throws Exception {
         assumeTrue(io.github.search5.hg4j.internal.TestHg.available());
         String edit = "sed -i 's/line 9$/Ty1Z/' a; c e\n";
         String round = "hg mv -q a n; c t1\nhg mv -q n a; c t2\n";
-        // 옛 개정으로 되돌린 것(filelog 의 조상 개정을 다시 씀)도 같은 파일의 수정이다
+        // reverting to an old revision (rewriting an ancestor revision of the filelog) is also an edit of the same file
         String revert = "hg up -q -C $B; hg revert -q -r $O a; c rv\n";
         String readd = "hg rm -q a; c r1\nhg cat -r $O a > a; c r2\n";
         List<String> bad = new ArrayList<>();
@@ -410,8 +411,8 @@ class MergeChainRandomHgTest {
     }
 
     /**
-     * S13 A-11a(씨앗 163, 198 의 최소 장면): 한 기준은 이쪽이 이름을 바꾸고 저쪽은 그대로(지운 채), 다른 기준은 이쪽 삭제 대 저쪽 수정이면 지운 채다.
-     * 저쪽의 글은 이쪽의 새 이름이 이미 받은 것이라 사라지는 것이 없다. 기준 node 순서와 상관없다.
+     * S13 A-11a (minimal scene of seeds 163 and 198): in one base ours renames and theirs leaves it as is (left deleted), in the other base it is ours' delete versus theirs' edit, which is left deleted.
+     * Theirs' text has already been received by ours' new name, so nothing is lost. It does not depend on the base node order.
      */
     @Test
     void 이쪽이_옮기고_저쪽이_그대로인_기준이_있으면_옛_이름은_지운_채다() throws Exception {
@@ -427,7 +428,7 @@ class MergeChainRandomHgTest {
             if (d != null) {
                 bad.add("salt " + salt + ": " + d);
             }
-            // 반대 방향은 hg 의 답이 node 순서에 달리고(삭제나 충돌) 우리는 늘 충돌이다
+            // in the opposite direction hg's answer depends on the node order (a deletion or a conflict) while ours is always a conflict
             String back = compare(text.replace("echo $X $Y $L $R > ../heads", "T=$X; X=$Y; Y=$T; echo $X $Y $L $R > ../heads"), salt, false);
             if (back != null && !back.endsWith("Conflicted [b]")) {
                 bad.add("salt " + salt + " backward: " + back);
@@ -437,15 +438,16 @@ class MergeChainRandomHgTest {
     }
 
     /**
-     * 원본이 갈라진 복사와 표시 변경, symlink 로 바꾼 원본, 하위 폴더와 파일 이름까지 바뀐 폴더 이동. 이쪽이 옮긴 방향에서
-     * hg 는 저쪽의 변경을 말없이 버리고(S13 R-12a, 따르지 않음) 우리는 삭제 대 수정 충돌이다(우리 충돌을 null 로 둔 모양은 이 방향에서도 hg 와 같다).
-     * 반대 방향은 hg 와 같다. 기준 하나와 둘.
+     * A source with diverged copies and a flag change, a source turned into a symlink, and a folder move that also renamed
+     * subfolders and files. In the direction in which ours moved, hg silently drops theirs' change (S13 R-12a, not followed) and
+     * ours is a delete-vs-modify conflict (the shapes where our conflict is null equal hg in this direction too).
+     * The opposite direction equals hg. One base and two bases.
      */
     @Test
     void 옮긴_원본을_저쪽이_바꾼_모양은_말없이_버리지_않는다() throws Exception {
         assumeTrue(io.github.search5.hg4j.internal.TestHg.available());
         String edit = "sed -i 's/line 5$/Ty1Z/' ";
-        // {준비, 이쪽, 저쪽, 이쪽이 옮긴 방향의 우리 충돌(null 이면 hg 와 같음)}
+        // {setup, ours, theirs, our conflict in the direction in which ours moved (null means same as hg)}
         String[][] shapes = {
             {"", "hg mv -q a n", "hg cp -q a m; chmod +x a", null},
             {"", "hg mv -q a n", "hg cp -q a m; chmod +x a; echo z > n", "[a, n]"},
@@ -454,7 +456,7 @@ class MergeChainRandomHgTest {
             {"mkdir -p d/s; text > d/s/p; c s", "hg mv -q d e", edit + "d/s/p; mkdir -p e/s; echo z > e/s/p", "[d/s/p]"},
             {"", "mkdir -p e; hg mv -q d/c e/q", edit + "d/c; mkdir -p e; echo z > e/q", "[d/c]"},
             {"text > d/p; c s", "mkdir e; hg mv -q d/c e/c2; hg mv -q d/p e/p", edit + "d/p; mkdir -p e; echo z > e/p", "[d/p]"},
-            // 씨앗 261: 저쪽이 a 를 지우고 관계없는 새 파일로 다시 만들고 n 의 글이 그것과 같다. a 는 삭제 대 수정 충돌(hg 와 같음)
+            // seed 261: theirs deletes a and recreates it as an unrelated new file, and the text of n equals that file. a is a delete-vs-modify conflict (same as hg)
             {"", "hg mv -q a n", "hg rm -q a; c r; echo Ty1Z > a; echo Ty1Z > n", null}};
         String tail = script(0, false).substring(script(0, false).indexOf("echo $X $Y $L $R"));
         List<String> bad = new ArrayList<>();
@@ -478,7 +480,7 @@ class MergeChainRandomHgTest {
         assertThat(bad).as(bad.size() + "건 다름").isEmpty();
     }
 
-    /** S13 R-2b 의 graft: 되돌아온 이름 위의 고침을 옮겨 심어도 hg 와 같이 새 이름이 받는다. */
+    /** The graft of S13 R-2b: even when an edit on a name that came back is transplanted, the new name receives it as in hg. */
     @Test
     void 되돌아온_이름의_고침을_graft_해도_새_이름이_받는다() throws Exception {
         assumeTrue(io.github.search5.hg4j.internal.TestHg.available());
@@ -490,8 +492,8 @@ class MergeChainRandomHgTest {
     }
 
     /**
-     * S13 R-2c(씨앗 42, 44 의 최소 장면): graft 의 복사 사슬은 상대 tree 가 같은 파일을 가진 가장 가까운 원본 이름에서 멈춘다.
-     * 더 거슬러 가면 목적지의 {@code e/c} 를 두고 {@code a} 에 병합하거나(42), 원본이 따로 더한 {@code a} 를 목적지의 이름 바꾸기에 섞는다(44).
+     * S13 R-2c (minimal scene of seeds 42 and 44): the copy chain of a graft stops at the nearest source name for which the other side's tree has the same file.
+     * Going further back would either merge into {@code a} leaving the destination's {@code e/c} aside (42), or mix the {@code a} that the source added separately into the destination's rename (44).
      */
     @Test
     void graft_의_복사_사슬은_상대가_가진_가까운_이름에서_멈춘다() throws Exception {
@@ -506,7 +508,7 @@ class MergeChainRandomHgTest {
         assertThat(compare(unrelated, 1, true)).isNull();
     }
 
-    /** S13 R-2b 의 긴 복사 사슬(길이 제한 없음, 순환만 막음): 사슬이 길게 이어져 되돌아온 이름은 hg 와 같거나 충돌이고 고친 글이 말없이 사라지지 않는다. */
+    /** The long copy chain of S13 R-2b (no length limit, only cycles are blocked): a name that came back after a long chain equals hg or is a conflict, and an edited text does not disappear silently. */
     @Test
     void 복사_사슬_한도를_넘으면_말없이_버리지_않는다() throws Exception {
         assumeTrue(io.github.search5.hg4j.internal.TestHg.available());
@@ -520,8 +522,8 @@ class MergeChainRandomHgTest {
     }
 
     /**
-     * 씨앗 23: 두 head 가 {@code f/c} 와 {@code d/c} 로 서로 반대로 옮긴 criss-cross. 이쪽의 {@code f/c} 가 사라지지 않고 hg 와 파일,
-     * 표시가 같다(파일 개정의 복사 기록만 다름). R-2b 의 되돌아온 이름 판정이 이쪽의 새 이름을 거친 사슬까지 같은 파일의 수정으로 보면 사라진다.
+     * Seed 23: a criss-cross in which two heads moved in opposite directions, to {@code f/c} and {@code d/c}. Ours' {@code f/c} does not disappear and
+     * the files and flags equal hg's (only the copy records of the file revisions differ). It would disappear if the decision of R-2b about a returned name counted even chains through ours' new name as edits of the same file.
      */
     @Test
     void 서로_반대로_옮긴_criss_cross_는_이쪽_이름의_파일을_지우지_않는다() throws Exception {
@@ -530,7 +532,7 @@ class MergeChainRandomHgTest {
         if (d != null) {
             assertThat(d).startsWith("ok manifest 다름");
             String[] halves = d.split("우리:\n")[1].split("hg:\n");
-            // node 를 뺀 "mode 표시 경로"
+            // "mode flag path" without the node
             assertThat(halves[0].lines().map(l -> l.substring(40)).toList()).isEqualTo(halves[1].lines().map(l -> l.substring(40)).toList());
         }
     }
@@ -540,7 +542,7 @@ class MergeChainRandomHgTest {
         run(false);
     }
 
-    /** 기준이 넷인 무작위 장면. hg 와 같거나, 다르면 우리가 충돌이어야 하고 새 수정 글이 사라지지 않는다. */
+    /** Random scenes with four bases. They equal hg, or otherwise ours must be a conflict and a new edit must not disappear. */
     @Test
     void 기준이_넷인_criss_cross_병합() throws Exception {
         assumeTrue(io.github.search5.hg4j.internal.TestHg.available());
@@ -548,7 +550,7 @@ class MergeChainRandomHgTest {
         int count = Integer.getInteger("mergechain.count", 20);
         for (int seed = Integer.getInteger("mergechain.from", 0); seed < count; seed++) {
             String d = compare(fourBases(seed), seed, false);
-            // 씨앗 19: e/c 를 우리만 충돌로 한다(기준 셋 이상은 구현 재량, 잃는 글 없음; S13 판정 기록)
+            // seed 19: only ours makes e/c a conflict (with three or more bases the implementation has discretion under S13, and no text is lost)
             if (d != null && !(seed == 19 && d.equals("conflict 충돌 [d/c, e/c] hg [d/c]"))) {
                 bad.add("seed " + seed + " bases4: " + d);
             }

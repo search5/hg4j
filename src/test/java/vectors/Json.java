@@ -21,8 +21,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 정답 파일을 읽는 최소 JSON 해석기(시험 전용, 외부 의존 없음).
- * 값은 Map(순서 유지), List, String, Long(정수), Double, Boolean, null 로 나온다.
+ * Minimal JSON parser for reading the reference files (test-only, no external dependencies).
+ * <p>
+ * Values are returned as {@code Map} (insertion order kept), {@code List}, {@code String}, {@code Long} for integers,
+ * {@code Double}, {@code Boolean} and {@code null}. Malformed input raises an {@link IllegalArgumentException} that carries the
+ * character position.
  */
 public final class Json {
     private final String s;
@@ -32,6 +35,7 @@ public final class Json {
         this.s = s;
     }
 
+    /** Parses one JSON value; anything but whitespace after it is an error. */
     public static Object parse(String text) {
         Json p = new Json(text);
         p.skipWs();
@@ -43,7 +47,7 @@ public final class Json {
         return v;
     }
 
-    /** 한 줄이 JSON 값 하나인 파일(jsonl)을 줄마다 읽는다. 빈 줄은 건너뛴다. */
+    /** Parses a JSON Lines text, one JSON value per line; blank lines are skipped. */
     public static List<Object> parseLines(String text) {
         List<Object> out = new ArrayList<>();
         int start = 0;
@@ -63,19 +67,23 @@ public final class Json {
     }
 
     @SuppressWarnings("unchecked")
+    /** Casts a parsed value to a JSON object. */
     public static Map<String, Object> map(Object o) {
         return (Map<String, Object>) o;
     }
 
     @SuppressWarnings("unchecked")
+    /** Casts a parsed value to a JSON array. */
     public static List<Object> list(Object o) {
         return (List<Object>) o;
     }
 
+    /** Casts a parsed value to a string. */
     public static String str(Object o) {
         return (String) o;
     }
 
+    /** Returns a parsed number as a {@code long}. */
     public static long num(Object o) {
         return ((Number) o).longValue();
     }
@@ -153,7 +161,7 @@ public final class Json {
     }
 
     private String string() {
-        pos++; // 여는 따옴표
+        pos++; // the opening quote
         StringBuilder b = new StringBuilder();
         while (true) {
             if (pos >= s.length()) {

@@ -29,9 +29,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * S01 F-6, S10 R3-26: phase 관련 요구 이름의 거절을 hg 와 견준다. {@code internal-phase} 와 {@code archived-phase}
- * 는 hg 도 모르는 요구이고 같은 첫 줄로 거절한다. {@code internal-phase-2} 는 둘 다 연다. {@code exp-archived-phase} 는 hg 는 열지만
- * 이 라이브러리는 보류 형식이라 거절한다(S01 20절).
+ * S01 F-6, S10 R3-26: compares with hg the rejection of phase-related requirement names. {@code internal-phase} and {@code archived-phase}
+ * are requirements hg does not know either, and both reject them with the same first line. {@code internal-phase-2} is opened by both. {@code exp-archived-phase} is opened by hg,
+ * but this library rejects it because it is a deferred format (S01 section 20).
  */
 class PhaseRequirementNamesHgTest {
 

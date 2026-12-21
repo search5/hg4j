@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S01 18절(Q-1, Q-3)과 완료 판정의 큰 입력 시험. {@code heavyTest}(-Xmx256m)로만 돈다.
- * 384MiB 파일 하나가 든 revlog 를 읽고(전체 글 크기에 비례하는 힙을 쓰지 않음), 개정 100만 개짜리 색인을 연다.
+ * Large-input tests for S01 section 18 (Q-1, Q-3) and the completion criteria. They run only under {@code heavyTest} (-Xmx256m).
+ * Reads a revlog holding a single 384 MiB file (without using a heap proportional to the full text size) and opens an index of one million revisions.
  */
 @Tag("heavy")
 class RevlogHeavyTest {
@@ -62,13 +62,13 @@ class RevlogHeavyTest {
         }
     }
 
-    /** 글의 m 번째 MiB: 임의 바이트 1MiB 열여섯 개를 되풀이하고 MiB 마다 앞 8바이트를 순번으로 바꾼다(압축이 되지 않는다). */
+    /** The m-th MiB of the text: repeats sixteen random 1 MiB blocks and overwrites the first 8 bytes of each MiB with its sequence number (so it does not compress). */
     private static byte[] mib(long m, boolean changed) {
         byte[] b = POOL[(int) (m & 15)].clone();
         ByteBuffer.wrap(b).putLong(0, m);
         if (changed && m == CHANGED_MIB) {
             for (int k = 0; k < 7; k++) {
-                b[CHANGED_OFF + k] ^= (byte) 0x5a; // 일곱 바이트를 바꾼다
+                b[CHANGED_OFF + k] ^= (byte) 0x5a; // change seven bytes
             }
         }
         return b;
@@ -116,7 +116,7 @@ class RevlogHeavyTest {
     @Test
     void _384MiB_파일_개정_두_개를_256MiB_힙으로_흘려_읽는다() throws Exception {
         byte[] zero = new byte[20];
-        // 글 두 개의 해시를 흘려 계산해 node 를 만든다
+        // compute the hash of the two texts as streams to obtain the nodes
         DigestSink s0 = new DigestSink(nodeDigest(zero, zero));
         generate(s0, false);
         byte[] node0 = s0.md.digest();
@@ -126,7 +126,7 @@ class RevlogHeavyTest {
 
         Path idx = dir.resolve("big.i");
         Path dat = dir.resolve("big.d");
-        // 개정 0: 'u' + 글 전체. 개정 1: 바탕 0 에 대한 delta([100MiB+1000, +7) 를 바꾼 7바이트)
+        // revision 0: 'u' + the whole text. Revision 1: a delta against revision 0 that replaces 7 bytes at [100MiB+1000, +7)
         byte[] orig = mib(CHANGED_MIB, false);
         byte[] changedBytes = java.util.Arrays.copyOfRange(mib(CHANGED_MIB, true), CHANGED_OFF, CHANGED_OFF + 7);
         assertThat(changedBytes).isNotEqualTo(java.util.Arrays.copyOfRange(orig, CHANGED_OFF, CHANGED_OFF + 7));
@@ -142,11 +142,11 @@ class RevlogHeavyTest {
             out.write(dchunk);
         }
         ByteBuffer index = ByteBuffer.allocate(128);
-        index.putInt(0, (2 << 16) | 1); // 분리형 + generaldelta, 판 1
-        // 항목 0
+        index.putInt(0, (2 << 16) | 1); // separate data file + generaldelta, version 1
+        // entry 0
         index.putInt(8, (int) (BIG + 1)).putInt(12, (int) BIG).putInt(16, 0).putInt(20, 0).putInt(24, -1).putInt(28, -1);
         index.position(32).put(node0).position(64);
-        // 항목 1
+        // entry 1
         index.putLong(64, (BIG + 1) << 16).putInt(72, dchunk.length).putInt(76, (int) BIG).putInt(80, 0).putInt(84, 1)
                 .putInt(88, 0).putInt(92, -1);
         index.position(96).put(node1);
@@ -160,7 +160,7 @@ class RevlogHeavyTest {
         DigestSink read1 = new DigestSink(nodeDigest(node0, zero));
         assertThat(r.rawText(1, read1)).isEqualTo(BIG);
         assertThat(read1.md.digest()).isEqualTo(node1);
-        // 다 읽은 뒤에도 남는 파일은 없다(읽기는 아무것도 쓰지 않는다)
+        // no file is left behind after reading (reading writes nothing)
         try (var files = Files.list(dir)) {
             assertThat(files.count()).isEqualTo(2);
         }
@@ -214,7 +214,7 @@ class RevlogHeavyTest {
             assertThat(r.p1(sampleRev[k])).isEqualTo(sampleRev[k] - 1);
         }
         assertThat(r.find(new byte[] {9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9})).isEqualTo(-1);
-        // 개정당 몇십 바이트 수준(객체를 만들지 않는다): 100만 개에 100MB 미만
+        // a few dozen bytes per revision (no per-revision objects are created): under 100 MB for a million revisions
         assertThat(used).as("색인이 쓴 힙").isLessThan(100L << 20);
         assertThat(new String(r.rawText(n - 1))).isEqualTo("r" + (n - 1) + "\n");
     }

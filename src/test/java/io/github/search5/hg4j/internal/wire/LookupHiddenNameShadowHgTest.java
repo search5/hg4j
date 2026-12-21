@@ -29,9 +29,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S05 W-14b, W-14c: 안 보이는 changeset 을 가리키는 이름이 같은 글의 뒤 후보를 어떻게 가리는가. 기대값은 표준 hg 7.2 의
- * {@code serve --stdio} {@code lookup} 관찰이다: secret 을 가리키는 전역 tag 는 branch 를 가리지만 bookmark 와 tag 의 16진 접두 해석은
- * 계속하고, secret 을 가리키는 local tag 는 branch 를 가리지 않는다.
+ * S05 W-14b, W-14c: how a name pointing at an invisible changeset shadows later candidates of the same text. Expected values
+ * are observations of standard hg 7.2 {@code serve --stdio} {@code lookup}: a global tag pointing at a secret changeset shadows a branch,
+ * yet bookmark and hex-prefix resolution of the tag continue; a local tag pointing at a secret changeset does not shadow a branch.
  */
 class LookupHiddenNameShadowHgTest {
     private static String lookup(WireServer server, String key) throws Exception {
@@ -44,7 +44,7 @@ class LookupHiddenNameShadowHgTest {
         }
     }
 
-    /** W-14: key 는 보낸 바이트 그대로의 이름이다. UTF-8 이 아닌 이름의 bookmark 도 찾는다(hg 7.2 관찰). */
+    /** W-14: the key is a name made of exactly the bytes sent. A bookmark with a non-UTF-8 name is found too (observed on hg 7.2). */
     @Test
     void aBookmarkNameThatIsNotUtf8IsFoundByItsBytes() throws Exception {
         assumeTrue(TestHg.available());
@@ -118,11 +118,11 @@ class LookupHiddenNameShadowHgTest {
             OpenRepo open = WireReplay.open(repo);
             WireServer server = new WireServer(open, new WireOptions());
             assertThat(br1).isNotEmpty();
-            // 전역 tag 가 secret 을 가리키면 같은 이름의 branch 를 가린다
+            // A global tag pointing at a secret changeset shadows the branch of the same name
             assertThat(lookup(server, "br1")).isEqualTo("0 unknown revision 'br1'\n");
-            // local tag 는 가리지 않는다
+            // A local tag does not shadow it
             assertThat(lookup(server, "br2")).isEqualTo("1 " + br2 + "\n");
-            // 16진 접두 해석은 계속한다(bookmark, 전역 tag)
+            // Hex-prefix resolution continues (bookmark, global tag)
             assertThat(lookup(server, prefix1)).isEqualTo("1 " + root + "\n");
             assertThat(lookup(server, prefix2)).isEqualTo("1 " + root + "\n");
         } finally {
@@ -130,7 +130,7 @@ class LookupHiddenNameShadowHgTest {
         }
     }
 
-    /** secret 을 가리키는 bookmark 는 같은 이름의 branch 를 가린다(hg 7.2 의 {@code serve --stdio} {@code lookup} 관찰). */
+    /** A bookmark pointing at a secret changeset shadows the branch of the same name (observed on hg 7.2 {@code serve --stdio} {@code lookup}). */
     @Test
     void aBookmarkPointingAtASecretChangesetShadowsTheBranchOfTheSameName() throws Exception {
         assumeTrue(TestHg.available());

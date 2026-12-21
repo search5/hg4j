@@ -41,8 +41,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 병합 계열(merge, squash, graft, treeMerge)의 마감(setTimeout)이 지나면 {@code TIMEOUT}, 감시자가 취소하면 {@code CANCELLED}
- * ({@code CancellableCommand} 의 계약). 둘 다 저장소를 쓰지 않는다.
+ * When the deadline ({@code setTimeout}) of the merge family (merge, squash, graft, treeMerge) passes the result is {@code TIMEOUT},
+ * and when the watcher cancels it is {@code CANCELLED} (the contract of {@code CancellableCommand}). Neither writes to the repository.
  */
 class MergeDeadlineKindTest {
     private static final HgUser USER = new HgUser("t <t@x>");

@@ -24,7 +24,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** {@code HGRCPATH} 가 없을 때 읽는 파일(S03 C-3, C-3h, C-3w). 운영 체제는 인자로 바꿔 끼운다. */
+/** The files read when {@code HGRCPATH} is absent (S03 C-3, C-3h, C-3w). The operating system is swapped in through an argument. */
 class DefaultConfigFilesTest {
     @TempDir
     Path d;
@@ -35,7 +35,7 @@ class DefaultConfigFilesTest {
         Files.writeString(p, text);
     }
 
-    /** 파일마다 자기 번호의 키와 공통 키 {@code x.last} 를 적는다. */
+    /** Each file writes a key with its own number and the shared key {@code x.last}. */
     private void marked(String file, String mark) throws Exception {
         rc(file, "[x]\n" + mark + " = 1\nlast = " + mark + "\n");
     }

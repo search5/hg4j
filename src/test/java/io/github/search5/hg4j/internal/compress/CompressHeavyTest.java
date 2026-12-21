@@ -25,7 +25,7 @@ import java.io.OutputStream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** 압축 폭탄과 큰 입력(S16 Z-7, S04 E-66): 시험 힙 -Xmx256m 에서 입력 크기에 비례하는 메모리 없이 지난다. */
+/** Decompression bombs and large inputs (S16 Z-7, S04 E-66): they pass under a test heap of {@code -Xmx256m} without memory proportional to the input size. */
 @Tag("heavy")
 class CompressHeavyTest {
     private static final class Sink extends OutputStream {
@@ -74,7 +74,7 @@ class CompressHeavyTest {
             }
         }
         try (InputStream in = new Bzip2InputStream(new ByteArrayInputStream(bo.toByteArray()))) {
-            assertThat(in.readNBytes(100)).hasSize(100); // 필요한 만큼만 풀고 멈춘다
+            assertThat(in.readNBytes(100)).hasSize(100); // decodes only what is needed and stops
         }
     }
 }

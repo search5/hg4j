@@ -22,13 +22,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 시험 도구(V133b): 압축 없는 bundle2 흐름을 파트 목록으로 읽고 다시 쓴다. 가짜 서버가 실제 서버의 getbundle 답을 파트 단위로
- * 중복, 순서 바꿈, 인자 바꿈, 내용 바꿈 하는 데 쓴다({@link TamperProxy#transform}).
+ * Test helper (V133b): reads an uncompressed bundle2 stream as a list of parts and writes it back. A fake server uses it to duplicate, reorder, change the parameters of,
+ * or change the content of individual parts of a real server's getbundle answer ({@link TamperProxy#transform}).
  */
 public final class Bundle2Edit {
     private Bundle2Edit() {}
 
-    /** 파트 하나. 인자는 {@code {키, 값}} 쌍이고 필수 인자가 앞이다. */
+    /** One part. Parameters are {@code {key, value}} pairs, with mandatory parameters first. */
     public static final class P {
         public String type;
         public int id;
@@ -64,7 +64,7 @@ public final class Bundle2Edit {
             return null;
         }
 
-        /** 같은 이름의 인자(필수든 권고든)의 값을 바꾼다. 없으면 권고 인자로 더한다. */
+        /** Replaces the value of the parameter with the given name, whether mandatory or advisory. If there is none, adds it as an advisory parameter. */
         public P set(String key, String value) {
             for (String[] a : mand) {
                 if (a[0].equals(key)) {

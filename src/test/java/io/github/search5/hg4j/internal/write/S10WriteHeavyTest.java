@@ -36,8 +36,12 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S10 B-95: changeset 100만, bookmark 10만, marker 100만(있는 {@code obsstore})인 저장소의 phase 이동과 bookmark 연산을 {@code -Xmx256m} 으로 한다.
- * 개정마다 객체를 만들지 않고 개정 번호로 색인한 배열과 비트 집합만 쓰는지 본다.
+ * S10 B-95: runs phase moves and bookmark operations under {@code -Xmx256m} on a synthetic repository with one million
+ * changesets, one hundred thousand bookmarks, and an {@code obsstore} of one million markers (one per changeset). Requires
+ * {@code hg} for {@code hg init}; tagged {@code heavy}.
+ * <p>
+ * The test checks that the implementation keeps only arrays and bit sets indexed by revision number rather than allocating an
+ * object per revision.
  */
 @Tag("heavy")
 class S10WriteHeavyTest {
@@ -78,7 +82,7 @@ class S10WriteHeavyTest {
                     if (rev % (N / MARKS) == 0) {
                         sample[rev / (N / MARKS)] = node;
                     }
-                    // 판 1 marker: successor 없이 버림(39바이트)
+                    // version 1 marker without successors (39 bytes) that prunes this node
                     ByteBuffer m = ByteBuffer.allocate(39);
                     m.putInt(39).putDouble(5.0).putShort((short) 0).putShort((short) 0).put((byte) 0).put((byte) 3).put((byte) 0).put(node);
                     ob.write(m.array());
@@ -93,13 +97,14 @@ class S10WriteHeavyTest {
             }
             OpenRepo open = OpenRepo.open(repo, HgEnvironment.builder().build());
             byte[] mid = sample[MARKS / 2];
-            // phase: 한가운데부터 끝까지 draft 로 올리고(개정 50만 개), 가운데에서 위쪽 일부를 public 으로 내린다
+            // phase: raise everything from the middle revision to the tip (500,000 revisions) to draft, then lower the part
+            // up to the three-quarter bookmark back to public
             PhaseWriter.Result up = PhaseWriter.move(open, null, 0, true, List.of(mid), 1, true);
             assertThat(up.changed()).isEqualTo(N - (N / 2));
             PhaseWriter.Result down = PhaseWriter.move(open, null, 0, true, List.of(sample[MARKS * 3 / 4]), 0, false);
             assertThat(down.changed()).isEqualTo(N * 3 / 4 + 1 - N / 2);
             assertThat(Files.readString(store.resolve("phaseroots")).lines().count()).isEqualTo(1);
-            // bookmark: 10만 개 사이에서 놓기, 이름 바꾸기, 지우기
+            // bookmark: place, rename and delete among the 100,000 existing bookmarks
             BookmarkWriter.place(open, null, 0, true, "new/mark".getBytes(StandardCharsets.UTF_8), sample[7], true);
             BookmarkWriter.rename(open, null, 0, "new/mark".getBytes(StandardCharsets.UTF_8), "renamed/mark".getBytes(StandardCharsets.UTF_8),
                     true);

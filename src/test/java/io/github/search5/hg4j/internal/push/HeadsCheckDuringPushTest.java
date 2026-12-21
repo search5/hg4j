@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * push 하나가 적용되는 동안(changelog 가 inline 에서 분리형으로 바뀌는 것 포함) 다른 요청의 잠금 없는 heads 확인은 예외 없이 앞이나 뒤의
- * 상태를 읽는다. 예외는 HTTP 500 이 된다.
+ * While one push is being applied (including a changelog converting from inline to separate data), another request's lock-free heads check reads either the earlier or the later state
+ * without an exception. An exception would become HTTP 500.
  */
 @Tag("slow")
 class HeadsCheckDuringPushTest {

@@ -46,8 +46,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S17 U2: bundle2 {@code obsmarkers} 파트 수신(RT-3, RT-4, RT-5, RT-7, RT-8, RT-9, RT-10, RT-11, RT-42, RT-44, RT-57 의 서버 쪽).
- * 저장소는 x(0), z(1, x 의 자식), y(2, x 의 자식)이다.
+ * S17 U2: server-side reception of the bundle2 {@code obsmarkers} part (RT-3, RT-4, RT-5, RT-7, RT-8, RT-9, RT-10, RT-11,
+ * RT-42, RT-44, RT-57). Requires a real {@code hg} to build the fixture repository.
+ *
+ * <p>The repository holds x (rev 0), z (rev 1, child of x) and y (rev 2, also a child of x).
  */
 class ObsMarkerReceiveTest {
     private Path root;
@@ -100,7 +102,7 @@ class ObsMarkerReceiveTest {
         return o.toByteArray();
     }
 
-    /** 응답 한 번의 결과: 거절 여부, reply 의 new 값들, 출력 글. */
+    /** Outcome of one exchange: whether it was rejected, the {@code new} values of the reply parts, the relayed output text and the abort message. */
     private record Result(boolean rejected, List<String> news, String output, String abort) {}
 
     private Result send(PushPolicy policy, io.github.search5.hg4j.HgLimits limits, boolean mandatoryFirst, byte[]... payloads) throws Exception {
@@ -329,7 +331,7 @@ class ObsMarkerReceiveTest {
         assertThat(obsSize()).isZero();
     }
 
-    /** r2 = r 의 x 에서 갈라진 자식 w 의 changegroup(버전 02). */
+    /** Version 02 changegroup for a child {@code w} branching off x in a clone (r2) of the repository. */
     private byte[] changegroupOfW() throws Exception {
         Path r2 = root.resolve("r2");
         assertThat(TestHg.run(root, "clone", "-q", "-r", "0", repo.toString(), r2.toString()).rc()).isZero();
@@ -420,7 +422,7 @@ class ObsMarkerReceiveTest {
         assertThat(obsSize()).isZero();
     }
 
-    /** 판 1 기록을 직접 짠다: 32바이트 node 를 쓰는 기록(flags 0x2). */
+    /** Hand-encodes a version 1 marker record that uses 32-byte nodes (flags {@code 0x2}). */
     private static byte[] record32(byte[] pre32, byte[] succ32) {
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         java.nio.ByteBuffer h = java.nio.ByteBuffer.allocate(4 + 8 + 2 + 2 + 3);

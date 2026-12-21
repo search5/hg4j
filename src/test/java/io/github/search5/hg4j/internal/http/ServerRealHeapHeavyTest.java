@@ -40,9 +40,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 주입이 아니라 작은 {@code -Xmx} 의 서버에서 큰 getbundle 과 push 로 힙을 실제로 고갈시킨다. 고갈 뒤에도 같은
- * JVM 이 다음 요청(읽기, 쓰기)에 정상으로 답하고, {@code OutOfMemoryError} 가 서블릿으로 나가지 않으며, 잠금, journal, 쓰기 허가가
- * 남지 않는다.
+ * Exhausts the heap for real rather than by fault injection: a server running with a small {@code -Xmx} is hit with
+ * large getbundle and push requests. After exhaustion the same JVM must still answer the next requests (read and
+ * write) normally, no {@code OutOfMemoryError} may escape into the servlet, and no lock, journal or write permit may
+ * be left behind.
  */
 @Tag("heavy")
 class ServerRealHeapHeavyTest {
@@ -100,7 +101,7 @@ class ServerRealHeapHeavyTest {
                 }
             }
             System.out.println(String.join("\n", seen));
-            // 읽기(getbundle)는 흘려 보내 작은 힙에서도 되는 때가 많다: 동시 요청의 고갈은 실행마다 달라 단언하지 않는다
+            // A read (getbundle) is streamed and often succeeds even on a small heap; exhaustion under concurrent requests varies from run to run, so it is not asserted
             assertThat(pushFailed).as(seen.toString()).isTrue();
             assertThat(seen.get(seen.size() - 1)).contains("read[big=ok").contains("big=ok smallPush=ok");
         } finally {
@@ -110,7 +111,7 @@ class ServerRealHeapHeavyTest {
 
     record Reply(int status, long bytes, String head) {}
 
-    /** 몸통을 모으지 않는 HTTP/1.0 요청(클라이언트 쪽이 힙을 쓰지 않게). */
+    /** Sends an HTTP/1.0 request without collecting the body in memory, so the client side does not use heap. */
     static Reply send(int port, String query, List<String> headers, Path body) throws IOException {
         try (Socket s = new Socket(InetAddress.getLoopbackAddress(), port)) {
             s.setSoTimeout(120_000);
@@ -127,7 +128,7 @@ class ServerRealHeapHeavyTest {
                 }
                 out.flush();
             } catch (IOException e) {
-                // 서버가 몸통을 다 받기 전에 답할 수 있다
+                // The server may answer before it has received the whole body
             }
             byte[] buf = new byte[8192];
             StringBuilder head = new StringBuilder();
@@ -140,14 +141,14 @@ class ServerRealHeapHeavyTest {
                     }
                 }
             } catch (IOException e) {
-                // 끊김
+                // Connection dropped; the status line parsed so far (if any) is used
             }
             int status = head.length() > 12 ? Integer.parseInt(head.substring(9, 12)) : 0;
             return new Reply(status, total, head.toString());
         }
     }
 
-    /** 별도 JVM: 인자는 저장소, 큰 bundle, 작은 bundle. 저장소가 비었으면 push, 아니면 getbundle 을 되풀이한다. */
+    /** Entry point of the separate JVM; the arguments are the repository, the large bundle and the small bundle. An empty repository is exercised with repeated pushes, otherwise with repeated getbundle requests. */
     public static void main(String[] args) throws Exception {
         Path repo = Path.of(args[0]);
         boolean push = !Files.exists(repo.resolve(".hg/store/00changelog.i"));
@@ -166,7 +167,7 @@ class ServerRealHeapHeavyTest {
                 List<String> force = List.of("X-HgArg-1: heads=666f726365");
                 String zstd = "X-HgProto-1: 0.1 0.2 comp=zstd";
                 boolean failed = false;
-                // 쓰기 허가(16)가 새면 드러나도록 그보다 많이 되풀이한다
+                // Repeat more often than the number of write permits (16) so that a leaked permit would show up
                 for (int i = 0; i < 20; i++) {
                     Reply r = push ? send(c.port(), "unbundle", force, Path.of(args[1])) : send(c.port(), "getbundle", List.of(zstd), null);
                     boolean ok = r.status() == 200 && (push ? !r.head().contains("not enough memory") && !r.head().contains("abort")
@@ -185,7 +186,7 @@ class ServerRealHeapHeavyTest {
                 }
                 result.append(failed ? "big=failed" : "big=ok");
                 if (!push) {
-                    // 동시 요청으로 읽기 쪽 힙도 고갈시킨다. 시험 쪽 스레드가 쓰러지는 것은 세지 않고 서버가 다시 답하는지만 본다
+                    // Exhaust the heap on the read side too with concurrent requests; a failing client thread is not counted, only whether the server answers again afterwards
                     var pool = java.util.concurrent.Executors.newFixedThreadPool(24);
                     var replies = new ArrayList<java.util.concurrent.Future<Reply>>();
                     for (int i = 0; i < 24; i++) {
@@ -208,7 +209,7 @@ class ServerRealHeapHeavyTest {
                     }
                 }
                 if (push) {
-                    // 쓰기 허가(16)보다 많은 큰 push 가 한꺼번에 와도 JVM 이 계속 답한다
+                    // Even when more large pushes than write permits (16) arrive at once, the JVM keeps answering
                     var burst = java.util.concurrent.Executors.newFixedThreadPool(20);
                     var pushes = new ArrayList<java.util.concurrent.Future<Reply>>();
                     for (int i = 0; i < 20; i++) {

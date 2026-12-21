@@ -38,11 +38,11 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V20: 실제 hg(블랙박스)가 중단하는 두 입력을 같이 거절한다. (1) graft 의 지정 기준이 원본과 같으면
- * {@code abort: merging with a working directory ancestor has no effect}, (2) 최저 공통 조상이 여럿일 때
- * {@code merge.preferancestor} 의 항목이 모호한 접두(저장소의 널 node 와 wdir node 도 후보), 빈 접두, {@code x} 접두의 빈 접두면
- * {@code abort: 00changelog@..: ambiguous identifier} 로 병합 전체를 중단(236번). 항목은 목록 순서로 처음 맞는 최저 공통 조상에서 멈추므로 그 뒤의
- * 항목은 보지 않는다.
+ * V20: rejects the two inputs on which real hg (black box) aborts. (1) A graft whose specified base equals the source aborts with
+ * {@code abort: merging with a working directory ancestor has no effect}. (2) When there are several lowest common ancestors, a {@code merge.preferancestor} entry that is an ambiguous prefix
+ * (the repository's null node and wdir node are also candidates), an empty prefix, or an empty prefix after an {@code x} prefix aborts the whole merge with
+ * {@code abort: 00changelog@..: ambiguous identifier}. Entries are tried in list order and the first one that matches a lowest common ancestor ends the search,
+ * so entries after it are never examined.
  */
 class MergeV20RulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -62,7 +62,7 @@ class MergeV20RulesTest {
         return out.strip();
     }
 
-    /** criss-cross: 개정 0 뿌리, 1 A, 2 B, 3 X0(A+B), 4 Y0(B+A), 5 O(3 위), 6 T(4 위). 5 와 6 의 최저 공통 조상은 1, 2. */
+    /** Criss-cross: revision 0 is the root, 1 A, 2 B, 3 X0 (A+B), 4 Y0 (B+A), 5 O (on top of 3), 6 T (on top of 4). The lowest common ancestors of 5 and 6 are 1 and 2. */
     private static Path crissCross(Path work) throws Exception {
         Path r = Files.createDirectories(work.resolve("r"));
         sh(r, "hg init .\ntext > a; echo k > k; c r\n"
@@ -90,7 +90,7 @@ class MergeV20RulesTest {
         }
     }
 
-    /** 같은 설정값으로 실제 hg 가 병합을 중단하는가(`ambiguous identifier`). 작업 사본을 개정 6 에 놓고 5 를 병합한다. */
+    /** Whether real hg aborts the merge with {@code ambiguous identifier} for the same setting: puts the working copy on revision 6 and merges 5. */
     private static boolean hgAborts(Path r, String value) throws Exception {
         Files.writeString(r.resolve("pref.txt"), value);
         String out = sh(r, "hg up -q -C 6; hg --config \"merge.preferancestor=$(cat pref.txt)\" merge -r 5 --tool :local 2>&1 | head -3; hg up -q -C 6; rm -f pref.txt");
@@ -101,7 +101,7 @@ class MergeV20RulesTest {
         return Integer.parseInt(sh(r, "hg log -T 'x' | wc -c"));
     }
 
-    /** 노드의 첫 글자가 둘 이상의 개정에서 같은 16진 글자(숫자는 개정 번호로 먼저 해석되므로 x 접두로 부른다). */
+    /** A node whose first character is the same hex character in two or more revisions (a digit would be read as a revision number first, so it is addressed with an {@code x} prefix). */
     private static String sharedFirstChar(Path r) throws Exception {
         String all = sh(r, "hg log -T '{node}\\n'");
         for (char ch : "0123456789abcdef".toCharArray()) {
@@ -121,14 +121,14 @@ class MergeV20RulesTest {
             int before = count(r);
             String shared = sharedFirstChar(r);
             String a = node(r, 1);
-            // 실제 hg 가 모두 중단하는 값: 빈 항목(따옴표 둘), x 만, x 와 맞는 항목 앞의 모호한 것, wdir 와 겹치는 f, x 접두의 모호한 접두
+            // values at which real hg always aborts: an empty entry (two quotes), only x, an ambiguous entry before one that matches, f overlapping wdir, an ambiguous prefix after the x prefix
             for (String v : new String[] {"\"\"", "x", "x " + a, "zz x", "null x", "f", "f " + a, "x" + shared}) {
                 setPref(r, v);
                 assertThat(hgAborts(r, v)).as("실제 hg 도 중단 [" + v + "]").isTrue();
                 assertThat(mergeKind(r)).as("값 [" + v + "]").isEqualTo(HgErrorKind.CONFIG);
                 assertThat(count(r)).as("저장소 불변 [" + v + "]").isEqualTo(before);
             }
-            // 처음 맞는 최저 공통 조상에서 멈추므로 뒤의 모호한 항목은 보지 않는다
+            // the search stops at the first lowest common ancestor that matches, so an ambiguous entry after it is never examined
             setPref(r, a + " x");
             assertThat(hgAborts(r, a + " x")).isFalse();
             assertThat(mergeKind(r)).isNull();
@@ -137,7 +137,7 @@ class MergeV20RulesTest {
         }
     }
 
-    /** S13 A-14a: 앞에 {@code x} 를 붙인 40자 node 와 접두는 그 개정으로 풀린다. */
+    /** S13 A-14a: a 40-character node and a prefix preceded by {@code x} resolve to that revision. */
     @Test
     void preferancestor_x_를_붙인_40자_node_는_그_개정을_고른다() throws Exception {
         assumeTrue(Files.isExecutable(Path.of("/usr/bin/hg")));
@@ -157,7 +157,7 @@ class MergeV20RulesTest {
         }
     }
 
-    /** S13 A-14a: 모호성은 hidden 개정도 센다. 기준과 앞 두 글자가 같은 개정을 만들어 obsolete 로 숨긴다. */
+    /** S13 A-14a: ambiguity also counts hidden revisions. Creates a revision whose first two characters equal the target's and hides it as obsolete. */
     @Test
     void preferancestor_hidden_개정과_겹치는_접두는_모호하다() throws Exception {
         assumeTrue(Files.isExecutable(Path.of("/usr/bin/hg")));
@@ -184,7 +184,7 @@ class MergeV20RulesTest {
             sh(r, "at 0; echo h > h; hg add h; hg commit -m " + twin + " -d '0 0'; n=$(hg log -r . -T '{node}'); case $n in " + two
                     + "*) ;; *) exit 1;; esac; at 0; hg --config experimental.evolution=true debugobsolete $n >/dev/null 2>&1");
             assertThat(target).startsWith(two);
-            // 표시를 읽는다고 알려 두지 않으면 hg 가 명령마다 경고 줄을 덧붙인다
+            // unless hg is told that obsolescence markers are read, it appends a warning line to every command
             Files.writeString(r.resolve(".hg/hgrc"), "[experimental]\nevolution = true\n", java.nio.file.StandardOpenOption.APPEND);
             assertThat(hgAborts(r, "x" + two)).as("실제 hg 도 중단").isTrue();
             assertThat(mergeKind(r)).isEqualTo(HgErrorKind.CONFIG);
@@ -193,7 +193,7 @@ class MergeV20RulesTest {
         }
     }
 
-    /** 뿌리 위에 파일 {@code h} 를 더하는 커밋의 node 가 {@code head} 로 시작하게 하는 커밋 메시지를 계산으로 찾는다(커밋은 되돌린다). */
+    /** Finds by computation a commit message such that a commit adding file {@code h} on top of the root has a node starting with {@code head} (the commit is rolled back). */
     private static String twinMessage(Path r, String head) throws Exception {
         sh(r, "at 0; echo h > h; hg add h; hg commit -m twin -d '0 0'; hg debugdata -c $(hg log -r tip -T '{rev}') > ../twin.txt; hg rollback -q --config ui.rollback=true; "
                 + "hg forget h; rm -f h; at 0");
@@ -245,7 +245,7 @@ class MergeV20RulesTest {
         }
     }
 
-    /** 실제 hg 가 고른 병합 기준({@code note: using <node> as ancestor})의 node. 작업 사본을 개정 6 에 놓고 5 를 병합한다. */
+    /** The node of the merge base that real hg chose ({@code note: using <node> as ancestor}), with the working copy on revision 6 and revision 5 merged. */
     private static String hgBase(Path r, String value) throws Exception {
         return baseOf(r, value, 5, 6);
     }
@@ -273,7 +273,7 @@ class MergeV20RulesTest {
         return java.util.HexFormat.of().formatHex(st.revlog().node(b.get(0)));
     }
 
-    /** S13 A-14: 항목은 tag 이름도 될 수 있다(local tag 와 .hgtags 의 전역 tag). 같은 이름이면 bookmark 가 먼저. 실제 hg 와 같은 기준을 고른다. */
+    /** S13 A-14: an entry may also be a tag name (a local tag or a global tag in {@code .hgtags}); a bookmark wins over a tag of the same name. The same base is chosen as real hg. */
     @Test
     void preferancestor_항목은_태그_이름도_풀린다() throws Exception {
         assumeTrue(Files.isExecutable(Path.of("/usr/bin/hg")));
@@ -288,14 +288,14 @@ class MergeV20RulesTest {
             int smallRev = bigRev == 1 ? 2 : 1;
             sh(r, "hg tag --local -r " + bigRev + " tbig; hg tag --local -r " + smallRev + " tsmall; hg bookmark -r " + smallRev
                     + " both; hg tag --local -r " + bigRev + " both; hg bookmark -r " + bigRev + " bm; hg up -q -C 6");
-            // 기본(맞는 것 없음)은 node 가 작은 쪽이라 큰 쪽을 가리키는 항목이 구분이 된다
+            // the default (nothing matches) is the node that sorts lower, so an entry pointing at the higher one makes a difference
             for (String v : new String[] {"tbig", "tsmall", "tsmall tbig", "tbig tsmall", "nosuch tbig", "both", "bm", "tip", "null tbig"}) {
                 String hg = hgBase(r, v);
                 assertThat(ourBase(r, v)).as("값 [" + v + "]").startsWith(hg);
             }
             assertThat(ourBase(r, "tbig")).isEqualTo(big);
             assertThat(ourBase(r, "both")).as("같은 이름이면 bookmark").isEqualTo(small);
-            // 전역 태그(.hgtags)는 개정 6 위의 새 개정으로 만든다(5 와 7 의 병합이 되므로 hg 도 같은 두 head 로 비교한다)
+            // the global tag (.hgtags) is created as a new revision on top of revision 6 (the merge becomes 5 with 7, so hg is compared on the same two heads)
             sh(r, "hg up -q -C 6; hg tag -r " + bigRev + " gbig -d '0 0'");
             String hgSmall = sh(r, "hg up -q -C 7; hg --config merge.preferancestor=gbig merge -r 5 --debug --tool :local 2>&1 | grep '^note: using'; hg up -q -C 7");
             assertThat(hgSmall).contains(big.substring(0, 12));
@@ -325,11 +325,11 @@ class MergeV20RulesTest {
                 assertThatThrownBy(() -> hg.graft().setDestination(NodeId.fromHex(node(r, 1))).setSources(List.of(NodeId.fromHex(node(r, 2))))
                         .setBase(NodeId.fromHex(node(r, 2))).call()).isInstanceOfSatisfying(HgException.class,
                                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.ANCESTOR));
-                // 같은 요청의 미리 보기도 같은 판정
+                // a preview of the same request gives the same verdict
                 assertThatThrownBy(() -> hg.graft().setDestination(NodeId.fromHex(node(r, 1))).setSources(List.of(NodeId.fromHex(node(r, 2))))
                         .setBase(NodeId.fromHex(node(r, 2))).setDryRun(true).call()).isInstanceOfSatisfying(HgException.class,
                                 e -> assertThat(e.kind()).isEqualTo(HgErrorKind.ANCESTOR));
-                // 다른 지정 기준(원본의 부모)은 받는다
+                // a different specified base (the parent of the source) is accepted
                 assertThat(hg.graft().setDestination(NodeId.fromHex(node(r, 1))).setSources(List.of(NodeId.fromHex(node(r, 2))))
                         .setBase(NodeId.fromHex(node(r, 0))).setUser(USER).setDate(WHEN).call()).isNotNull();
             }
@@ -339,7 +339,7 @@ class MergeV20RulesTest {
         }
     }
 
-    /** 지정 기준의 가장자리(S13 G-2, O-1; R3b2-36): 없는 것, secret, 영 node(O-1) 는 UNKNOWN, 목적지의 후손은 받는다. */
+    /** Edges of the specified base (S13 G-2, O-1; R3b2-36): a nonexistent one, a secret one and the zero node (O-1) are UNKNOWN; a descendant of the destination is accepted. */
     @Test
     void graft_지정_기준의_가장자리() throws Exception {
         assumeTrue(Files.isExecutable(Path.of("/usr/bin/hg")));
@@ -381,7 +381,7 @@ class MergeV20RulesTest {
         return m;
     }
 
-    /** M-5a: 힙이 모자라면 병합이 RESOURCE 로 거절되고 저장소는 그대로(쓰던 중이면 트랜잭션이 되돌림), 응용 JVM 은 살아 있다. */
+    /** M-5a: when the heap runs short the merge is rejected as RESOURCE and the repository is unchanged (a transaction in progress is rolled back); the application JVM stays alive. */
     @Test
     void 힙_부족_주입은_resource_거절이고_저장소는_그대로() throws Exception {
         assumeTrue(Files.isExecutable(Path.of("/usr/bin/hg")));
@@ -405,7 +405,7 @@ class MergeV20RulesTest {
                 }
                 assertThat(sh(r, "hg verify -q; echo rc=$?")).endsWith("rc=0");
             }
-            // 주입을 끄면 같은 병합이 성공한다(잠금이 남지 않았다)
+            // with injection off the same merge succeeds (no lock was left behind)
             try (Hg hg = Hg.open(r)) {
                 assertThat(hg.merge().setP1(NodeId.fromHex(node(r, 5))).setP2(NodeId.fromHex(node(r, 6))).setUser(USER).setMessage("m").setDate(WHEN)
                         .call()).isNotNull();
@@ -416,8 +416,8 @@ class MergeV20RulesTest {
     }
 
     /**
-     * X-11(D-22, 의도적 차이): 만들 node 가 이미 있는데 hidden 이면 {@code HIDDEN} 으로 거절하고 저장소는 그대로(미리 보기도). 같은 장면에서 실제 hg 의
-     * {@code merge} 뒤 {@code commit} 은 오류 없이 끝난다(보이지 않는 changeset 을 만든 것으로 성공).
+     * X-11 (D-22, intended difference): when the node to be created already exists but is hidden, the merge is rejected as {@code HIDDEN} and the repository is unchanged (also for a preview). In the same scene real hg's
+     * {@code merge} followed by {@code commit} finishes without error (it succeeds by creating an invisible changeset).
      */
     @Test
     void 만들_node_가_hidden_이면_거절하고_hg_commit_은_성공한다() throws Exception {
@@ -444,7 +444,7 @@ class MergeV20RulesTest {
             for (var e : before.entrySet()) {
                 assertThat(after.get(e.getKey())).as(e.getKey()).isEqualTo(e.getValue());
             }
-            // 같은 장면에서 hg 는 거절하지 않는다
+            // in the same scene hg does not reject
             assertThat(sh(r, "HGUSER='t <t@x>' hg up -q 1; HGUSER='t <t@x>' hg merge -q 2; HGUSER='t <t@x>' hg commit -m m -d '0 0'; echo rc=$?")).endsWith("rc=0");
         } finally {
             SafeFiles.deleteTree(work);
@@ -452,9 +452,9 @@ class MergeV20RulesTest {
     }
 
     /**
-     * R3b2-34: 입력 manifest 가 이미 겹친 경로(파일 p 와 p/x; {@code hg import --bypass} 로 만든 옛 이력)를 가진 병합. 실제 hg 7.2 는 같은 장면의
-     * 메모리 병합(rebase)에서 {@code abort: error: 'p/x' conflicts with file 'p'} 로 중단한다(작업 사본 병합은 그 이력을 쓰지 못함). 이 서버는 결과가 겹침을 그대로
-     * 가지면 경로 p 의 path 충돌로 돌려주고 저장소는 그대로이다(S13 R-29, C-14).
+     * R3b2-34: a merge whose input manifest already has overlapping paths (file p and p/x; an old history made with {@code hg import --bypass}). Real hg 7.2 aborts the same scene's
+     * in-memory merge (rebase) with {@code abort: error: 'p/x' conflicts with file 'p'} (a working-copy merge cannot use that history). This server instead returns a path conflict for path p when the result keeps the overlap,
+     * and leaves the repository unchanged (S13 R-29, C-14).
      */
     @Test
     void 이미_겹친_경로를_가진_입력의_병합은_path_충돌이고_저장소는_그대로() throws Exception {
@@ -486,8 +486,8 @@ class MergeV20RulesTest {
     }
 
     /**
-     * {@code phases.new-commit=internal} 은 실제 hg 7.2 가 internal-phase 저장소에서는 받아들이고 일반 저장소에서는 예외로 죽지만,
-     * 이 서버는 두 저장소 모두 {@code CONFIG} 로 거절한다(S10 B-8 의도적 차이). 저장소는 그대로이다.
+     * {@code phases.new-commit=internal}: real hg 7.2 accepts it in an internal-phase repository but dies with an exception in an ordinary one,
+     * whereas this server rejects it with {@code CONFIG} in both (S10 B-8, an intended difference). The repository is unchanged.
      */
     @Test
     void phases_new_commit_internal_은_config_로_거절한다() throws Exception {
@@ -514,8 +514,8 @@ class MergeV20RulesTest {
     }
 
     /**
-     * S13 A-14b: 개정 번호 모양이라도 범위 밖이면 이름(태그)과 16진 접두로 이어서 풀고, 범위 안 번호는 번호가 이긴다. {@code tip},
-     * {@code .} 은 같은 글의 태그를 가리키지 않는다.
+     * S13 A-14b: a revision-number-shaped value that is out of range continues to be resolved as a name (tag) and a hex prefix, while an in-range number wins as a number. {@code tip} and
+     * {@code .} do not refer to a tag of the same text.
      */
     @Test
     void preferancestor_범위_밖_번호_모양은_태그와_접두로_풀린다() throws Exception {
@@ -525,7 +525,7 @@ class MergeV20RulesTest {
             Path r = null;
             String big = null;
             String digits = null;
-            // 큰 쪽 최저 공통 조상의 node 가 개정 수(7)보다 큰 숫자 두 자로 시작하는 저장소를 날짜를 바꿔 가며 찾는다
+            // searches, varying the commit date, for a repository where the higher lowest common ancestor's node starts with two digits greater than the revision count (7)
             for (int date = 1; digits == null && date < 60; date++) {
                 r = crissCross(Files.createDirectories(work.resolve("d" + date)));
                 sh(r, "at 0; sed -i 's/line 3/BB/' a; echo B > kB; hg commit -A -m B2 -d '" + date + " 0' >/dev/null\n"

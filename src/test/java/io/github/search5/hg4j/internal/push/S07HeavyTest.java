@@ -43,8 +43,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 큰 push(S07 13절): {@code -Xmx256m} 에서 384 MiB 파일 하나가 든 두 개정을 push 로 받는다. 몸통은 임시 파일에 먼저 받고 힙에
- * 올리지 않으며, 끝난 뒤 임시 파일이 남지 않고 실제 hg 가 verify 와 log 로 읽는다.
+ * Large pushes (S07 section 13), run under {@code -Xmx256m}. One test pushes two revisions that contain a single 384 MiB file;
+ * the request body is spooled to a temporary file instead of being held in the heap, no spool file remains afterwards, and a real
+ * {@code hg} can {@code verify} and {@code log} the result. The other pushes 50,000 revisions with a bounded heap. Requires a
+ * real {@code hg}; tagged {@code heavy}.
  */
 @Tag("heavy")
 class S07HeavyTest {
@@ -85,7 +87,7 @@ class S07HeavyTest {
                     .addressPolicy(AddressPolicy.builder().allowLocalSources(true).build()).build()))) {
                 h.bundle().setOutput(bundle).setSpec(BundleSpec.parse("none-v2")).setAll(true).call();
             }
-            // push 요청 몸통: replycaps + 그 bundle 의 changegroup 파트(흘려 옮긴다)
+            // Push request body: a replycaps part followed by the bundle's changegroup part, streamed through without buffering
             Path body = dir.resolve("push-body");
             try (InputStream in = new java.io.BufferedInputStream(Files.newInputStream(bundle), 1 << 16);
                     BundleReader r = BundleReader.open(in, ExchangeLimits.defaults());
@@ -108,9 +110,10 @@ class S07HeavyTest {
             assertThat(TestHg.run(dir, "init", dest.toString(), "--config", "format.use-persistent-nodemap=false").rc()).isZero();
             OpenRepo open = OpenRepo.open(dest, HgEnvironment.builder().build());
             PushResponse resp;
-            // S07 R-102: 받는 동안 저장소 폴더가 차지하는 최대
-            // 크기는 끝난 뒤 크기 + 받은 몸통 + 가장 큰 글 둘(힙에 못 올리는 개정은 바탕 글과 새 글을 파일로 둔다) + 여유 4 MiB 를 넘지 않는다.
-            // 2026-12-11 직접 잰 값: 최대 1,452,743,409 = 끝난 뒤 243,267,834 + 몸통 403,752,107 + 글 둘 805,306,368(서로 384 MiB)
+            // S07 R-102: the peak size of the repository directory while receiving must not exceed the final size, plus the received
+            // body, plus the two largest texts (a revision too big for the heap keeps its base text and its new text in files), plus
+            // 4 MiB of slack. A measured run peaked at 1,452,743,409 bytes = 243,267,834 final + 403,752,107 body + 805,306,368 for
+            // the two texts (each about 384 MiB).
             java.util.concurrent.atomic.AtomicLong peak = new java.util.concurrent.atomic.AtomicLong();
             java.util.concurrent.atomic.AtomicBoolean sampling = new java.util.concurrent.atomic.AtomicBoolean(true);
             java.util.concurrent.atomic.AtomicReference<String> peakFiles = new java.util.concurrent.atomic.AtomicReference<>("");
@@ -173,7 +176,7 @@ class S07HeavyTest {
                 try {
                     return Files.size(f);
                 } catch (java.io.IOException e) {
-                    return 0L; // 센 뒤 지워진 임시 파일
+                    return 0L; // a temporary file that was deleted after it was listed
                 }
             }).sum();
         } catch (java.io.IOException | java.io.UncheckedIOException e) {
@@ -187,7 +190,7 @@ class S07HeavyTest {
         return b.array();
     }
 
-    /** 개정 5만 개(개정마다 changeset, manifest, 파일 개정 하나씩)의 push 가 -Xmx256m 에서 성공한다(S07 13절). */
+    /** Pushing 50,000 revisions (one changeset, one manifest and one file revision each) succeeds under -Xmx256m (S07 section 13). */
     @Test
     void pushOfFiftyThousandRevisionsWithBoundedHeap() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

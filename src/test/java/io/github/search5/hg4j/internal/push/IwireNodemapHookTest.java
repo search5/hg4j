@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S07 R-43b: persistent-nodemap 저장소의 닫기 전 훅 안에서 {@code hg log} 는 새 changeset 까지 보고 node 로 찾는다(Rust 판). */
+/** S07 R-43b: inside a before-close hook of a persistent-nodemap repository, {@code hg log} sees up to the new changeset and finds it by node (Rust build). */
 class IwireNodemapHookTest {
     private static void hg(Path cwd, Path repo, String... a) throws Exception {
         List<String> args = new ArrayList<>(List.of("-R", repo.toString()));

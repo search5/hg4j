@@ -38,8 +38,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * V22(R3-30): {@code .hgeol} 의 모양(섹션 없음, 모르는 스타일 이름, native 값, 문법 오류, 이진 내용, 소문자 스타일)에서 내장 줄 끝 변환이
- * eol 확장을 켠 실제 hg 의 {@code commit} 이 저장한 글과 같다.
+ * V22 (R3-30): for many shapes of {@code .hgeol} (missing section, unknown style name, {@code native} value, syntax errors, binary
+ * content, lower-case style), the built-in end-of-line conversion must store the same text as the real hg {@code commit} run with
+ * the {@code eol} extension enabled. When hg rejects the file, this library's commit must fail too. Skipped without hg.
  */
 class V22HgeolShapesHgTest {
     private static final HgUser USER = new HgUser("t");

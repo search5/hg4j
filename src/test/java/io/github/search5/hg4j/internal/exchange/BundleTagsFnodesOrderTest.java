@@ -40,8 +40,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S04 E-44a (hg 7.2 관찰 2026-12-11): {@code hgtagsfnodes} 파트의 (changeset node, fnode) 쌍은 개정 순서가 아니라 changeset node
- * 바이트 오름차순이다.
+ * S04 E-44a (observed with hg 7.2): the (changeset node, fnode) pairs in the {@code hgtagsfnodes} part are ordered by
+ * ascending changeset node bytes, not by revision order. Uses a repository with seven heads and bundles it with and without a changegroup.
  */
 class BundleTagsFnodesOrderTest {
     private static final HgUser USER = new HgUser("Tester <t@example.org>");
@@ -69,7 +69,7 @@ class BundleTagsFnodesOrderTest {
                 List<String> nodes = fnodeOrder(out);
                 assertThat(nodes).as("저장소의 head 일곱 개").hasSize(7);
                 assertThat(nodes).as("changegroup 이 있으면 changeset node 바이트 오름차순").isSorted();
-                // changegroup=false 면 개정 순서(hg 7.2 관찰: 같은 저장소의 hg bundle --type 'none-v2;changegroup=false')
+                // without a changegroup the entries follow revision order (matches hg 7.2 {@code hg bundle --type 'none-v2;changegroup=false'} on the same repository)
                 Path out2 = work.resolve("b2.hg");
                 hg.bundle().setOutput(out2).setSpec(BundleSpec.parse("none-v2;changegroup=false")).setAll(true).call();
                 List<String> revOrder = fnodeOrder(out2);

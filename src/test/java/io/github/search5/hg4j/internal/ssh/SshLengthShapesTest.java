@@ -29,9 +29,12 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** S06 T-49a(길이와 개수는 ASCII 숫자만), T-62a(접속 거절 글의 {@code abort: }). */
+/**
+ * S06 T-49a (lengths and counts accept only ASCII digits) and T-62a (the {@code abort: } prefix of the
+ * connection-refused message).
+ */
 class SshLengthShapesTest {
-    /** 거절해야 하는 모양(글은 UTF-8 바이트로 보낸다). */
+    /** Shapes that must be refused (the text is sent as UTF-8 bytes). */
     private static final String[] REFUSED = {"+4", " 4", "  4", "4 ", "\t4", "\f4", "4\u000b", "4\r", "0_4", "-0", "-1", "_4", "4_",
         "0__4", "４", "٤", "⁴", "4 ", "0x4", "4.0", "abc", ""};
     private static final String[] ACCEPTED = {"4", "004"};
@@ -72,7 +75,7 @@ class SshLengthShapesTest {
         }
     }
 
-    /** {@code unbundle}, {@code putlfile} 의 조각 길이. */
+    /** The chunk length of {@code unbundle} and {@code putlfile}. */
     @Test
     void chunkLengths() throws Exception {
         List<String> failures = new ArrayList<>();
@@ -81,7 +84,7 @@ class SshLengthShapesTest {
             byte[] before = Files.readAllBytes(changelog);
             for (String n : REFUSED) {
                 if (n.isEmpty()) {
-                    continue; // 빈 길이 줄은 아래 모양과 같은 길
+                    continue; // an empty length line has the same shape as the cases below
                 }
                 String out = run(fx, "unbundle\nheads 10\n666f726365" + n + "\nHG10UN\n0\n");
                 if (!out.equals("0\n")) {

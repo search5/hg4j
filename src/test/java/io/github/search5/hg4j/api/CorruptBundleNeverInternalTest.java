@@ -33,7 +33,7 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S13 O-11b(다): a damaged bundle (cut, changed length fields, negative or huge lengths) is refused with a declared kind, neither INTERNAL nor IO. */
+/** S13 O-11b (c): a damaged bundle (cut, changed length fields, negative or huge lengths) is refused with a declared kind, neither INTERNAL nor IO. */
 class CorruptBundleNeverInternalTest {
     private static Path makeBundle(Path root, String spec) throws Exception {
         Path src = root.resolve("src-" + spec.replace(';', '_').replace('=', '_'));

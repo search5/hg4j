@@ -35,8 +35,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S03 의 init 형식 설정 표: {@code Hg.init} 이 형식 설정 키를 읽어 요구 목록에 반영한다(공개 API 층). 읽지 않는 키는 반영하지 않는다
- * ({@code format.exp-use-delta-info-flags} 는 같은 표, {@code experimental.single-head-per-branch} 는 S03 5절의 표와 S07 R-17).
+ * The init format settings table of S03: {@code Hg.init} reads the format setting keys and reflects them in the requirements list (public API layer). Keys it does not read are not reflected
+ * ({@code format.exp-use-delta-info-flags} is in the same table; {@code experimental.single-head-per-branch} is in the table of S03 section 5 and S07 R-17).
  */
 class S03InitKeysTest {
     private static final HgUser USER = new HgUser("t <t@x>");
@@ -67,7 +67,7 @@ class S03InitKeysTest {
             assertThat(requiresAfterInit(w.resolve("bk"), "format", "bookmarks-in-store", "yes")).contains("bookmarksinstore");
             assertThat(requiresAfterInit(w.resolve("nm"), "format", "use-persistent-nodemap", "yes")).contains("persistent-nodemap");
             assertThat(requiresAfterInit(w.resolve("d2"), "format", "use-dirstate-v2", "yes")).contains("dirstate-v2");
-            // 읽지 않는 키: 켜도 요구 목록이 기본과 같다
+            // a key that is not read: even when enabled, the requirements list equals the default
             assertThat(requiresAfterInit(w.resolve("exp"), "format", "exp-use-delta-info-flags", "yes"))
                     .isEqualTo(requiresAfterInit(w.resolve("base2"), "format", null, null));
             assertThat(requiresAfterInit(w.resolve("exp2"), "experimental", "use-delta-info-flags", "yes"))

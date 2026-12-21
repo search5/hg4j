@@ -39,9 +39,10 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S04 E-89: 서버가 쓰는 응답 파트의 파라미터는 5절 표의 칸에 둔다. {@code reply:changegroup}, {@code reply:pushkey} 의
- * {@code in-reply-to}, {@code return} 은 권고 칸이다(표준 7.2 로 SSH push 응답 바이트를 관찰). 실제 hg 클라이언트가 이 응답을 읽는 교차
- * 시험은 {@code http.PushReplyColumnsHgTest}.
+ * S04 E-89: parameters of the reply parts the server writes go in the columns of the section 5 table. The
+ * {@code in-reply-to} and {@code return} parameters of {@code reply:changegroup} and {@code reply:pushkey} belong in the
+ * advisory column (observed from the SSH push response bytes under standard 7.2). Requires a real {@code hg} to produce the
+ * pushed bundle. The cross test where a real hg client reads this response is {@code http.PushReplyColumnsHgTest}.
  */
 class PushReplyColumnsTest {
     private static byte[] body(Path bundle, boolean mandatoryPushkey, String node) throws Exception {
@@ -117,7 +118,7 @@ class PushReplyColumnsTest {
             List<Part> parts = respond(mandatoryPushkey);
             Part cg = parts.stream().filter(p -> p.kind().equals("reply:changegroup")).findFirst().orElseThrow();
             assertAdvisoryReply(cg);
-            // S07 4절 표: reply:pushkey 파트는 요청 파트의 필수 여부와 상관없이 필수(대문자)이고 파라미터는 권고 칸이다
+            // S07 section 4 table: the reply:pushkey part is mandatory (upper-case) whether or not the request part was, and its parameters stay in the advisory column
             Part pk = parts.stream().filter(p -> p.kind().equals("reply:pushkey")).findFirst().orElseThrow();
             assertAdvisoryReply(pk);
             assertThat(pk.mandatory()).isTrue();

@@ -35,13 +35,13 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 
 /**
- * S06 정답 {@code flows} 20(102단계): 실제 hg 클라이언트(표준 7.2, 있으면 Rust 7.2.4 도)가 우리 서버에 HTTP(시험용 최소 서블릿 컨테이너)와
- * SSH({@code ui.ssh} 래퍼 스크립트)로 접속해 clone, pull, push 를 한다. 비교는 클라이언트 출력 줄의 모음(순서 무시)과 종료 상태,
- * {@code decision} 흐름은 0 인지 아닌지와 들어 있어야 할 글, {@code unchanged} 는 {@code .hg} 불변, {@code final} 은 changeset, phase,
- * bookmark. 한 흐름만: 환경 변수 {@code S06_FLOW=<이름 일부>}.
+ * S06 reference {@code flows}, 20 flows with 102 steps: a real hg client (standard 7.2, and Rust 7.2.4 if present) connects to our server over HTTP (minimal test servlet container) and
+ * SSH ({@code ui.ssh} wrapper script) and performs clone, pull and push. The comparison covers the set of client output lines (order ignored) and the exit status;
+ * {@code decision} flows are checked only for zero or non-zero exit and for required text, {@code unchanged} means {@code .hg} is unchanged, and {@code final} compares changesets, phases and
+ * bookmarks. To run a single flow, set the environment variable {@code S06_FLOW=<part of the name>}.
  */
 @Order(6)
-@Tag("slow") // 정답 재생이 몇 분씩 걸리는 클래스: slowTest 가 모아 둘 병렬로 돌린다(BUILD.md)
+@Tag("slow") // a class whose reference replay takes minutes; the slowTest task collects such classes
 class S06FlowVectorTest {
     @Test
     void flows() throws Exception {
@@ -90,8 +90,8 @@ class S06FlowVectorTest {
                             Json.list(w.get("out")).forEach(x -> wl.add(Json.str(x)));
                             Json.list(w.get("err")).forEach(x -> wl.add(Json.str(x)));
                             if (noRemote) {
-                                // 알려진 차이(명세 11절의 SSH 후보는 오류 채널이 없다): bundle1 push 의 서버 출력("remote: ...")은 실제 hg 에서는
-                                // 표준 오류로만 가므로 오류 채널이 없는 접속에서는 클라이언트에 닿을 길이 없다. 오류 채널이 있는 접속은 같다.
+                                // known difference (the SSH candidate of specification section 11 has no error channel): in a real hg the server output of a bundle1 push ("remote: ...") goes
+                                // to standard error only, so on a connection without an error channel it cannot reach the client. Connections that do have an error channel behave the same.
                                 wl.removeIf(x -> x.startsWith("remote: "));
                             }
                             List<String> a = new ArrayList<>(lines);

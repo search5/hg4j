@@ -33,7 +33,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 훅 후속과 명세 정정(S08 7.5, S14 C-46, S03 H-17a 등)의 구현 시험. */
+/** Tests of the hook follow-ups and specification corrections (S08 7.5, S14 C-46, S03 H-17a and others). */
 class HookFollowupRulesTest {
     private static final String HG = "/usr/bin/hg";
     private static RepoBundle repos;
@@ -80,7 +80,7 @@ class HookFollowupRulesTest {
             + "pretxnclose-phase.t = echo \"pre|$HG_OLDPHASE|$HG_PHASE\" >> phase.log\n"
             + "txnclose-phase.t = echo \"post|$HG_OLDPHASE|$HG_PHASE\" >> phase.log\n";
 
-    // ---- S08 7.5: 새 changeset 의 HG_OLDPHASE 는 빈 값
+    // ---- S08 7.5: HG_OLDPHASE of a new changeset is empty
     @Test
     void pullOfNewChangesetsHasEmptyOldPhase() throws Exception {
         Path src = copy("src", "src");
@@ -111,7 +111,7 @@ class HookFollowupRulesTest {
         }
     }
 
-    // ---- S08 8.2: stream bundle 은 all 일 때만 만들고 all 없이 부르거나 목적지를 함께 주면 거절
+    // ---- S08 8.2: a stream bundle is built only for all; calling without all, or together with a destination, is rejected
     @Test
     void streamBundleIsMadeOnlyForAllAndRefusesSelections() throws Exception {
         Path src = copy("src", "src");

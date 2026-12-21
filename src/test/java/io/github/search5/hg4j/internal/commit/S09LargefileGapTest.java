@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S09 재감사(2차) ② 공백 메우기: L-18b(.hglfs 8 MiB), G-12(메모리 커밋의 largefile 고치기, 지우기, 이름 바꾸기), G-10(양쪽이 다르게 바꾼 standin 은 충돌). */
+/** Gap-filling tests for S09: L-18b (the 8 MiB limit on {@code .hglfs}), G-12 (editing, deleting and renaming a largefile in an in-memory commit goes through its standin), and G-10 (a standin changed differently on both sides conflicts). Parts of it need hg. */
 class S09LargefileGapTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -67,7 +67,7 @@ class S09LargefileGapTest {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(s.getBytes(StandardCharsets.ISO_8859_1)));
     }
 
-    // ---- S09 L-18b: .hglfs 글이 8 MiB 를 넘으면 `.hglfs is too large` 로 새 개정을 만드는 길이 실패한다(정확히 8 MiB 는 된다)
+    // ---- S09 L-18b: a {@code .hglfs} text above 8 MiB makes any commit that would create a revision fail with `.hglfs is too large`; exactly 8 MiB is accepted
     @Test
     void l18bAnHglfsAbove8MiBRefusesTheCommitAndExactly8MiBIsAccepted() throws Exception {
         Path work = SafeFiles.newTempDir("s09gap");
@@ -75,7 +75,7 @@ class S09LargefileGapTest {
             Path dir = work.resolve("r");
             Hg.init().setDirectory(dir).setOptions(options()).call().close();
             Files.writeString(dir.resolve(".hg/hgrc"), "[extensions]\nlfs =\n");
-            String line = "#" + "x".repeat(62) + "\n"; // 64 바이트
+            String line = "#" + "x".repeat(62) + "\n"; // 64 bytes
             String exact = line.repeat((8 << 20) / 64);
             assertThat(exact.length()).isEqualTo(8 << 20);
             try (Hg hg = Hg.open(dir, options())) {
@@ -94,7 +94,7 @@ class S09LargefileGapTest {
         return TestHg.run(dir, "log", "-r", node, "-T", "{" + kw + "}").out();
     }
 
-    // ---- S09 G-12: 메모리 커밋이 <경로> 를 고치는데 부모에 .hglf/<경로> 가 있으면 standin 을 고치고 일반 파일을 만들지 않는다. 삭제, 이름 바꾸기도 standin 에 한다
+    // ---- S09 G-12: when an in-memory commit edits a path and the parent has {@code .hglf/<path>}, the standin is edited and no plain file is created; deletes and renames likewise act on the standin
     @Test
     void g12MemoryCommitEditsDeletesAndRenamesThroughTheStandin() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
@@ -126,7 +126,7 @@ class S09LargefileGapTest {
         }
     }
 
-    // ---- S09 G-10: standin 은 41 바이트 글이므로 양쪽이 다르게 바꾸면 줄 병합 결과를 만들지 않고 충돌로 답한다(충돌 경로는 standin 경로 {@code .hglf/<경로>})
+    // ---- S09 G-10: a standin is a 41-byte text, so when both sides change it differently no line-merge result is produced and the merge reports a conflict (the conflict path is the standin path {@code .hglf/<path>})
     @Test
     void g10StandinsChangedDifferentlyOnBothSidesConflictAndNoMergeResultIsMade() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

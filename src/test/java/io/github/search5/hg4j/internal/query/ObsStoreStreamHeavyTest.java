@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** push 로 커질 수 있는 obsstore 를 원래 바이트와 함께 훑어도 파일 전체를 힙에 올리지 않는다(-Xmx256m, 100 MiB 를 12개 동시에). */
+/** Scanning an obsstore that pushes can grow large, together with its raw bytes, never loads the whole file into the heap (-Xmx256m, twelve 100 MiB stores scanned concurrently). */
 @Tag("heavy")
 class ObsStoreStreamHeavyTest {
     @Test
@@ -48,8 +48,8 @@ class ObsStoreStreamHeavyTest {
                     o.writeDouble(0);
                     o.writeShort(0);
                     o.writeShort(0);
-                    o.write(0); // 후계 없음
-                    o.write(3); // 부모 기록 없음
+                    o.write(0); // no successors
+                    o.write(3); // flags 3: no parents recorded
                     o.write(pairs);
                     o.write(new byte[20]);
                     for (int k = 0; k < pairs; k++) {

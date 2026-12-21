@@ -42,15 +42,17 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S17 U3, U6: 관련 marker 의 정의가 정답과 같다(RT-14: {@code observed-relevant-pull.txt} 의 D-1~D-23, RT-15: secret 을 건너는 연쇄와 정답
- * {@code observed-secret-leak.txt} 의 규칙, RT-16: 파트 payload 판 1 73 바이트, 판 0 84 바이트(정답 기록은 85)). 장면의 저장소는 실제 hg 로 만들고 서버의 {@code getbundle}
- * 이 내는 {@code obsmarkers} 파트가 받는 쪽에 생긴 marker 목록이다(받는 쪽은 R 만 가진 빈 저장소).
+ * S17 U3, U6: the definition of relevant markers matches the recorded expectations (RT-14: D-1 to D-23 of
+ * {@code observed-relevant-pull.txt}; RT-15: chains that cross a secret changeset, with the rules of {@code observed-secret-leak.txt};
+ * RT-16: part payload of 73 bytes for version 1 and 84 bytes for version 0, while the recorded expectation says 85). Each scene's
+ * repository is built with real hg, and the marker list the receiving side ends up with is taken from the {@code obsmarkers}
+ * part of the server's {@code getbundle} (the receiver is an empty repository holding only R).
  */
 class ObsRelevantVectorTest {
     private static final String Z = "0".repeat(40);
     private static final HexFormat HEX = HexFormat.of();
 
-    /** 장면: 개정 이름 -> 부모 이름(null 이면 R 의 자식), marker, 당기는 이름(빈 목록은 모두), 게시 여부. */
+    /** A scene: revision name maps to parent name (null means a child of R), markers, names to pull (an empty list means all), and whether to publish. */
     private record Scene(String id, Map<String, String> nodes, List<String[]> markers, List<String> pull, boolean publish) {}
 
     static Map<String, String> nodes(String... kv) {
@@ -98,7 +100,7 @@ class ObsRelevantVectorTest {
         return s;
     }
 
-    /** 정답 파일에서 장면 번호 -> dst markers 목록. */
+    /** Scene id mapped to the list of dst markers, read from the expectation file. */
     private static Map<String, List<String>> expected() throws IOException {
         Path file = vectors.Vectors.dir().resolve("S17/observed-relevant-pull.txt");
         assumeTrue(Files.exists(file), "정답 파일 없음");
@@ -120,7 +122,7 @@ class ObsRelevantVectorTest {
         return out;
     }
 
-    /** 장면 {@code D-23} 은 정답 파일에 설명 줄만 있어 직접 적는다: 받는 쪽에 c->() 가 온다. */
+    /** Scene {@code D-23} has only a description line in the expectation file, so it is written out here: the receiver gets {@code c->()}. */
     private static List<String> want(Map<String, List<String>> exp, String id) {
         return id.equals("M23") ? List.of("c->()") : exp.get(id);
     }
@@ -176,7 +178,7 @@ class ObsRelevantVectorTest {
         return nameOf(names, m.precursor()) + "->" + (s.isEmpty() ? "()" : String.join(",", s));
     }
 
-    /** getbundle 가 낸 obsmarkers 파트의 (판, 기록 글들); 파트가 없으면 판 -1. */
+    /** Version and record texts of the {@code obsmarkers} part that getbundle produced; version is -1 when there is no part. */
     record Out(int version, List<String> markers, int payloadSize) {}
 
     static Out getbundle(WireFixture f, Map<String, String> names, String obsCaps, String heads) throws Exception {

@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 한 filelog 에 검열된 개정, LFS 포인터 개정(항목 표시), 32 MiB 를 넘는 개정이 섞인 bundle 을 받은 결과가 같은
- * bundle 을 실제 hg 가 받은 저장소와 같게 읽힌다.
+ * Receives a bundle whose single filelog mixes a censored revision, an LFS pointer revision (flagged entry) and a revision
+ * larger than 32 MiB; the resulting repository must read back the same as one that real hg built from the same bundle.
  */
 @Tag("heavy")
 class FlaggedAndLargeReceiveHeavyTest {
@@ -62,7 +62,7 @@ class FlaggedAndLargeReceiveHeavyTest {
             hg(src, true, "commit", "-qAm", "one", "-d", "0 0");
             Files.writeString(src.resolve("f"), "plain " + "z".repeat(100) + "\n");
             hg(src, true, "commit", "-qm", "plain", "-d", "1 0");
-            // lfs 요구가 생긴 저장소에서는 hg 7.2 의 censor 가 "cannot register multiple processors" 로 죽어 그 앞에서 검열한다
+            // once the repository requires lfs, hg 7.2's censor dies with "cannot register multiple processors", so censor before that
             TestHg.Out censored = TestHg.run(src, "--config", "extensions.censor=", "censor", "-r", "0", "-t", "removed", "f");
             assertThat(censored.rc()).as(censored.out()).isZero();
             Files.writeString(src.resolve("f"), "lfs content " + "y".repeat(100) + "\n");

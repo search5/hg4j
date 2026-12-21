@@ -32,15 +32,17 @@ import java.util.Map;
 import vectors.SafeFiles;
 
 /**
- * 시험 전용: 저장소 하나(정답 {@code W1-linear}, 개정 5개)를 TLS 와 평문 연결을 함께 연 실제 컨테이너 뒤에 두고, 시험이 만든 CA 와
- * 서버 인증서, 우리 pull 클라이언트가 될 빈 저장소를 준다. 전부 mktemp 폴더 아래이고 닫으면 지운다.
+ * Test-only fixture: serves one repository (the reference {@code W1-linear} with 5 revisions) behind a real container
+ * that opens both a TLS and a plain connection, and provides the CA and server certificate created by the test plus an
+ * empty repository to act as this library's pull client. Everything lives under a temporary directory and is deleted
+ * on close.
  */
 final class TlsFx implements AutoCloseable {
-    /** push_ssl 을 기본(참)으로 둔 서버 설정. */
+    /** Server configuration that leaves {@code push_ssl} at its default (true). */
     static final String RC_PUSH_SSL = "[web]\nallow-push = *\n[storage]\nrevlog.persistent-nodemap.slow-path = allow\n";
     static final String RC_PLAIN_PUSH = ServerFixture.BASE_RC;
 
-    /** hg 는 IP 주소 SAN 을 보지 않고 DNS 항목의 글만 호스트와 견주므로 둘 다 싣는다(JDK 는 IP 항목을 본다). */
+    /** hg ignores IP address SANs and compares only DNS entries with the host, so both kinds are included (the JDK does check the IP entry). */
     static final List<String> DEFAULT_SANS = List.of("IP:127.0.0.1", "DNS:127.0.0.1");
 
     final Path dir;
@@ -69,7 +71,7 @@ final class TlsFx implements AutoCloseable {
         this.otherCaPem = TlsCerts.writePem(dir.resolve("other-ca.pem"), otherCa);
     }
 
-    /** 서버 인증서가 {@code IP:127.0.0.1} 을 담고 CA 가 서명한 기본 서버(Tomcat). */
+    /** Opens the default server (Tomcat unless {@code jetty} is set) whose CA-signed certificate contains {@code IP:127.0.0.1}. */
     static TlsFx open(boolean jetty) throws Exception {
         return open(jetty, DEFAULT_SANS, null, RC_PUSH_SSL, false);
     }
@@ -118,7 +120,7 @@ final class TlsFx implements AutoCloseable {
         return "http://" + user + ":pw@127.0.0.1:" + host.plainPort() + "/";
     }
 
-    /** 새 빈 저장소를 만들고 설정({@code hgrc} 글)을 덧붙인 뒤 127.0.0.1 허용 환경으로 연다. */
+    /** Creates a new empty repository, appends the given configuration text to its {@code hgrc}, and opens it in an environment that allows 127.0.0.1. */
     Hg client(String hgrc) throws Exception {
         Path dst = dir.resolve("dst" + clients++);
         TestHg.Out o = TestHg.run(dir, "init", dst.toString(), "--config", "format.use-persistent-nodemap=false");
@@ -130,7 +132,7 @@ final class TlsFx implements AutoCloseable {
         return Hg.open(dst, OpenOptions.defaults().environment(env));
     }
 
-    /** 정책을 줄 수 있는 판. */
+    /** Variant that lets the caller supply the address policy. */
     Hg client(String hgrc, AddressPolicy policy) throws Exception {
         Path dst = dir.resolve("dst" + clients++);
         TestHg.Out o = TestHg.run(dir, "init", dst.toString(), "--config", "format.use-persistent-nodemap=false");

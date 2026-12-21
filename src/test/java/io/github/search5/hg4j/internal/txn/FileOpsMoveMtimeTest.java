@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S02 C-3 의 시험 없던 부분(2026-12-06 SP-i 정정): 새 판의 mtime 초가 이전 판의 mtime 초 <b>이하</b>이면(같은 초뿐 아니라 앞선 경우도) 새 파일의
- * mtime 을 이전 초 + 1초로 올리고 파일 크기와 무관하다. 새 초가 더 늦으면 그대로 둔다. 바꿀 파일이 없으면 건드리지 않는다.
+ * S02 C-3, the previously untested part: when the mtime second of the new version is <b>less than or equal to</b> that of the old version (not only the same second but also an earlier one),
+ * the new file's mtime is raised to the old second + 1, independent of file size. A later new second is left alone, and nothing is touched when there is no file to change.
  */
 class FileOpsMoveMtimeTest {
     private static long sec(Path p) throws Exception {
@@ -44,33 +44,33 @@ class FileOpsMoveMtimeTest {
         Path d = SafeFiles.newTempDir("s02c3");
         try {
             long old = 1_700_000_000L;
-            // 같은 초, 같은 크기
+            // same second, same size
             Path to = file(d, "to1", "aaaa", old);
             Path from = file(d, "from1", "bbbb", old);
             FileOps.move(from, to);
             assertThat(sec(to)).isEqualTo(old + 1);
             assertThat(Files.readString(to)).isEqualTo("bbbb");
-            // 새 초가 이전보다 앞섬(과거), 크기 다름
+            // new second is earlier than the old one (the past), different size
             to = file(d, "to2", "a", old);
             from = file(d, "from2", "much longer text", old - 500);
             FileOps.move(from, to);
             assertThat(sec(to)).isEqualTo(old + 1);
-            // 같은 초, 크기 다름
+            // same second, different size
             to = file(d, "to3", "a", old);
             from = file(d, "from3", "bb", old);
             FileOps.move(from, to);
             assertThat(sec(to)).isEqualTo(old + 1);
-            // 새 초가 이전보다 늦으면 그대로
+            // a later new second is left as is
             to = file(d, "to4", "a", old);
             from = file(d, "from4", "b", old + 30);
             FileOps.move(from, to);
             assertThat(sec(to)).isEqualTo(old + 30);
-            // 바꿀 파일이 없으면 그대로
+            // nothing is changed when there is no file to replace
             from = file(d, "from5", "b", old - 7);
             Path absent = d.resolve("absent");
             FileOps.move(from, absent);
             assertThat(sec(absent)).isEqualTo(old - 7);
-            // 연달아 교체해도 매번 1초 이상 늘어난다
+            // even with back-to-back replacements the mtime advances by at least one second each time
             Path t = file(d, "t", "0", old);
             long prev = sec(t);
             for (int i = 0; i < 5; i++) {

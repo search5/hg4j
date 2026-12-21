@@ -24,7 +24,7 @@ import java.lang.reflect.Modifier;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
-/** 공개 {@link Credentials} 와 internal 전송층 사이의 접근 통로, 그리고 transport 의 공개 면(공개 API 를 늘리지 않음). */
+/** The access path from the public {@link Credentials} to the internal transport layer, and the public surface of the transport (the public API does not grow). */
 class CredentialsAccessTest {
 
     @Test
@@ -80,7 +80,7 @@ class CredentialsAccessTest {
     @Test
     void transportPackageGainsNoPublicImplementationClass() {
         assertThatThrownBy(() -> Class.forName("io.github.search5.hg4j.transport.CredentialsImpl")).isInstanceOf(ClassNotFoundException.class);
-        // Credentials 의 공개 메서드는 user 와 두 팩토리뿐(접근자는 internal 쪽에만 있다).
+        // Credentials exposes only {@code user} and two factories publicly; the accessors exist only on the internal side.
         var names = new java.util.TreeSet<String>();
         for (var m : Credentials.class.getDeclaredMethods()) {
             if (Modifier.isPublic(m.getModifiers())) names.add(m.getName());

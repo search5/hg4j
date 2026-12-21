@@ -30,13 +30,13 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** 정답 장면 하나를 임시 폴더에 펼쳐 구현 시험이 그 요청 몸통을 다시 쓸 수 있게 한다(시험 전용). */
+/** Unpacks one reference scene into a temporary directory so that implementation tests can reuse and rewrite its request body (test only). */
 final class SceneFixture implements AutoCloseable {
     final Path work;
     final Path repo;
     final Map<String, Object> scene;
     final PushPolicy policy = new PushPolicy();
-    /** 응용이 정한 한도(null 이면 기본). */
+    /** Limits chosen by the caller; {@code null} means the defaults. */
     io.github.search5.hg4j.HgLimits limits;
     private OpenRepo open;
 
@@ -92,7 +92,7 @@ final class SceneFixture implements AutoCloseable {
         return Base64.getDecoder().decode(Json.str(step(i).get("body")));
     }
 
-    /** 정답 단계 i 의 {@code heads} 인자(없으면 null). */
+    /** The {@code heads} argument of reference step {@code i}, or {@code null} when the step has none. */
     String heads(int i) {
         for (Object a : Json.list(step(i).get("args"))) {
             List<Object> kv = Json.list(a);

@@ -32,9 +32,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 자동 생성 형식 목록 설정 값의 모양(읽기 보강 R3b2-48). 실제 hg 7.2 의 {@code admin::clone-bundles-refresh}(2026-12-04 관찰): 빈 항목과
- * 앞뒤 공백은 건너뛰고, 쉼표 아닌 공백도 구분자이며, 같은 이름이 둘이어도 되고, 모르는 이름과 대문자({@code GZIP-V2})와 {@code ;} 이음은
- * 형식 오류로 중단한다. 이 라이브러리는 같은 이름 중복을 한 번만 만든다(같은 파일이므로 달라지는 것은 없음).
+ * Shapes of the auto-generate formats configuration value (read-rule reinforcement R3b2-48). Behavior of a real hg 7.2 {@code admin::clone-bundles-refresh} (observed 2026-12-04): empty entries and
+ * surrounding whitespace are skipped, whitespace as well as commas separates entries, the same name may appear twice, and an unknown name, uppercase ({@code GZIP-V2}), or a {@code ;} join
+ * aborts with a format error. This library creates a duplicated name only once (it would be the same file anyway, so nothing observable differs).
  */
 class CloneBundleFormatListTest {
     private Path work;
@@ -83,7 +83,7 @@ class CloneBundleFormatListTest {
         }
     }
 
-    /** S05 G-1a: 쉼표나 공백으로 나누고 빈 항목은 버리며 같은 이름은 하나다. 남는 것이 없으면 꺼짐(성공, 아무것도 만들지 않음). */
+    /** S05 G-1a: the value is split on commas or whitespace, empty entries are dropped, and equal names count once. If nothing remains the feature is off (success, nothing created). */
     @Test
     void S05_G_1a_공백_구분과_중복과_쉼표뿐() throws Exception {
         for (String off : new String[] {",", ",,,", "", "   "}) {

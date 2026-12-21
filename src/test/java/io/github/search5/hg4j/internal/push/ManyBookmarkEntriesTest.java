@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** bookmark 가 많은 저장소에 항목이 많은 bookmark 파트를 받는 시간은 곱에 비례하지 않는다. */
+/** The time to receive a bookmark part with many entries into a repository with many bookmarks does not grow with their product. */
 class ManyBookmarkEntriesTest {
     private static final int STORED = 40_000;
     private static final int ENTRIES = 20_000;

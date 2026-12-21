@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
+/** Tests of {@link RepoBundle}: repository names, independent writable copies, hard link preservation and rejection of bad names. */
 class RepoBundleTest {
     @Test
     void 묶음의_저장소_이름을_보인다() throws Exception {

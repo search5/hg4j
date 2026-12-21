@@ -40,7 +40,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** 정답이 없는 S13 규칙(구현 시험 항목): 이미 있는 node(X-10), bookmark 선택(W-2, W-8), 게시(W-3), 한 트랜잭션(X-2), undo 이름, 변화 없음. */
+/** S13 rules that have no golden value (implementation test items): an already existing node (X-10), bookmark selection (W-2, W-8), publishing (W-3), a single transaction (X-2), undo name, and no change. */
 class MergeRulesTest {
     private static final HgUser USER = new HgUser("t <t@x>");
     private static final OffsetDateTime WHEN = OffsetDateTime.of(2023, 11, 14, 22, 13, 20, 0, ZoneOffset.UTC);
@@ -55,7 +55,7 @@ class MergeRulesTest {
                 .addChange(new FileChange.Put(file, FileContent.of(text.getBytes()), null)).call().node().toHex();
     }
 
-    /** base 에서 갈라진 두 head: ours 는 a, theirs 는 b 를 더함. */
+    /** Two heads diverged from base: ours adds a, theirs adds b. */
     private record Fork(String base, String ours, String theirs) {}
 
     private static Fork fork(Hg hg) throws Exception {
@@ -124,7 +124,7 @@ class MergeRulesTest {
             hg.bookmark().setName("main@old").setTarget(NodeId.fromHex(f.base())).call();
             hg.bookmark().setName("other@x").setTarget(NodeId.fromHex(f.base())).call();
             String snap = MergePublicApiTest.snapshot(work.resolve("r"));
-            // 기대 대상이 다르면 계산 전에 concurrent, 저장소 불변(W-8)
+            // a different expectation target is reported as concurrent before any computation, and the repository stays unchanged (W-8)
             assertThatThrownBy(() -> merge(hg, f).setLanding(new Landing("main", new BookmarkExpectation.At(NodeId.fromHex(f.theirs())), false, null)).call())
                     .isInstanceOfSatisfying(HgRejectedException.class, e -> assertThat(e.kind()).isEqualTo(HgErrorKind.CONCURRENT));
             assertThat(MergePublicApiTest.snapshot(work.resolve("r"))).isEqualTo(snap);
@@ -161,7 +161,7 @@ class MergeRulesTest {
         try (Hg hg = newRepo(work.resolve("r"))) {
             String base = commit(hg, new ParentSpec.Root(), "base", "k", "k\n");
             String a = commit(hg, new ParentSpec.Node(NodeId.fromHex(base)), "a", "a", "a\n");
-            // p2 가 p1 의 조상(허용 선택): 결과 tree 가 p1 과 같다
+            // p2 is an ancestor of p1 (allowed selection): the result tree equals p1
             String snap = MergePublicApiTest.snapshot(work.resolve("r"));
             MergeOutcome o = hg.squash().setP1(NodeId.fromHex(a)).setP2(NodeId.fromHex(base)).setUser(USER).setMessage("m").setDate(WHEN)
                     .setAllowAncestorMerge(true).call();

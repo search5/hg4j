@@ -23,8 +23,8 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 /**
- * S10 B-57(277회차), S05 6.2: wire 로 bookmark 를 만들거나 옮기는 {@code pushkey} 명령도 파트와 같이 개정 지정으로 읽히는 이름
- * ({@code :}, {@code tip}, {@code .}, {@code null}, 정수)을 거절한다. 지우기는 받는다.
+ * S10 B-57, S05 6.2: the wire {@code pushkey} command that creates or moves a bookmark also rejects names that read as a revision
+ * specifier ({@code :}, {@code tip}, {@code .}, {@code null}, integers), just as the part does. Deleting such a name is accepted.
  */
 class PushkeyCommandRevisionNameTest {
     @Test
@@ -39,7 +39,7 @@ class PushkeyCommandRevisionNameTest {
                 assertThat(Files.exists(marks) ? Files.readString(marks, StandardCharsets.UTF_8) : "").as(name)
                         .doesNotContain(" " + name + "\n");
             }
-            // 이미 있는 그런 이름은 지울 수 있다
+            // An existing bookmark with such a name can still be deleted
             Files.writeString(marks, tip + " 5\n");
             assertThat(f.text(f.http("pushkey", "namespace", "bookmarks", "key", "5", "old", tip, "new", ""))).startsWith("1\n");
             assertThat(Files.readString(marks, StandardCharsets.UTF_8)).isEmpty();

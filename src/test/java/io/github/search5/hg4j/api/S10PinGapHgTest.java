@@ -29,8 +29,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * S10 B-67b(재감사 2차 ② 공백, T-2): 작업 사본 부모({@code .})와 local tag 가 가리키는 개정은 hidden 이 되지 않아 오류가 아니다. 실제 hg(블랙박스)가
- * 같은 이름에 내는 답과 견준다(스냅샷 녹화가 dirstate 와 localtags 를 담지 않으므로 녹화 없이 직접 돌린다).
+ * S10 B-67b (gap, T-2): a revision pointed to by the working copy parent ({@code .}) or by a local tag does not become hidden, so
+ * it is not an error. Compared with the answer that real hg (black box) gives for the same name (the snapshot recording holds
+ * neither the dirstate nor localtags, so the test runs directly without a recording).
  */
 class S10PinGapHgTest {
     private static String hg(Path dir, String... args) throws Exception {
@@ -63,14 +64,14 @@ class S10PinGapHgTest {
                     hg(dir, "update", "-q", "-r", "0");
                 }
             }
-            // 개정 1, 2, 3 은 각각 0 의 자식(별도 head)
+            // revisions 1, 2 and 3 are each a child of 0 (separate heads)
             String n1 = hg(dir, "--hidden", "log", "-r", "1", "-T", "{node}");
             String n2 = hg(dir, "--hidden", "log", "-r", "2", "-T", "{node}");
             String n3 = hg(dir, "--hidden", "log", "-r", "3", "-T", "{node}");
             hg(dir, "debugobsolete", n1);
             hg(dir, "debugobsolete", n2);
             hg(dir, "debugobsolete", n3);
-            // 개정 1 은 local tag 가, 개정 2 는 작업 사본 부모가 가리킨다. 개정 3 은 아무도 가리키지 않아 hidden 이다
+            // revision 1 is pointed to by a local tag and revision 2 by the working copy parent; revision 3 is pointed to by nothing, so it is hidden
             Files.writeString(dir.resolve(".hg/localtags"), n1 + " pinned\n");
             hg(dir, "--hidden", "update", "-q", "-r", n2);
             assertThat(hgAnswer(dir, ".")).isEqualTo("OK " + n2);

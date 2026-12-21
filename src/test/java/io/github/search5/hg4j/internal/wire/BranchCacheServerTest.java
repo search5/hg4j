@@ -39,11 +39,11 @@ import java.util.concurrent.Future;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** S01 F-33a: 서버의 branchmap, heads 가 쓰는 쪽이 만든 캐시를 읽기만 하고, 틀리거나 망가진 캐시는 무시하는지. */
+/** S01 F-33a: the server-side branchmap and heads only read the cache written by the writer side, and ignore a wrong or corrupt cache. */
 class BranchCacheServerTest {
     private static int seq;
 
-    /** 큰 설명으로 commit 해 changelog 색인이 inline 을 벗어나게 한다(번호마다 다른 파일). */
+    /** Commits with a large description so the changelog index leaves inline mode (each call touches a different file). */
     private static void grow(Path repo) throws Exception {
         seq++;
         try (Hg hg = Hg.open(repo)) {
@@ -58,7 +58,7 @@ class BranchCacheServerTest {
         return f.repo.resolve(".hg/cache/" + BranchCache.FILE_NAME);
     }
 
-    /** `.hg/cache` 의 파일 이름, 크기, 수정 시각(밀리초), 내용을 한 글로. */
+    /** Snapshot of {@code .hg/cache}: file names, sizes, modification times (milliseconds) and contents as one string. */
     private static String snapshot(WireFixture f) throws IOException {
         Path dir = f.repo.resolve(".hg/cache");
         if (!Files.isDirectory(dir)) {
@@ -74,7 +74,7 @@ class BranchCacheServerTest {
         return m.toString();
     }
 
-    /** 캐시와 무관한 정답: Query 의 공개 질의와 Served 로 직접 만든 branchmap 과 heads. */
+    /** Cache-independent expected answer: branchmap and heads computed directly through the public Query API and Served. */
     private static String[] oracle(WireFixture f) throws Exception {
         OpenRepo open = f.open();
         RepoState st = RepoState.of(open);
@@ -84,7 +84,7 @@ class BranchCacheServerTest {
             StringBuilder sb = new StringBuilder(new String(io.github.search5.hg4j.internal.exchange.UrlQuote
                     .quote(b.name().getBytes(StandardCharsets.UTF_8)), StandardCharsets.ISO_8859_1));
             List<Query.HeadInfo> hi = q.headInfos(b.name(), true);
-            for (int i = hi.size() - 1; i >= 0; i--) { // 오름차순
+            for (int i = hi.size() - 1; i >= 0; i--) { // ascending order
                 sb.append(' ').append(Served.hex(hi.get(i).node()));
             }
             lines.put(b.name().getBytes(StandardCharsets.UTF_8), sb.toString());
@@ -114,7 +114,7 @@ class BranchCacheServerTest {
         try (WireFixture f = WireFixture.of("W1-linear", "")) {
             grow(f.repo);
             assertThat(cacheFile(f)).exists();
-            BranchmapMemo.clear(); // 서버를 막 시작한 것과 같다
+            BranchmapMemo.clear(); // equivalent to a freshly started server
             int computes = BranchmapMemo.computes();
             int disk = BranchmapMemo.diskHits();
             assertAnswers(f);
@@ -131,7 +131,7 @@ class BranchCacheServerTest {
             BranchmapMemo.clear();
             assertAnswers(f);
             assertThat(snapshot(f)).isEqualTo(withCache);
-            // 캐시가 없어도 읽기는 만들지 않는다
+            // A read never creates the cache when it is missing
             Files.delete(cacheFile(f));
             String without = snapshot(f);
             BranchmapMemo.clear();
@@ -146,7 +146,7 @@ class BranchCacheServerTest {
         try (WireFixture f = WireFixture.of("W1-linear", "")) {
             grow(f.repo);
             byte[] old = Files.readAllBytes(cacheFile(f));
-            grow(f.repo); // 저장소가 바뀌었다: 옛 캐시는 열쇠가 맞지 않는다
+            grow(f.repo); // the repository changed, so the old cache no longer matches its key
             Files.write(cacheFile(f), old);
             check(f, "stale");
             Files.write(cacheFile(f), "garbage".getBytes(StandardCharsets.US_ASCII));
@@ -164,7 +164,7 @@ class BranchCacheServerTest {
             Files.write(cacheFile(f), big);
             check(f, "huge");
             Files.delete(cacheFile(f));
-            // hg 가 쓴 캐시 파일은 읽지도 고치지도 않는다
+            // A cache file written by hg is neither read nor modified
             Path cache = f.repo.resolve(".hg/cache");
             Files.write(cache.resolve("branch2-served"), "0000000000000000000000000000000000000000 99\nffffffffffffffffffffffffffffffffffffffff o bogus\n".getBytes(StandardCharsets.US_ASCII));
             Files.write(cache.resolve("rbc-names-v2"), "bogus".getBytes(StandardCharsets.US_ASCII));
@@ -191,10 +191,10 @@ class BranchCacheServerTest {
             try {
                 assumeTrue(!Files.isWritable(cache), "쓰기 금지가 걸리지 않는 환경(root)");
                 byte[] before = Files.readAllBytes(cacheFile(f));
-                grow(f.repo); // 캐시를 갱신하지 못해도 commit 은 성공한다
-                assertThat(Files.readAllBytes(cacheFile(f))).isEqualTo(before); // 낡은 파일이 남는다
+                grow(f.repo); // the commit succeeds even when the cache cannot be refreshed
+                assertThat(Files.readAllBytes(cacheFile(f))).isEqualTo(before); // the stale file stays in place
                 BranchmapMemo.clear();
-                assertAnswers(f); // 낡은 파일은 무시되고 읽기 전용 폴더에서도 답한다
+                assertAnswers(f); // the stale file is ignored, and the server still answers from a read-only directory
             } finally {
                 Files.setPosixFilePermissions(cache, PosixFilePermissions.fromString("rwxr-xr-x"));
             }
@@ -313,7 +313,7 @@ class BranchCacheServerTest {
                     assertThat(BranchCache.key(f.open().layout()).joined()).as(e.getKey()).isNotEqualTo(first);
                     BranchmapMemo.clear();
                     try {
-                        assertAnswers(f); // 파일이 낡았으므로 계산하고 정답과 같다(obsstore 는 깨진 글이라 오류가 날 수 있다)
+                        assertAnswers(f); // the file is stale, so the answer is computed and matches the oracle (a corrupt obsstore may raise an error)
                     } catch (Exception | AssertionError broken) {
                         assertThat(e.getKey()).isEqualTo("obsstore");
                     }
@@ -325,7 +325,7 @@ class BranchCacheServerTest {
                     }
                 }
             }
-            // 작업 사본의 부모(dirstate 의 앞 40바이트)도 열쇠에 든다
+            // The working copy parent (the first 40 bytes of dirstate) is also part of the cache key
             Path dirstate = hgDir.resolve("dirstate");
             byte[] backup = Files.exists(dirstate) ? Files.readAllBytes(dirstate) : null;
             byte[] ds = new byte[40];

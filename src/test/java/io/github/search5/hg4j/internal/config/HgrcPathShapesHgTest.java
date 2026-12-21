@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * 읽기 규칙 후보 R3b1-08(S03 C-2, C-8): {@code HGRCPATH} 값의 모양. 같은 값을 실제 hg 7.2({@code hg config x}, 프로세스
- * 환경 변수)와 {@link ConfigLoader#load}({@code env} map)에 주어 {@code [x]} 절의 최종 값 표를 견준다. 파일마다 자기 이름을 {@code x.k}
- * 에 적고 {@code x.<파일이름>=1} 도 적어 어떤 파일이 읽혔고 어느 것이 이겼는지 한눈에 본다.
+ * Read-rule candidate R3b1-08 (S03 C-2, C-8): the shapes of the {@code HGRCPATH} value. The same value is given to real hg 7.2 ({@code hg config x}, as a process
+ * environment variable) and to {@link ConfigLoader#load} (as the {@code env} map), and the final value tables of the {@code [x]} section are compared. Each file writes its own name to {@code x.k}
+ * and also writes {@code x.NAME=1} (NAME being the file name), so one can see at a glance which files were read and which one won.
  */
 class HgrcPathShapesHgTest {
     private static void rc(Path f, String name) throws Exception {

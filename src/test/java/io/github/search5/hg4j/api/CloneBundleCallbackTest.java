@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
-/** S05 10a 의 콜백 규칙(G-12~G-15, G-9): 정답이 보지 못하는 부분을 명세 문장에서 직접 시험한다. */
+/** Callback rules of S05 10a (G-12 to G-15, G-9): tests directly from the specification sentences the parts that the reference recordings cannot observe. */
 class CloneBundleCallbackTest {
     private Path work;
     private Path repo;
@@ -80,7 +80,7 @@ class CloneBundleCallbackTest {
         }
     }
 
-    /** 게시 콜백이 받는 값과 건너뜀의 형식 이름. */
+    /** The values the publish callback receives, and the format name reported for a skip. */
     @Test
     void thePublishedBundleDescribesTheFileAndTheSkipNamesTheFormat() throws Exception {
         config("");
@@ -110,7 +110,7 @@ class CloneBundleCallbackTest {
         assertThat(refresh(p).skipped()).extracting(CloneBundleSkip::format).containsExactly("gzip-v2");
     }
 
-    /** 응용이 크기가 정해진 실행기의 작업 안에서 "지금 점검"을 불러도 게시 콜백과 서로 기다리지 않는다(콜백은 점검하는 스레드에서 돈다). */
+    /** If the application triggers an immediate check from a task running on a fixed-size executor, the check and the publish callback do not wait for each other (the callback runs on the checking thread). */
     @Test
     @org.junit.jupiter.api.Timeout(60)
     void refreshCalledFromInsideTheSingleThreadCallbackExecutorFinishes() throws Exception {
@@ -143,7 +143,7 @@ class CloneBundleCallbackTest {
         List<PublishedBundle> seen = new ArrayList<>();
         CloneBundleRefreshResult r = refresh(CloneBundlePublisher.of(b -> {
             assertThat(Files.exists(b.path())).isTrue();
-            assertThat(manifest()).isEmpty(); // 성공을 알리기 전에는 광고하지 않는다
+            assertThat(manifest()).isEmpty(); // nothing is advertised before success has been reported
             seen.add(b);
         }, b -> { }));
         assertThat(r.created()).hasSize(1);
@@ -182,8 +182,8 @@ class CloneBundleCallbackTest {
         });
         CloneBundleRefreshResult r = refresh(p);
         assertThat(r.created()).hasSize(1);
-        assertThat(manifest()).isNotEqualTo(first).doesNotContain(withdrawn.get(0)); // 먼저 목록에서 뺀다
-        assertThat(Files.exists(repo.resolve(".hg/bundle-cache").resolve(withdrawn.get(0)))).isTrue(); // 파일은 남는다
+        assertThat(manifest()).isNotEqualTo(first).doesNotContain(withdrawn.get(0)); // it is removed from the listing first
+        assertThat(Files.exists(repo.resolve(".hg/bundle-cache").resolve(withdrawn.get(0)))).isTrue(); // the file stays
         fail.set(false);
         CloneBundleRefreshResult again = refresh(p);
         assertThat(withdrawn).hasSize(2).containsOnly(withdrawn.get(0));
@@ -211,23 +211,23 @@ class CloneBundleCallbackTest {
             h.bundle().setOutput(bundle).setAll(true).call();
         }
         java.util.concurrent.CountDownLatch published = new java.util.concurrent.CountDownLatch(1);
-        // 점검은 따로 돌아 게시 콜백 뒤에도 manifest 를 쓰므로 뒷정리 전에 끝까지 기다린다. 스레드 하나짜리 실행기라 점검이 게시 콜백을
-        // 같은 실행기에 다시 맡기면 끝나지 않는다(그 결함의 회귀 시험)
+        // The check runs separately and writes the manifest even after the publish callback, so wait for it to finish before cleanup. With a single-thread executor the check
+        // would never finish if it handed the publish callback to the same executor again (regression test for that defect)
         var checks = java.util.concurrent.Executors.newSingleThreadExecutor();
         var env = HgEnvironment.builder().cloneBundlePublisher(CloneBundlePublisher.of(b -> published.countDown(), b -> { }))
                 .callbackExecutor(checks).build();
         try (Hg h = Hg.open(dst, OpenOptions.defaults().environment(env))) {
             assertThat(h.unbundle().setSource(bundle).call().newNodes()).hasSize(3);
         }
-        // 쓰기는 돌아왔고 점검은 환경의 실행기에서 따로 돌아 게시 콜백을 부른다
+        // the write call has returned, and the check runs on the environment executor and invokes the publish callback
         assertThat(published.await(20, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
         checks.shutdown();
         assertThat(checks.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
     }
 
     /**
-     * R3b1-26(위험도 상): manifest 가 .hg 밖 파일로 가는 심볼릭 링크이면 점검은 링크를 따라 밖의 파일을 덮어쓰지 않고 링크 자체를
-     * 일반 파일로 바꾼다(내용은 읽지도 않는다). bundle-cache 가 링크이면 밖에 파일을 만들지 않고 거절한다.
+     * R3b1-26 (high risk): if the manifest is a symbolic link to a file outside .hg, the check does not follow the link and overwrite the outside file; it replaces the link itself
+     * with a regular file, without reading the target content. If bundle-cache is a link, the check refuses and creates no file outside.
      */
     @Test
     void symbolicLinksInsideDotHgNeverLetTheCheckTouchFilesOutside() throws Exception {
@@ -241,7 +241,7 @@ class CloneBundleCallbackTest {
         assertThat(Files.readString(outsideFile)).isEqualTo("keep me\nhttp://evil.example/x.hg BUNDLESPEC=gzip-v2\n");
         assertThat(Files.isSymbolicLink(repo.resolve(".hg/clonebundles.manifest"))).isFalse();
         assertThat(manifest()).contains("cdn.example").doesNotContain("evil.example");
-        // bundle-cache 가 밖 폴더로 가는 링크
+        // bundle-cache is a link to an outside directory
         Path outsideDir = Files.createDirectory(work.resolve("outdir"));
         Path cache = repo.resolve(".hg/bundle-cache");
         try (var s = Files.list(cache)) {
@@ -258,7 +258,7 @@ class CloneBundleCallbackTest {
         }
     }
 
-    /** S08 R-111b: 목록을 바꿔 넣는 임시 파일은 죽어 남으면 정리되는 이름이다. */
+    /** S08 R-111b: the temporary file used to replace the listing has a name that can be cleaned up if it is left behind after a crash. */
     @Test
     void theListingReplacementFileHasACollectableName() throws Exception {
         config("");

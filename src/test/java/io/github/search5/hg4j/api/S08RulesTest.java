@@ -50,7 +50,7 @@ import vectors.RepoBundle;
 import vectors.SafeFiles;
 import vectors.Vectors;
 
-/** S08 의 구현 시험 항목(정답이 없는 규칙): 명세 문장에서 직접 만든 시험. */
+/** Implementation tests for S08 (rules without recorded answers), written directly from the specification sentences. */
 class S08RulesTest {
     private static final String HG = "/usr/bin/hg";
     private static RepoBundle repos;
@@ -111,12 +111,12 @@ class S08RulesTest {
             assertThatThrownBy(() -> h.pull().setSource(src.toString()).call()).isInstanceOf(HgAddressRejectedException.class);
         }
         assertThat(log(dst)).containsExactly("");
-        try (Hg h = Hg.open(dst)) { // 환경을 주지 않은 기본 핸들도 같다
+        try (Hg h = Hg.open(dst)) { // a default handle opened without an environment behaves the same
             assertThatThrownBy(() -> h.pull().setSource("file://" + src).call()).isInstanceOf(HgAddressRejectedException.class);
         }
     }
 
-    // ---- R-70, N34: 오류 글에 파일 경로를 싣지 않는다
+    // ---- R-70, N34: file paths are not put into error messages
     @Test
     void errorTextCarriesNoFilesystemPath() throws Exception {
         Path dst = copy("part", "dst");
@@ -131,7 +131,7 @@ class S08RulesTest {
         assertThat(verifies(dst)).isTrue();
     }
 
-    // ---- R-51: 원격을 믿지 않는다(내용이 이름과 맞지 않으면 전체 취소)
+    // ---- R-51: the remote is not trusted (the whole operation is cancelled when the content does not match the name)
     @Test
     void corruptedDeltaIsRejectedAndNothingChanges() throws Exception {
         Path dst = copy("empty", "dst");
@@ -148,7 +148,7 @@ class S08RulesTest {
         assertThat(Files.exists(dst.resolve(".hg/journal"))).isFalse();
     }
 
-    // ---- R-74: bundle 의 bookmarks 파트는 형식만 검사하고 bookmark 를 건드리지 않는다
+    // ---- R-74: the bookmarks part of a bundle is only checked for format and never touches bookmarks
     private static byte[] bookmarksBundle(boolean mandatory, boolean truncate, byte[]... entries) {
         ByteArrayOutputStream payload = new ByteArrayOutputStream();
         for (byte[] e : entries) {
@@ -165,7 +165,7 @@ class S08RulesTest {
         ByteArrayOutputStream header = new ByteArrayOutputStream();
         header.write(type.length());
         header.writeBytes(type.getBytes(StandardCharsets.US_ASCII));
-        header.writeBytes(new byte[] {0, 0, 0, 0, 0, 0}); // part id, 파라미터 수
+        header.writeBytes(new byte[] {0, 0, 0, 0, 0, 0}); // part id (4 bytes), then the mandatory and advisory parameter counts
         o.writeBytes(be32(header.size()));
         o.writeBytes(header.toByteArray());
         o.writeBytes(be32(data.length));
@@ -196,7 +196,7 @@ class S08RulesTest {
         java.util.Arrays.fill(unknown, (byte) 0x11);
         byte[] deleted = new byte[20];
         java.util.Arrays.fill(deleted, (byte) 0xff);
-        // 저장소에 있는 개정 하나의 전체 node 를 hg 로 얻는다
+        // obtain the full node of one revision in the repository with hg
         String full = S08VectorTest.hg(work, S08VectorTest.repoArgs(dst, "log", "-r", "0", "-T", "{node}")).out();
         known = java.util.HexFormat.of().parseHex(full);
         Path file = work.resolve("bm.hg");
@@ -209,7 +209,7 @@ class S08RulesTest {
                 Files.write(file, bookmarksBundle(mandatory, false, entry(known, "new"), entry(unknown, "ghost"),
                         entry(deleted, "main"), entry(known, "second"), entry(known, "")));
                 UnbundleResult r = h.unbundle().setSource(file).call();
-                assertThat(r.ignoredBookmarkEntries()).isEqualTo(5); // 이름이 빈 항목도 센다
+                assertThat(r.ignoredBookmarkEntries()).isEqualTo(5); // entries with an empty name are counted too
                 assertThat(r.newNodes()).isEmpty();
                 assertThat(Files.readAllBytes(marksFile)).isEqualTo(marksBefore);
             }
@@ -220,7 +220,7 @@ class S08RulesTest {
         assertThat(verifies(dst)).isTrue();
     }
 
-    // ---- R-80, R-81: 새 changeset 을 처음부터 secret 으로, bookmark 도 같은 트랜잭션에서
+    // ---- R-80, R-81: new changesets are secret from the start, and bookmarks are set in the same transaction
     @Test
     void newChangesetsAreSecretWithTheBookmarkInTheSameTransaction() throws Exception {
         Path dst = copy("topr1", "dst");
@@ -243,7 +243,7 @@ class S08RulesTest {
         assertThat(verifies(dst)).isTrue();
     }
 
-    // ---- R-58a: 교환에서 제외한 이름은 받아도 만들지 않는다
+    // ---- R-58a: names excluded from the exchange are not created even when received
     @Test
     void excludedRemoteBookmarkIsSkippedAndReported() throws Exception {
         Path src = copy("src", "src");
@@ -261,7 +261,7 @@ class S08RulesTest {
         assertThat(r.out()).doesNotContain("yona/");
     }
 
-    // ---- R-90: 객체 가져오기의 기본은 켬, 끌 수 있다
+    // ---- R-90: fetching objects is on by default and can be turned off
     @Test
     void objectFetchingDefaultsToOnAndCanBeSwitchedOff() throws Exception {
         Path src = copy("lfs", "src");
@@ -313,7 +313,7 @@ class S08RulesTest {
                     .extracting(e -> ((HgRejectedException) e).kind()).isEqualTo(HgErrorKind.HOOK);
         }
         assertThat(Files.exists(dst)).isFalse();
-        // outgoing 의 실패는 결과에 영향이 없다
+        // a failure of outgoing does not affect the result
         Path src2 = copy("src", "src2");
         Files.writeString(src2.resolve(".hg/hgrc"), "[hooks]\noutgoing.t = exit 1\n", java.nio.file.StandardOpenOption.APPEND);
         Path dst2 = work.resolve("fork-dst2");
@@ -324,7 +324,7 @@ class S08RulesTest {
         assertThat(verifies(dst2)).isTrue();
     }
 
-    // ---- R-99: 어떤 changeset 도 가리키지 않는 객체는 fork 에 옮기지 않는다
+    // ---- R-99: objects not referenced by any changeset are not carried over to the fork
     @Test
     void forkCarriesOnlyReferencedLfsObjects() throws Exception {
         Path src = copy("lfs", "src");
@@ -341,7 +341,7 @@ class S08RulesTest {
         assertThat(Files.list(dst.resolve(".hg/store/lfs/objects")).count()).isGreaterThan(0);
     }
 
-    // ---- R-2: 같은 파일을 동시에 적용해도 결과가 옳다(잠금 안에서 다시 확인)
+    // ---- R-2: the result is correct even when the same file is applied concurrently (re-checked inside the lock)
     @Test
     void concurrentUnbundlesOfTheSameFileLeaveOneConsistentResult() throws Exception {
         Path dst = copy("empty", "dst");
@@ -363,7 +363,7 @@ class S08RulesTest {
         assertThat(Map.of("n", log(dst).size())).containsEntry("n", 5);
     }
 
-    // ---- N33: 같은 원본을 동시에 받아도(받은 뒤 잠금 안에서 이미 들어온 것을 다시 확인) 결과가 옳다
+    // ---- N33: the result is correct even when the same source is received concurrently (what arrived meanwhile is re-checked inside the lock after receiving)
     @Test
     void concurrentPullsOfTheSameSourceLeaveOneConsistentResult() throws Exception {
         Path src = copy("src", "src");
@@ -386,7 +386,7 @@ class S08RulesTest {
         assertThat(Files.exists(dst.resolve(".hg/journal"))).isFalse();
     }
 
-    // ---- S03 H-23a: 원본의 훅을 돈다(bundle 만들기, 로컬 원본 pull)
+    // ---- S03 H-23a: the hooks of the source are run (bundle creation, pull from a local source)
     @Test
     void bundleAndLocalPullRunTheSourceOutgoingHooks() throws Exception {
         Path src = copy("src", "src");
@@ -405,7 +405,7 @@ class S08RulesTest {
         assertThat(lines).hasSize(2);
         assertThat(lines.get(0)).matches("bundle [0-9a-f]{40}");
         assertThat(lines.get(1)).matches("pull [0-9a-f]{40}");
-        // preoutgoing 이 거절하면 아무것도 만들지 않는다
+        // if preoutgoing rejects, nothing is created
         Path src2 = copy("src", "src2");
         Files.writeString(src2.resolve(".hg/hgrc"), "[hooks]\npreoutgoing.t = exit 1\n", java.nio.file.StandardOpenOption.APPEND);
         Path out2 = work.resolve("out2.hg");
@@ -430,7 +430,7 @@ class S08RulesTest {
                     .setRevisions(List.of(new io.github.search5.hg4j.RevisionSelector.Rev(0),
                             new io.github.search5.hg4j.RevisionSelector.Rev(2)))
                     .setSpec(io.github.search5.hg4j.transport.BundleSpec.parse("none-v3")).call();
-            assertThat(r.changesetCount()).isEqualTo(1); // 조상 1 이 고른 것에 없으므로 base 가 되어 {0}, {1} 이 빠진다
+            assertThat(r.changesetCount()).isEqualTo(1); // ancestor 1 is not in the selection, so it becomes the base and {0} and {1} are left out
         }
         Path src = copy("src", "src");
         Path unrel = copy("unrel", "unrel");
@@ -443,7 +443,7 @@ class S08RulesTest {
         assertThat(S08VectorTest.hg(work, List.of("debugbundle", all.toString())).rc()).isZero();
     }
 
-    // ---- S04 E-57: secret 이 있는 저장소의 stream bundle 은 SECRET 으로 거절한다
+    // ---- S04 E-57: a stream bundle of a repository containing secret changesets is rejected with SECRET
     @Test
     void streamBundleOfARepositoryWithSecretChangesetsIsRefused() throws Exception {
         Path np = copy("np", "np");
@@ -457,7 +457,7 @@ class S08RulesTest {
         assertThat(Files.exists(out)).isFalse();
     }
 
-    // ---- R-81: pull 도 같은 트랜잭션에서 bookmark 를 놓는다
+    // ---- R-81: pull also places bookmarks in the same transaction
     @Test
     void pullPlacesTheBookmarkInTheSameTransactionAsTheSecretChangesets() throws Exception {
         Path src = copy("src", "src");

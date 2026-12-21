@@ -37,8 +37,9 @@ import org.junit.jupiter.api.Test;
 import vectors.SafeFiles;
 
 /**
- * bundle2 {@code bookmarks} 파트의 갈라진 이름과 없는 이름 지움에서 훅이 도는 순서와 bookmarks 파일. 같은 요청을 실제
- * hg 7.2 의 {@code serve --stdio} 와 이 서버(SSH)에 보내 훅이 받은 값의 순서와 끝난 뒤의 bookmarks 파일 바이트를 견준다(2026-12-05 관찰).
+ * Differential test of the hook order and the bookmarks file for diverged names and deletion of missing names in a
+ * bundle2 {@code bookmarks} part. The same request is sent to {@code serve --stdio} of real hg 7.2 and to this SSH
+ * server, and the order of the values the hooks receive and the bytes of the bookmarks file afterwards are compared.
  */
 class BookmarksPartHooksDifferentialTest {
     private static final HexFormat HEX = HexFormat.of();
@@ -95,7 +96,7 @@ class BookmarksPartHooksDifferentialTest {
                 + "txnclose-bookmark.t = echo \"txnclose-bookmark $HG_BOOKMARK\" >> " + l + "\n"
                 + "pretxnclose.t = echo pretxnclose >> " + l + "\n"
                 + "txnclose.t = echo txnclose >> " + l + "\n");
-        // 저장된 UTF-8 아닌 줄: 다시 쓰면 UTF-8 로 바뀐다
+        // A stored line that is not UTF-8: rewriting the file turns it into UTF-8.
         Files.write(repo.resolve(".hg/bookmarks"), cat((n[0] + " raw").getBytes(StandardCharsets.US_ASCII), new byte[] {(byte) 0xe9},
                 "name\n".getBytes(StandardCharsets.US_ASCII)));
         return new Fx(repo, log, HEX.parseHex(n[0]), HEX.parseHex(n[1]));
@@ -122,7 +123,8 @@ class BookmarksPartHooksDifferentialTest {
         }
         String reply = new String(errBytes, StandardCharsets.ISO_8859_1);
         int abort = reply.indexOf("cannot accept divergent");
-        // 훅 환경 변수의 이름은 UTF-8 아닌 이름에서 hg 는 원래 바이트, 우리는 풀어서 UTF-8(337번: 자바로 담을 수 없음): 같은 글자로 맞춰 견준다
+        // For a non-UTF-8 name, the hook environment variable carries the original bytes in hg but the decoded UTF-8
+        // here (case 337: Java cannot hold them), so the two logs are normalized to the same text before comparing.
         return (Files.exists(f.log()) ? Files.readString(f.log(), StandardCharsets.ISO_8859_1).replace("\u00c3\u00a9", "\u00e9")
                         .replace(HEX.formatHex(f.n0()), "N0").replace(HEX.formatHex(f.n1()), "N1") : "")
                 + "bookmarks=" + HEX.formatHex(Files.readAllBytes(f.repo().resolve(".hg/bookmarks"))).replace(HEX.formatHex(f.n0()), "N0")
@@ -141,7 +143,7 @@ class BookmarksPartHooksDifferentialTest {
                 byte[] absent = HEX.parseHex("ff".repeat(20));
                 byte[] payload = switch (scene) {
                     case "divergent" -> entry("a@b", real.n1());
-                    case "deleteMissingRaw" -> entry(new byte[] {'n', (byte) 0xe9, 'w'}, absent); // UTF-8 이 아닌 이름(저장된 raw\xe9name 과 다름)
+                    case "deleteMissingRaw" -> entry(new byte[] {'n', (byte) 0xe9, 'w'}, absent); // a name that is not UTF-8 (differs from the stored raw\xe9name)
                     case "deleteMissingUtf8Name" -> entry("n\u00e9w", absent);
                     default -> entry("nope", absent);
                 };
@@ -170,7 +172,7 @@ class BookmarksPartHooksDifferentialTest {
         return cat(i32(h.length), h, i32(0));
     }
 
-    /** 파트 이름을 소문자로 바꿔 권고 파트로 만든다. */
+    /** Lower-cases the part name so that the part becomes advisory. */
     private static byte[] advisory(byte[] part) {
         byte[] p = part.clone();
         for (int i = 5; i < 12; i++) {
@@ -186,7 +188,10 @@ class BookmarksPartHooksDifferentialTest {
                 body, "0\n".getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    /** 앞 파트가 bookmark 를 바꾼 뒤의 {@code prepushkey} 에는 {@code HG_BOOKMARK_MOVED=1}(S03 H-14; hg 7.2 관찰). */
+    /**
+     * A {@code prepushkey} that runs after an earlier part has moved a bookmark sees {@code HG_BOOKMARK_MOVED=1}, as in
+     * hg 7.2 (S03 H-14).
+     */
     @Test
     void prepushkeyAfterAnEarlierBookmarkPartSeesBookmarkMovedAsHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());

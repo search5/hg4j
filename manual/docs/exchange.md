@@ -224,7 +224,8 @@ HgEnvironment env = HgEnvironment.builder().cloneBundlePublisher(publisher).buil
 
 Bundles are made only if the format list (`clone-bundles.auto-generate.formats`, or `ServerFeatures`) is not
 empty. Valid names are `gzip-v2`, `zstd-v2`, `none-v2` and `bzip2-v2`. Only visible changesets are bundled. A bundle
-is listed only after the callback succeeds, and `clone-bundles.url-template` is then required. Without a callback,
+is listed only after the callback succeeds, and `clone-bundles.url-template` is then required; an empty value is refused with
+`USAGE`, as an absent one is, before any bundle is built. Without a callback,
 or with `serve-inline=true`, bundles are only served inline. If a check of the same repository is already running
 the call skips with `ALREADY_RUNNING`.
 

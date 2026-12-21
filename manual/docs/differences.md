@@ -63,6 +63,7 @@ Each row comes from the `@apiNote` of the API it concerns; the Javadoc has the f
 | Obsolescence markers | off by default; when on, markers that name a secret, archived or internal changeset are never sent (Mercurial 7.2 sends them and so reveals the node); a marker that version 0 cannot hold (for example a `date` key) is refused; `pushkey obsolete` is always refused; a bundle carries markers only when `obsolescence=yes` or `setObsolescence(true)` is given, and the setter is refused when the exchange is off |
 | Topic list commands | offered only with `topicSupport`; the server never runs the `topic` extension |
 | Publishing pushes | `rejectPublishCreatingHeads` refuses a push that makes drafts public and raises the head count, even with `-f`; Mercurial has no such check |
+| Pushvars in hooks | a pushvar value is passed to the hook as text; bytes that are not valid UTF-8 are replaced with U+FFFD, where Mercurial passes the bytes unchanged |
 | Local sources for pull | refused by default (`AddressPolicy.allowLocalSources`) |
 | Remote addresses | loopback, link-local and metadata addresses are refused by default |
 

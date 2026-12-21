@@ -144,6 +144,10 @@ public final class CloneBundleRefresher {
             if (template == null) {
                 throw new TxnException(HgErrorKind.USAGE, "clone-bundles.url-template is required to publish through a callback");
             }
+            if (template.isEmpty()) {
+                // Mercurial 7.2 writes a manifest line without a URL for an empty template and then dies reading it back, leaving no manifest.
+                throw new TxnException(HgErrorKind.USAGE, "clone-bundles.url-template must not be empty");
+            }
             expandTemplate(template, "x"); // a malformed template is rejected before any bundle is built
         }
         Object key = FileIdentity.of(repo.layout().hgDir());

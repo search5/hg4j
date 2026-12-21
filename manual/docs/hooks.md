@@ -180,6 +180,7 @@ are requests the server receives. `fork` has no value: it fills a new repository
   value, even if the server process has one; `auto` sets `1` when the server process has `HGPLAIN` or
   `HGPLAINEXCEPT` in its environment (even empty) and an empty value otherwise.
   `HG_PENDING` is passed to hooks that run before a transaction closes. With `push.pushvars.server=true`, pushvars
-  become `HG_USERVAR_<KEY>`; a key that is not letters, digits and underscores is left out. If the output of the
+  become `HG_USERVAR_<KEY>`; a key that is not letters, digits and underscores is left out, and bytes of a value that are not
+  valid UTF-8 are replaced with U+FFFD. If the output of the
   hooks exceeded the receiver's size limit, a point that can reject is rejected with
   `<type> hook output exceeds the limit`.

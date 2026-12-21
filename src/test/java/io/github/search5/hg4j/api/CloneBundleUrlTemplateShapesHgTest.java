@@ -129,10 +129,11 @@ class CloneBundleUrlTemplateShapesHgTest {
 
     /**
      * 빈 {@code url-template} 값: 실제 hg 7.2 의 {@code hg admin::clone-bundles-refresh} 는 목록 줄을 다시 읽다가 예외로 끝나(종료 코드 0 아님)
-     * 목록 파일을 남기지 않는다. 이 라이브러리가 어떻게 끝나는지는 출력하고, 예기치 않은 형태의 오류(HgException 이 아닌 것)가 아닌지만 본다.
+     * 목록 파일을 남기지 않는다. 이 라이브러리도 같은 결과여야 하므로, 콜백으로 게시할 때 빈 값은 값이 없는 경우와 같게 USAGE 로 거절하고
+     * 번들을 만들기 전에 끝나 목록 파일을 남기지 않는다.
      */
     @Test
-    void anEmptyUrlTemplateIsObservedInRealHg() throws Exception {
+    void anEmptyUrlTemplateIsRefusedLikeRealHg() throws Exception {
         Assumptions.assumeTrue(TestHg.available());
         Path dir = SafeFiles.newTempDir("cburl-empty-");
         try {
@@ -142,11 +143,13 @@ class CloneBundleUrlTemplateShapesHgTest {
             Path or = make(dir, "o-empty", "", false);
             var env = HgEnvironment.builder().cloneBundlePublisher(CloneBundlePublisher.of(b -> { }, b -> { })).build();
             try (Hg g = Hg.open(or, OpenOptions.defaults().environment(env))) {
-                g.cloneBundles().call();
-                System.err.println("empty ours ok manifest=" + manifest(or));
-            } catch (io.github.search5.hg4j.errors.HgException e) {
-                System.err.println("empty ours rejected " + e.kind());
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> g.cloneBundles().call())
+                        .isInstanceOf(io.github.search5.hg4j.errors.HgException.class)
+                        .satisfies(e -> assertThat(((io.github.search5.hg4j.errors.HgException) e).kind())
+                                .isEqualTo(io.github.search5.hg4j.errors.HgErrorKind.USAGE))
+                        .hasMessageContaining("url-template");
             }
+            assertThat(manifest(or)).as("이 라이브러리도 목록을 남기지 않는다").isEqualTo("-");
         } finally {
             SafeFiles.deleteTree(dir);
         }
